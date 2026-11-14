@@ -14,9 +14,15 @@
  *                             the MR phantom as JPEG-LS lossless and the CT
  *                             phantom as JPEG 2000 lossless, encoded with the
  *                             same WASM codecs the browser decodes with
+ *   public/samples/           the CT phantom again, served by the app itself as
+ *                             the built-in sample study, plus manifest.json
+ *
+ *   node scripts/generate-sample-data.ts --if-missing
+ *                             (used by predev/prebuild) does nothing when the
+ *                             output already exists
  */
 import { createHash } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -24,6 +30,7 @@ import { TS, writeDicom, type ElementSpec, type WriteOptions } from '../tests/su
 import { CT_IMAGE_STORAGE, MR_IMAGE_STORAGE, imageElements } from '../tests/support/fixtures.ts';
 
 const OUT = join(import.meta.dirname, '..', 'sample-data');
+const PUBLIC_SAMPLES = join(import.meta.dirname, '..', 'public', 'samples');
 
 /** Deterministic UUID-derived UID (PS3.5 B.2): 2.25.<128-bit integer>. */
 function uid(label: string): string {
@@ -437,9 +444,49 @@ async function generateCompressed(): Promise<void> {
   }
 }
 
+// ------------------------------------------------------ built-in app sample
+
+/**
+ * Copies the CT phantom to public/samples so the app can offer it as a
+ * sample study (fetched from the app's own origin, nothing leaves the
+ * browser), with a manifest describing it for the study list.
+ */
+function publishAppSample(): void {
+  const id = 'chest-ct';
+  const target = join(PUBLIC_SAMPLES, id);
+  rmSync(PUBLIC_SAMPLES, { recursive: true, force: true });
+  mkdirSync(target, { recursive: true });
+  cpSync(join(OUT, 'phantom-ct'), target, { recursive: true });
+  const files = readdirSync(target).sort();
+  const manifest = {
+    samples: [
+      {
+        id,
+        studyInstanceUID: uid('ct-study'),
+        patientName: 'PHANTOM^ALPHA',
+        patientID: 'DD-0001',
+        studyDate: '20240315',
+        studyTime: '093000',
+        studyDescription: 'Synthetic chest phantom',
+        accessionNumber: 'CT-ACC',
+        modalities: ['CT'],
+        seriesCount: 2,
+        imageCount: files.length,
+        files: files.map((name) => `${id}/${name}`),
+      },
+    ],
+  };
+  writeFileSync(join(PUBLIC_SAMPLES, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+if (process.argv.includes('--if-missing') && existsSync(OUT) && existsSync(join(PUBLIC_SAMPLES, 'manifest.json'))) {
+  process.exit(0);
+}
+
 rmSync(OUT, { recursive: true, force: true });
 const reference = generateCt();
 generateMr();
 generateEdgeCases(reference);
 await generateCompressed();
-console.log(`Synthetic DICOM samples written to ${OUT}`);
+publishAppSample();
+console.log(`Synthetic DICOM samples written to ${OUT} and ${PUBLIC_SAMPLES}`);

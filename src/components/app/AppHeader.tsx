@@ -3,6 +3,7 @@
 import {
   FileText,
   FolderOpen,
+  LayoutList,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRightClose,
@@ -71,8 +72,9 @@ function ImportReportButton() {
 export function AppHeader() {
   const selected = useViewerStore((s) => (s.selectedInstanceId ? s.instances[s.selectedInstanceId] : undefined));
   const hasData = useViewerStore((s) => s.instanceOrder.length > 0 || s.issues.length > 0);
-  const hasStudies = useViewerStore((s) => s.studies.length > 0);
+  const isViewing = useViewerStore((s) => s.view === 'viewer' && s.selectedSeriesUID !== null);
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
+  const showStudyList = useViewerStore((s) => s.showStudyList);
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
   const toggleSeriesPanel = useViewerStore((s) => s.toggleSeriesPanel);
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
@@ -80,7 +82,7 @@ export function AppHeader() {
 
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
-      {hasStudies && (
+      {isViewing && (
         <IconButton
           icon={isSeriesPanelOpen ? PanelLeftClose : PanelLeftOpen}
           label={isSeriesPanelOpen ? 'Hide series panel' : 'Show series panel'}
@@ -91,38 +93,52 @@ export function AppHeader() {
         />
       )}
       <Logo />
-      {selected && <StudyContext metadata={selected.metadata} />}
+      {isViewing && (
+        <>
+          <Button variant="ghost" size="sm" icon={LayoutList} onClick={showStudyList} aria-label="Back to the study list">
+            <span className="max-md:hidden">Study list</span>
+          </Button>
+          {selected && <StudyContext metadata={selected.metadata} />}
+        </>
+      )}
 
       <div className="ml-auto flex items-center gap-1.5">
         <EngineStatusBadge />
-        <span className="mx-1 h-5 w-px bg-line" aria-hidden />
-        <IconButton
-          icon={FolderOpen}
-          label="Open a folder of DICOM files"
-          disabled={isImporting}
-          onClick={() => void chooseAndImport({ directory: true })}
-        />
-        <Button
-          variant="primary"
-          icon={Upload}
-          disabled={isImporting}
-          onClick={() => void chooseAndImport()}
-          aria-label="Upload DICOM files"
-        >
-          <span className="max-sm:hidden">Upload DICOM</span>
-        </Button>
+        {/* On the study list, the upload options sit below the list itself. */}
+        {isViewing && (
+          <>
+            <span className="mx-1 h-5 w-px bg-line" aria-hidden />
+            <IconButton
+              icon={FolderOpen}
+              label="Open a folder of DICOM files"
+              disabled={isImporting}
+              onClick={() => void chooseAndImport({ directory: true })}
+            />
+            <Button
+              variant="primary"
+              icon={Upload}
+              disabled={isImporting}
+              onClick={() => void chooseAndImport()}
+              aria-label="Upload DICOM files"
+            >
+              <span className="max-sm:hidden">Upload DICOM</span>
+            </Button>
+          </>
+        )}
         {hasData && (
           <>
             <ImportReportButton />
             <IconButton icon={X} label="Close all images" disabled={isImporting} onClick={clearDataset} />
-            <IconButton
-              icon={isMetadataPanelOpen ? PanelRightClose : PanelRightOpen}
-              label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
-              active={isMetadataPanelOpen}
-              aria-pressed={isMetadataPanelOpen}
-              onClick={toggleMetadataPanel}
-            />
           </>
+        )}
+        {isViewing && (
+          <IconButton
+            icon={isMetadataPanelOpen ? PanelRightClose : PanelRightOpen}
+            label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
+            active={isMetadataPanelOpen}
+            aria-pressed={isMetadataPanelOpen}
+            onClick={toggleMetadataPanel}
+          />
         )}
       </div>
     </header>

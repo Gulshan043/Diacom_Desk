@@ -20,21 +20,90 @@ function loadSeries(count: number, seriesInstanceUID = 'S1') {
     }),
   );
   useViewerStore.getState().completeIntake({ instances, issues: [], ignoredCount: 0, aborted: false });
+  // Imports land on the study list; open the study as the user would.
+  if (!useViewerStore.getState().selectedSeriesUID) useViewerStore.getState().openStudy(STUDY);
   return instances;
 }
 
+/** Study Instance UID used by makeInstance by default. */
+const STUDY = '2.25.100';
+
 const state = () => useViewerStore.getState();
+
+describe('viewer store: study list and opening studies', () => {
+  beforeEach(() => state().resetDataset());
+
+  it('lands on the study list after an import, with nothing selected', () => {
+    state().completeIntake({
+      instances: [makeInstance({ sopInstanceUID: 'a', seriesInstanceUID: 'S1' })],
+      issues: [],
+      ignoredCount: 0,
+      aborted: false,
+    });
+    expect(state()).toMatchObject({ view: 'studies', selectedSeriesUID: null });
+    expect(state().studies).toHaveLength(1);
+  });
+
+  it('opens a study at the first image of its first series', () => {
+    loadSeries(3);
+    expect(state()).toMatchObject({
+      view: 'viewer',
+      selectedSeriesUID: 'S1',
+      currentImageIndex: 0,
+      selectedInstanceId: 'S1.0',
+    });
+    expect(state().viewport.status).toBe('loading');
+  });
+
+  it('returns to the series already shown when reopening its study', () => {
+    loadSeries(3, 'S1');
+    loadSeries(3, 'S2');
+    state().selectSeries('S2');
+    state().setCurrentImageIndex(2);
+    state().showStudyList();
+    expect(state().view).toBe('studies');
+    state().openStudy(STUDY);
+    expect(state()).toMatchObject({ view: 'viewer', selectedSeriesUID: 'S2', currentImageIndex: 2 });
+  });
+
+  it('ignores unknown studies', () => {
+    state().openStudy('nope');
+    expect(state().view).toBe('studies');
+  });
+
+  it('switches to the viewer when an image is opened from the import report', () => {
+    loadSeries(2);
+    state().showStudyList();
+    state().showInstance('S1.1');
+    expect(state()).toMatchObject({ view: 'viewer', currentImageIndex: 1 });
+  });
+
+  it('returns to the study list and keeps the sample catalog on Close all', () => {
+    state().setSampleCatalog([
+      {
+        id: 's',
+        studyInstanceUID: 'x',
+        patientName: null,
+        patientID: null,
+        studyDate: null,
+        studyTime: null,
+        studyDescription: null,
+        accessionNumber: null,
+        modalities: [],
+        seriesCount: 1,
+        imageCount: 1,
+        files: ['s/1'],
+      },
+    ]);
+    loadSeries(2);
+    state().resetDataset();
+    expect(state().view).toBe('studies');
+    expect(state().sampleCatalog).toHaveLength(1);
+  });
+});
 
 describe('viewer store: series and navigation', () => {
   beforeEach(() => state().resetDataset());
-
-  it('opens the first series after the first import', () => {
-    loadSeries(3);
-    expect(state().selectedSeriesUID).toBe('S1');
-    expect(state().currentImageIndex).toBe(0);
-    expect(state().selectedInstanceId).toBe('S1.0');
-    expect(state().viewport.status).toBe('loading');
-  });
 
   it('ignores out-of-range image requests', () => {
     loadSeries(3);

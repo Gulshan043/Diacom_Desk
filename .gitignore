@@ -25,3 +25,6 @@ Thumbs.db
 *.log
 .vscode/
 .idea/
+
+# built-in sample study copied into the app (npm run samples)
+/public/samples

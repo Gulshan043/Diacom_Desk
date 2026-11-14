@@ -1,5 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { SAMPLE_DATA, chooseFiles, dragOnViewport, expectSeriesShown, openApp, overlay, viewportPoint } from './helpers';
+import {
+  SAMPLE_DATA,
+  chooseFiles,
+  dragOnViewport,
+  expectSeriesShown,
+  openApp,
+  openStudyRow,
+  overlay,
+  viewportPoint,
+} from './helpers';
 
 /**
  * Captures the README screenshots into docs/screenshots (npm run screenshots).
@@ -12,18 +21,32 @@ async function settle(page: Page) {
   await page.waitForTimeout(800);
 }
 
+async function openSeries(page: Page, patient: string, series: RegExp) {
+  await openStudyRow(page, patient);
+  await page.getByRole('button', { name: series }).click();
+}
+
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 
-test('empty state', async ({ page }) => {
+test('study list with the built-in sample', async ({ page }) => {
   await openApp(page);
+  await expect(page.getByRole('row', { name: /^Open study: PHANTOM, ALPHA/ })).toBeVisible();
   await settle(page);
-  await page.screenshot({ path: `${OUT}/empty-state.png` });
+  await page.screenshot({ path: `${OUT}/study-list-start.png` });
+});
+
+test('study list after uploading a folder', async ({ page }) => {
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await expect(page.getByText('3 studies')).toBeVisible();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/study-list.png` });
 });
 
 test('viewer with measurements', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
-  await page.getByRole('button', { name: /^Axial 2\.5 mm\s*#/ }).click();
+  await openSeries(page, 'PHANTOM, ALPHA', /^Axial 2\.5 mm\s*#/);
   await expectSeriesShown(page, 'Axial 2.5 mm');
   for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
   await expect(overlay(page)).toContainText('Loc 60 mm');
@@ -46,7 +69,7 @@ test('viewer with measurements', async ({ page }) => {
 test('window/level, zoom and the MR phantom', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
-  await page.getByRole('button', { name: /^T1 axial\s*#/ }).click();
+  await openSeries(page, 'PHANTOM, BETA', /^T1 axial\s*#/);
   await expectSeriesShown(page, 'T1 axial');
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
   await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 60 }, 'right');
@@ -58,8 +81,7 @@ test('window/level, zoom and the MR phantom', async ({ page }) => {
 test('import report', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
-  await expect(overlay(page)).toBeVisible();
-  await page.getByRole('button', { name: /^Import report/ }).click();
+  await page.getByRole('button', { name: 'View import report' }).click();
   const report = page.getByRole('dialog', { name: 'Import report' });
   await report.getByRole('tab', { name: /Not loaded/ }).click();
   await settle(page);
@@ -70,6 +92,7 @@ test('small screen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await openStudyRow(page, 'PHANTOM, ALPHA');
   await page.getByRole('button', { name: 'Show series panel' }).click();
   await page.getByRole('button', { name: /^Axial 2\.5 mm\s*#/ }).click();
   await expectSeriesShown(page, 'Axial 2.5 mm');

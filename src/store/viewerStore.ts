@@ -5,6 +5,7 @@ import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPl
 import { groupInstances } from '@/lib/dicom/groupInstances';
 import type { DicomInstance, DicomSeries, DicomStudy } from '@/types/dicom';
 import type { IntakeBatchResult, IntakeIssue } from '@/types/intake';
+import type { SampleStudy } from '@/types/samples';
 
 export type EngineState =
   | { status: 'idle' }
@@ -35,6 +36,9 @@ export type ViewportState =
   | { status: 'ready'; view: ViewState; notice: string | null }
   | { status: 'error'; message: string };
 
+/** The study list (home) or the viewer for the open study. */
+export type AppView = 'studies' | 'viewer';
+
 /** A measurement plus the instance it was drawn on (null if not loaded here). */
 export interface ImageMeasurement extends Measurement {
   instanceId: string | null;
@@ -63,6 +67,10 @@ interface ViewerState {
   /** Every measurement in the session, mirrored from Cornerstone's annotation state. */
   measurements: ImageMeasurement[];
 
+  view: AppView;
+  /** Sample studies the app ships with (public/samples/manifest.json). */
+  sampleCatalog: SampleStudy[];
+
   isSeriesPanelOpen: boolean;
   isMetadataPanelOpen: boolean;
   isImportReportOpen: boolean;
@@ -76,6 +84,10 @@ interface ViewerActions {
   /** Merges a finished intake batch into the dataset and regroups it. */
   completeIntake: (result: IntakeBatchResult) => void;
   abortIntake: () => void;
+  /** Opens a loaded study in the viewer (its first series, unless one of its series is already shown). */
+  openStudy: (studyInstanceUID: string) => void;
+  showStudyList: () => void;
+  setSampleCatalog: (samples: SampleStudy[]) => void;
   selectSeries: (seriesInstanceUID: string) => void;
   /** Shows a specific instance: selects its series and moves to it. */
   showInstance: (instanceId: string) => void;
@@ -98,7 +110,7 @@ interface ViewerActions {
   setImportReportOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
   setError: (error: AppError | null) => void;
-  /** Removes every loaded instance and issue. */
+  /** Removes every loaded instance and issue and returns to the study list. */
   resetDataset: () => void;
 }
 
@@ -116,6 +128,7 @@ const emptyDataset = {
   viewport: { status: 'idle' },
   measurements: [],
   isImportReportOpen: false,
+  view: 'studies',
 } satisfies Partial<ViewerState>;
 
 const idleIntake: IntakeState = { status: 'idle', processed: 0, total: 0 };
@@ -134,6 +147,7 @@ export const selectSelectedSeries = (s: ViewerState) => findSeries(s.studies, s.
 export const useViewerStore = create<ViewerStore>()((set) => ({
   ...emptyDataset,
   intake: idleIntake,
+  sampleCatalog: [],
   isSeriesPanelOpen: true,
   isMetadataPanelOpen: true,
   activeTool: DEFAULT_PRIMARY_TOOL,
@@ -162,23 +176,32 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
         intake: idleIntake,
       };
 
-      // Keep showing the same image if its series gained images.
+      // Imports land on the study list; an open series keeps its image.
       const current = findSeries(studies, state.selectedSeriesUID);
-      if (current) {
-        const index = state.selectedInstanceId ? current.instanceIds.indexOf(state.selectedInstanceId) : -1;
-        return { ...base, currentImageIndex: Math.max(0, index) };
-      }
+      if (!current) return base;
+      const index = state.selectedInstanceId ? current.instanceIds.indexOf(state.selectedInstanceId) : -1;
+      return { ...base, currentImageIndex: Math.max(0, index) };
+    }),
 
-      // Nothing selected yet: open the first series of the first study.
-      const first = studies[0]?.series[0];
+  openStudy: (studyInstanceUID) =>
+    set((state) => {
+      const study = state.studies.find((s) => s.studyInstanceUID === studyInstanceUID);
+      if (!study) return {};
+      const showing = study.series.some((s) => s.seriesInstanceUID === state.selectedSeriesUID);
+      if (showing) return { view: 'viewer' };
+      const first = study.series[0];
       return {
-        ...base,
+        view: 'viewer',
         selectedSeriesUID: first?.seriesInstanceUID ?? null,
         currentImageIndex: 0,
         selectedInstanceId: first?.instanceIds[0] ?? null,
         viewport: first ? { status: 'loading' } : { status: 'idle' },
       };
     }),
+
+  showStudyList: () => set({ view: 'studies', isImportReportOpen: false }),
+
+  setSampleCatalog: (samples) => set({ sampleCatalog: samples }),
 
   abortIntake: () => set({ intake: idleIntake }),
 
@@ -202,6 +225,7 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
       const series = findSeries(state.studies, instance.metadata.seriesInstanceUID);
       if (!series) return {};
       return {
+        view: 'viewer',
         selectedSeriesUID: series.seriesInstanceUID,
         currentImageIndex: Math.max(0, series.instanceIds.indexOf(instanceId)),
         selectedInstanceId: instanceId,

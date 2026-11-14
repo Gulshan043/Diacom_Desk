@@ -15,12 +15,24 @@ export async function openApp(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }
 
-/** Uses the real file chooser behind "Upload DICOM" or "Open folder". */
+/** Uses the real file chooser behind the study list's "Upload DICOM" or "Upload folder". */
 export async function chooseFiles(page: Page, paths: string | string[], { folder = false } = {}): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  if (folder) await page.getByRole('button', { name: 'Open a folder of DICOM files' }).click();
-  else await page.getByRole('button', { name: 'Upload DICOM files' }).click();
+  await page.getByRole('button', { name: folder ? 'Upload folder' : 'Upload DICOM', exact: true }).click();
   await (await chooser).setFiles(paths);
+  await expect(page.getByRole('progressbar')).toHaveCount(0);
+}
+
+/** A study list row, matched by its patient name. */
+export const studyRow = (page: Page, patient: string): Locator =>
+  page.getByRole('row', { name: new RegExp(`^Open study: ${patient}`) });
+
+/** Opens a study from the study list. */
+export async function openStudyRow(page: Page, patient: string): Promise<void> {
+  await studyRow(page, patient).click();
+  // The first open loads the viewer's code chunk, which is slow on a busy machine
+  // (e.g. while a dev server is compiling alongside the tests).
+  await expect(viewport(page)).toBeVisible({ timeout: 45_000 });
 }
 
 export const viewport = (page: Page): Locator => page.getByTestId('stack-viewport');
