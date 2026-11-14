@@ -1,0 +1,58 @@
+@import 'tailwindcss';
+
+/*
+ * DICOM Desk design tokens. The interface is dark-only by design: radiology
+ * workstations keep surroundings dark so images are judged against a
+ * consistent low-luminance background.
+ */
+@theme {
+  --color-canvas: #0d0f11;
+  --color-sunken: #090a0c;
+  --color-panel: #13161a;
+  --color-raised: #1a1e22;
+  --color-hover: #21262b;
+  --color-line: #23282d;
+  --color-line-strong: #30363c;
+
+  --color-fg: #e3e6e9;
+  --color-fg-muted: #9aa2aa;
+  --color-fg-faint: #687079;
+
+  --color-accent: #5fb0e0;
+  --color-accent-strong: #7fc2ea;
+  --color-accent-ink: #06131b;
+  --color-accent-soft: rgb(95 176 224 / 0.12);
+
+  --color-ok: #58bf8b;
+  --color-warn: #ddb056;
+  --color-danger: #e5756c;
+}
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--color-canvas);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line-strong) transparent;
+  }
+
+  ::selection {
+    background-color: rgb(95 176 224 / 0.35);
+  }
+}

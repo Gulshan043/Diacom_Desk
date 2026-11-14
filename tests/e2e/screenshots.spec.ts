@@ -1,0 +1,79 @@
+import { expect, test, type Page } from '@playwright/test';
+import { SAMPLE_DATA, chooseFiles, dragOnViewport, expectSeriesShown, openApp, overlay, viewportPoint } from './helpers';
+
+/**
+ * Captures the README screenshots into docs/screenshots (npm run screenshots).
+ * Only synthetic phantom data is shown.
+ */
+const OUT = 'docs/screenshots';
+
+async function settle(page: Page) {
+  // Let thumbnails, overlays and the last render land.
+  await page.waitForTimeout(800);
+}
+
+test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+
+test('empty state', async ({ page }) => {
+  await openApp(page);
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/empty-state.png` });
+});
+
+test('viewer with measurements', async ({ page }) => {
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await page.getByRole('button', { name: /^Axial 2\.5 mm\s*#/ }).click();
+  await expectSeriesShown(page, 'Axial 2.5 mm');
+  for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
+  await expect(overlay(page)).toContainText('Loc 60 mm');
+
+  await page.keyboard.press('l');
+  await dragOnViewport(page, { dx: -150, dy: -175 }, { dx: 150, dy: -175 });
+  await page.keyboard.press('a');
+  await dragOnViewport(page, { dx: 200, dy: 160 }, { dx: 120, dy: 160 });
+  const third = await viewportPoint(page, 120, 240);
+  await page.mouse.click(third.x, third.y);
+  await page.keyboard.press('e');
+  await dragOnViewport(page, { dx: -145, dy: -20 }, { dx: -100, dy: 25 });
+  await page.keyboard.press('w');
+  const away = await viewportPoint(page, 0, 300);
+  await page.mouse.move(away.x, away.y);
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/viewer-measurements.png` });
+});
+
+test('window/level, zoom and the MR phantom', async ({ page }) => {
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await page.getByRole('button', { name: /^T1 axial\s*#/ }).click();
+  await expectSeriesShown(page, 'T1 axial');
+  for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
+  await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 60 }, 'right');
+  await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: -70, dy: 30 });
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/viewer-mr.png` });
+});
+
+test('import report', async ({ page }) => {
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await expect(overlay(page)).toBeVisible();
+  await page.getByRole('button', { name: /^Import report/ }).click();
+  const report = page.getByRole('dialog', { name: 'Import report' });
+  await report.getByRole('tab', { name: /Not loaded/ }).click();
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/import-report.png` });
+});
+
+test('small screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await page.getByRole('button', { name: 'Show series panel' }).click();
+  await page.getByRole('button', { name: /^Axial 2\.5 mm\s*#/ }).click();
+  await expectSeriesShown(page, 'Axial 2.5 mm');
+  for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/small-screen.png` });
+});

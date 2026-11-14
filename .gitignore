@@ -1,0 +1,27 @@
+# dependencies
+/node_modules
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+*.tsbuildinfo
+
+# testing
+/coverage
+/test-results
+/playwright-report
+
+# generated synthetic DICOM files (npm run samples)
+/sample-data
+
+# local Claude Code preview configuration
+/.claude/
+
+# env / os / editor
+.env*
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

@@ -1,0 +1,62 @@
+'use client';
+
+import { useEffect } from 'react';
+import { commandForKey } from '@/lib/shortcuts';
+import {
+  deleteSelectedMeasurements,
+  goToImage,
+  resetView,
+  selectTool,
+  stepImage,
+  toggleInvert,
+} from '@/services/viewerService';
+import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
+}
+
+/** Window-level keyboard shortcuts for the viewer, active while it is shown. */
+export function useViewerShortcuts(): void {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // event.defaultPrevented is deliberately not checked: Cornerstone's
+      // viewport element calls preventDefault() on every keydown while it has
+      // focus (to track modifier keys), which is exactly after the user has
+      // clicked or dragged on the image.
+      if (isTypingTarget(event.target)) return;
+      // A modal (the import report) owns the keyboard while open.
+      if (document.querySelector('dialog[open]')) return;
+      const command = commandForKey(event);
+      if (!command) return;
+      event.preventDefault();
+
+      switch (command.type) {
+        case 'tool':
+          selectTool(command.tool);
+          break;
+        case 'invert':
+          toggleInvert();
+          break;
+        case 'reset':
+          resetView();
+          break;
+        case 'deleteSelected':
+          deleteSelectedMeasurements();
+          break;
+        case 'step':
+          stepImage(command.delta);
+          break;
+        case 'first':
+          goToImage(0);
+          break;
+        case 'last':
+          goToImage((selectSelectedSeries(useViewerStore.getState())?.instanceIds.length ?? 1) - 1);
+          break;
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+}

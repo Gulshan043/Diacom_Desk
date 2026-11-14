@@ -1,0 +1,62 @@
+'use client';
+
+import { LoaderCircle, MonitorX } from 'lucide-react';
+import dynamic from 'next/dynamic';
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/Button';
+import { useViewerShortcuts } from '@/hooks/useViewerShortcuts';
+import { startEngine } from '@/services/engineService';
+import { useViewerStore } from '@/store/viewerStore';
+import { ViewerToolbar } from './ViewerToolbar';
+
+function ViewerMessage({ icon, children }: { icon: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex flex-1 items-center justify-center bg-black p-6 text-center text-[13px] text-fg-muted">
+      <div className="flex max-w-sm flex-col items-center gap-3">
+        {icon}
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const spinner = <LoaderCircle aria-hidden className="size-5 animate-spin text-accent" />;
+
+// Client-only: Cornerstone needs the DOM and WebGL, so the viewer is never
+// server-rendered and its code is split from the initial bundle.
+const StackViewer = dynamic(() => import('./StackViewer'), {
+  ssr: false,
+  loading: () => <ViewerMessage icon={spinner}>Loading viewer…</ViewerMessage>,
+});
+
+export function ViewerArea() {
+  const engine = useViewerStore((s) => s.engine);
+
+  if (engine.status === 'failed') {
+    return (
+      <ViewerMessage icon={<MonitorX aria-hidden className="size-8 text-danger" strokeWidth={1.5} />}>
+        <p className="font-medium text-fg">Images cannot be displayed</p>
+        <p className="leading-relaxed">{engine.message}</p>
+        <Button size="sm" onClick={startEngine}>
+          Try again
+        </Button>
+      </ViewerMessage>
+    );
+  }
+
+  if (engine.status !== 'ready') {
+    return <ViewerMessage icon={spinner}>Starting the imaging engine…</ViewerMessage>;
+  }
+
+  return <ReadyViewer />;
+}
+
+function ReadyViewer() {
+  useViewerShortcuts();
+  return (
+    <>
+      <ViewerToolbar />
+      <StackViewer />
+    </>
+  );
+}

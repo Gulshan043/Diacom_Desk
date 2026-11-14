@@ -1,0 +1,288 @@
+# DICOM Desk
+
+A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. Open a folder of CT or MR images and DICOM Desk sorts them into studies and series, displays them in a stack viewport, and provides window/level, zoom, pan, invert, length, angle and elliptical ROI tools.
+
+> **Educational portfolio project. Not a medical device.** DICOM Desk has not been clinically validated and must not be used for diagnosis, treatment or any other clinical decision.
+
+**Files never leave your computer.** They are read in the browser with the File API. There is no backend, and in production builds a Content Security Policy (`connect-src 'self'`) makes the browser itself refuse requests to any other origin.
+
+![Viewer with measurements on the synthetic chest CT phantom](docs/screenshots/viewer-measurements.png)
+
+## Contents
+
+- [Features](#features)
+- [Screenshots](#screenshots)
+- [Getting started](#getting-started)
+- [Testing](#testing)
+- [Architecture](#architecture)
+- [Design decisions](#design-decisions)
+- [Bundler configuration](#bundler-configuration)
+- [Known limitations](#known-limitations)
+- [Disclaimer](#disclaimer)
+
+## Features
+
+### Opening files
+
+- **Upload DICOM** (files), **Open folder**, or drag and drop files and folders anywhere in the window. Folders are walked recursively, and paths relative to the chosen folder are kept for the import report.
+- Each file's DICOM Part 10 header is parsed without reading its pixel data. Only the first 128 KiB is read, with a full read as fallback, so large folders import quickly.
+- Patient, study, series and image attributes are extracted. Text is decoded with the file's declared character set (UTF-8, Latin-1, Cyrillic, GB18030, ISO 2022 and others).
+- Every file that isn't loaded gets a plain-language reason in the **import report**, grouped as:
+  - **Could not be read:** not DICOM, empty, corrupted or truncated, or missing its study, series or SOP identifiers.
+  - **Not supported in this version:** multi-frame images, no pixel data (such as structured reports), or a compression the decoder cannot handle.
+  - **Skipped:** duplicates (same SOP Instance UID, within a selection or across imports) and DICOMDIR index files.
+- Operating-system files such as `.DS_Store` and `Thumbs.db` are ignored silently.
+
+### Studies, series and the viewport
+
+- Images are grouped by Study and Series Instance UID. Each series is ordered **by slice position along its normal**, following the scanner's instance numbering for direction. If positions are missing or the slices are not parallel, ordering falls back to instance number, then file name.
+- The left sidebar shows each study (patient, ID, date, description, modalities) and its series, with a thumbnail of the middle image and an image count.
+- Selecting a series shows it in a Cornerstone3D **stack viewport**. If the first image cannot be decoded, the next ones are tried, so the **first valid image** is shown, with a notice saying how many were skipped.
+- **Overlays:**
+  - Patient and study details.
+  - The series.
+  - Image *n* of *N*, with slice location and thickness.
+  - Live window/level, zoom, matrix size and pixel spacing.
+  - Orientation markers (radiological convention) derived from Image Orientation (Patient).
+- **Decoding:** uncompressed images (Implicit/Explicit VR, little and big endian) and compressed ones (JPEG, JPEG-LS, JPEG 2000, HTJ2K, RLE, JPEG XL) are decoded in web workers, using Cornerstone's WASM codecs where needed. JPEG 2000 and JPEG-LS decoding is verified pixel for pixel in the browser tests.
+- Loading and error states are shown in the viewport. The header shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
+- **Prefetch:** neighbouring slices load in the background (more in the scroll direction). The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
+
+### Tools
+
+| Tool | Toolbar | Key | Notes |
+| --- | --- | --- | --- |
+| Window/Level | W/L | W | Drag horizontally for width, vertically for level |
+| Zoom | Zoom | Z | Also on right-drag, whatever tool is selected |
+| Pan | Pan | P | Also on middle-drag, whatever tool is selected |
+| Length | Length | L | Press at one end, drag to the other |
+| Angle | Angle | A | Drag along the first arm to the vertex, then click the second arm's end |
+| Elliptical ROI | Ellipse | E | Press at the **centre**, drag outwards to set the radii |
+| Invert | Invert | I | Persists while scrolling |
+| Reset | Reset | R | Restores default window/level, inversion, zoom and pan |
+| Slices | ‹ › and counter | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
+| Delete measurement | — | Delete / Backspace | Removes the selected measurement |
+
+- Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
+- Measurements are in millimetres when the image has Pixel Spacing, otherwise in pixels. ROI statistics (mean, SD, range, area) are in modality units: Hounsfield units for CT.
+- Measurements stay on the image they were drawn on, and reappear when you scroll back. Their handles can be dragged at any time, even with another tool selected.
+- Switching tools mid-drawing abandons that measurement. An angle missing its third point is removed rather than left waiting for a click.
+
+### Metadata panel
+
+The right panel follows the displayed image:
+
+- **Measurements on this image:** values and statistics. Click one to select it (it highlights in the viewport), delete it individually or all at once, and see a count of measurements on other images of the series.
+- **Patient:** name, ID, birth date, sex.
+- **Study:** date and time, description, accession, Study Instance UID.
+- **Series:** modality, description, number, body part, Series Instance UID.
+- **Image:** instance number, dimensions, pixel spacing, slice thickness, window center and width, photometric interpretation, bits stored.
+- **File:** name and path, size, transfer syntax, SOP Instance UID.
+
+Missing attributes show as "—". UIDs can be copied. Both side panels collapse to give the image the full width, and on small screens they open as overlays.
+
+## Screenshots
+
+All screenshots use the generated phantoms and contain no patient data. They are captured with `npm run screenshots`.
+
+| | |
+| --- | --- |
+| ![Empty state](docs/screenshots/empty-state.png) | ![MR phantom, zoomed with adjusted window/level](docs/screenshots/viewer-mr.png) |
+| Empty state | MR phantom, zoomed, with adjusted window/level |
+| ![Import report listing files that were not loaded](docs/screenshots/import-report.png) | ![Small-screen layout](docs/screenshots/small-screen.png) |
+| Import report: why each file was not loaded | Small screens: panels become overlays |
+
+## Getting started
+
+Requirements: **Node.js 22.18 or later** (the sample generator runs TypeScript directly) and npm. The browser tests use the installed Microsoft Edge by default.
+
+```bash
+npm install
+npm run samples   # writes synthetic phantom DICOM files to ./sample-data
+npm run dev       # http://localhost:3000
+```
+
+Then drag the `sample-data` folder onto the page, or use **Open folder**.
+
+| Script | Purpose |
+| --- | --- |
+| `npm run dev` | Development server (webpack; see [Bundler configuration](#bundler-configuration)) |
+| `npm run build` / `npm start` | Production build and server (with the Content Security Policy) |
+| `npm run typecheck` | TypeScript, strict mode |
+| `npm run lint` | ESLint (Next.js core-web-vitals and TypeScript rules) |
+| `npm test` | Unit tests (Vitest) |
+| `npm run test:e2e` | Production build, then browser workflow tests (Playwright) |
+| `npm run screenshots` | Production build, then recapture `docs/screenshots` |
+| `npm run samples` | Regenerate the synthetic sample data |
+
+### Sample data
+
+`npm run samples` writes computer-generated phantoms with no patient information:
+
+- `phantom-ct/`: a 48-slice axial chest CT phantom with lungs (-840 HU), heart (45 HU), spine, a lung nodule and calibration rods. File names deliberately do not follow slice order. There is also a one-image scout series.
+- `phantom-mr/`: a 24-slice MR head phantom stored as Implicit VR Little Endian, with instance numbers running opposite to slice position.
+- `phantom-compressed/`: the MR phantom as **JPEG-LS lossless** and the CT phantom as **JPEG 2000 lossless**. They are encoded with the same Cornerstone WASM codecs the browser decodes with, and each frame is decoded again during generation to prove the round trip is lossless.
+- `edge-cases/`: one file for each intake error path (truncated, multi-frame, structured report, MPEG-2 video, deflated, missing UIDs, DICOMDIR, a duplicate, a text file and a `.DS_Store`). It also holds a three-image "Decode fallback" series whose first image passes intake but cannot be decoded.
+
+## Testing
+
+**Unit tests (Vitest, 136 tests)** cover the pure logic:
+
+- Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
+- Character sets and missing or malformed attributes.
+- Invalid, truncated, unsupported and duplicate files.
+- Study and series grouping, slice ordering (including oblique stacks and fallbacks), and orientation labels.
+- Formatting, the tool binding plan, keyboard shortcuts, measurement summaries and the store's navigation rules.
+
+**Browser tests (Playwright, 7 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+
+- The empty state and the security policy.
+- Opening the whole sample folder: 148 images, 3 studies, and the 9 rejected files with their reasons.
+- Slice navigation with the wheel, keyboard and buttons.
+- Window/level, zoom, invert and reset.
+- Length, angle and ROI measurements: listing, persistence across slices, and deletion.
+- JPEG 2000 and JPEG-LS decoding.
+- Close all.
+
+Every browser test also asserts that the Content Security Policy blocked nothing.
+
+```bash
+npm test
+npm run test:e2e                      # uses Microsoft Edge
+$env:PW_CHANNEL="chrome"; npx playwright test --project=e2e   # PowerShell: use Chrome instead
+```
+
+**Measurement accuracy** was checked against the phantom's known geometry and values:
+
+| Measurement | DICOM Desk | Ground truth |
+| --- | --- | --- |
+| Length | 120.000 mm | 120 mm |
+| Angle | 90.000° | 90° |
+| Lung ROI mean | -840.1 HU | -840 HU |
+| Lung ROI range | -852 to -828 HU | the exact ±12 HU noise bounds |
+| Heart ROI mean | 45.0 HU | 45 HU |
+| Heart ROI area | 201.1 mm² | 201.1 mm² (π·8²) |
+
+This checks the software against synthetic data; it is not clinical validation.
+
+## Architecture
+
+```
+src/
+  app/                     Next.js App Router entry: layout, page, error page, global styles
+  components/              React UI only: no DICOM parsing or Cornerstone calls
+    app/                   Shell, header, engine status, error banner
+    intake/                Empty state, drop overlay, progress, import report dialog
+    metadata/              Metadata panel and its Measurements section
+    series/                Study/series sidebar and thumbnails
+    viewer/                Stack viewport host, toolbar, overlays, loading/error states
+    ui/                    Buttons and other primitives
+  hooks/                   Window-wide file drop, viewer keyboard shortcuts
+  lib/
+    dicom/                 Pure DICOM logic: header parsing, metadata extraction, validation,
+                           grouping, slice sorting, orientation labels, character sets,
+                           transfer syntaxes, formatting
+    intake/                File collection (inputs, drag and drop, folders), the file
+                           registry, and the concurrent intake pipeline
+    cornerstone/           Cornerstone3D services: initialisation, file-to-imageId mapping
+                           and release, stack viewport controller, tool groups and binding
+                           plans, measurement summaries, thumbnails
+    shims/                 Build-time module replacements (see Bundler configuration)
+  services/                Application services connecting lib/ to the store: intake,
+                           engine start-up, viewer commands and measurement sync
+  store/                   Zustand application state (metadata and UI state only)
+  types/                   Domain models: DicomInstance, DicomSeries, DicomStudy, intake types
+tests/
+  support/                 A small DICOM Part 10 writer, fixtures and instance builders
+  unit/                    Vitest suites
+  e2e/                     Playwright workflow tests and the screenshot capture
+scripts/                   Synthetic sample-data generator
+```
+
+### How the pieces fit together
+
+```
+ File / folder / drop
+        │  lib/intake/collectFiles       folder traversal, OS-file filtering
+        ▼
+ services/intakeService ──► lib/intake/runIntake   (6 files in parallel, abortable)
+        │
+        ▼
+ lib/dicom/parseDicomFile                header only: stops at the Pixel Data tag
+        ▼
+ lib/dicom/extractMetadata ──► assessInstance   (DICOMDIR? identifiers? pixel data?
+        │                                         transfer syntax? frames? truncated?)
+        ▼
+ DicomInstance (metadata only) ──► Zustand store ──► groupInstances ──► studies/series
+                                       │
+ File ──► fileRegistry                 │ selected series, image index, active tool
+                                       ▼
+ components/viewer/StackViewer ──► StackViewportController ──► Cornerstone RenderingEngine
+        (ref callback)                 │  dicomfile: image ids, setStack, prefetch
+                                       ▼
+ services/viewerService ◄── Cornerstone events (new image, VOI, camera, annotations)
+        └──► store: displayed image, window/level, zoom, invert, measurements
+```
+
+## Design decisions
+
+- **Headers are parsed with dicom-parser, the parser Cornerstone's own image loader is built on.** In Cornerstone 5, `@cornerstonejs/metadata` naturalises the *entire* instance, pixel data included, when an image is loaded. That suits display, but it is too heavy for scanning hundreds of files just to sort them into series. A parse that stops at the Pixel Data tag is cheap, needs no WebGL, and runs in Node for unit tests. The Cornerstone loader reads each file through its `dicomfile:` scheme only when the image is displayed.
+- **No binary data in state.** Zustand holds plain, serialisable metadata. `File` handles live in a module-level registry keyed by `fileId`.
+- **Cornerstone initialises once, in the browser only.** It is imported with dynamic `import()`, so it is never server-rendered and is split out of the initial page bundle. The init promise is memoised, because the image loader's `init()` purges the image cache on every call, so React Strict Mode double effects can't re-initialise it.
+- **The rendering engine lives outside React.** `StackViewportController` owns one `RenderingEngine` with one stack viewport. React creates it in a ref callback and destroys it on unmount. Changing series reuses the engine, and requests are versioned, so a slow load never overwrites a newer selection.
+- **Load failures are detected by checking the cache, not the promise.** In Cornerstone 5's GPU path, a failed load does not reject `setStack`: the loader reports an `IMAGE_LOAD_ERROR` event and resolves anyway. An image counts as displayed only once it is in the image cache, which is what makes the first-valid-image fallback work.
+- **Image ids are never reused.** "Close all" removes files from the loader's `fileManager` one by one, rather than with `purge()`, which would restart numbering at `dicomfile:0`. Otherwise a decode still in flight for a closed file could be served for a new file.
+- **Thumbnails go through the shared image cache and Cornerstone's CPU renderer**, one at a time, and are cached as data URLs. `loadImageToCanvas` is avoided on purpose:
+  - Its GPU path stalled indefinitely in testing: on overlapping calls in development, and on every call in production.
+  - Its CPU path caches colour images as RGBA, which the GPU viewport would then reuse.
+
+  Images are also marked as pre-scaled, as Cornerstone does internally. Without that, CT previews were shifted by a further -1024 HU and rendered black.
+- **Tool bindings are a pure, tested plan, applied exactly.** `toolPlan.ts` decides which input each tool listens to, and tests check that exactly one tool holds the left button. Bindings are cleared before the plan is applied, because Cornerstone's `setToolActive` merges new bindings into old ones.
+- **Cornerstone is the source of truth.** Toolbar and keyboard commands go to the viewport, and the store is then updated from what Cornerstone reports: the active tool, window/level, zoom, inversion, the displayed image, and every annotation. Measurements exist only in Cornerstone's annotation state, and a tested pure function turns them into panel rows. Event-driven syncs are coalesced to one per animation frame.
+- **Navigation requests are versioned, never dropped.** A fast wheel flick or held arrow key issues many requests, and a late result can't snap the index back.
+- **Keyboard shortcuts ignore `defaultPrevented`.** Cornerstone's viewport element calls `preventDefault()` on every key press while focused, to track modifier keys, which is exactly after you click on the image. The Playwright tests found this; tests that dispatched events directly to `window` could not have.
+- **Orientation markers** use the radiological convention (patient left on the image's right). Direction components below cos 75° are ignored, so a slightly tilted axial image reads "L"/"P" rather than "LFH".
+
+## Bundler configuration
+
+The npm scripts run Next.js with **webpack** (`next dev --webpack`, `next build --webpack`). Turbopack, the Next.js 16 default, is not used, for the first reason below.
+
+- **A self-spawning worker in `@cornerstonejs/tools`.** `workers/computeWorker.js` imports `utilities/registerComputeWorker.js`, which creates `new Worker(new URL('../workers/computeWorker.js', ...))`, so the worker's bundle spawns itself.
+  - **Turbopack** production builds deadlock on this.
+  - **Webpack** leaves two chunks unable to hash each other, which sent the development server into an endless reload loop.
+
+  `next.config.ts` uses webpack's `NormalModuleReplacementPlugin` to replace that one module with `src/lib/shims/registerComputeWorker.ts`, which throws if called. The worker only serves segmentation statistics and labelmap contours, which DICOM Desk does not use. Turbopack has no equivalent hook.
+- **Node-only `fs` references.** Cornerstone's Emscripten codec loaders contain `require("fs")` in branches that only run under Node. `fs` is aliased to an empty module for browser bundles.
+- **Workers and WASM.** The decode worker and WASM codecs are referenced with `new Worker(new URL(..., import.meta.url))` and `new URL('<codec>/decodewasm', import.meta.url)`, which webpack emits as hashed assets. Decoding JPEG 2000 and JPEG-LS through them is covered by the browser tests, under the production Content Security Policy.
+- **Content Security Policy (production only).**
+  - `connect-src 'self' data: blob:` blocks network requests to other origins.
+  - `'wasm-unsafe-eval'` allows the codecs.
+  - `worker-src 'self' blob:` allows the decode workers.
+  - `'unsafe-inline'` scripts are needed for Next.js's inline bootstrap without nonces.
+
+  The development server skips the policy, because hot reload needs `eval` and WebSockets.
+
+## Technology
+
+Next.js 16 (App Router, webpack) · React 19 · TypeScript 6 (strict) · Tailwind CSS 4 · Zustand 5 · Lucide · Cornerstone3D 5.17 (`core`, `tools`, `dicom-image-loader`, `metadata`) · dicom-parser · Vitest 5 · Playwright
+
+All Cornerstone packages are pinned to the same exact version, because the image loader requires matching peer versions.
+
+## Known limitations
+
+- **Not supported:**
+  - Multi-frame images, including enhanced multi-frame CT/MR.
+  - MPR, 3D, and anything beyond a single stack viewport.
+  - Files that aren't DICOM Part 10 (a 128-byte preamble and the `DICM` prefix are required).
+- **Deflated Explicit VR Little Endian is reported as unsupported.** The decoder lists it, but in Cornerstone 5 local files are parsed by dcmjs (through `@cornerstonejs/metadata`), which does not inflate the data set, so no pixel data is found. This was verified in the browser.
+- **Compression coverage:** JPEG 2000 and JPEG-LS are verified in the browser tests. The other compressed syntaxes the decoder lists (JPEG baseline/lossless, HTJ2K, RLE, JPEG XL) have not been tested with real files. An undecodable image is skipped, with a notice.
+- **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
+- **Touch:** gestures are not configured. On touch screens, use the toolbar buttons to navigate and the tools by touch-drag.
+- **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.
+- **Console noise:** for files that cannot be decoded, Cornerstone logs "Uncaught (in promise)" errors from its own internal promise chains. They are harmless, and the app shows its own message.
+- **Turbopack:** not supported (see [Bundler configuration](#bundler-configuration)).
+- **npm audit:** reports advisories in transitive dependencies of Cornerstone (`adm-zip` via `dcmjs`, `fflate` via `vtk.js`). The affected code is ZIP extraction, which DICOM Desk never uses, and the suggested fix would downgrade Cornerstone to 0.x.
+
+## Disclaimer
+
+DICOM Desk is an independent educational project. It is not affiliated with, derived from or endorsed by OHIF or the Cornerstone project, and it uses no OHIF code. It is not a medical device, has not been clinically validated, and must not be used for diagnosis or patient care.

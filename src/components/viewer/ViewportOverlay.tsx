@@ -1,0 +1,86 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
+import { formatDicomDate, formatDicomTime, formatNumber, formatPersonName } from '@/lib/dicom/format';
+import { orientationLabels } from '@/lib/dicom/orientation';
+import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+
+const text = 'font-mono text-[11px] leading-[1.35rem] text-white/85 [text-shadow:0_1px_2px_rgb(0_0_0/0.9)]';
+
+function Corner({ className, children }: { className: string; children: ReactNode }) {
+  return <div className={cn('absolute flex max-w-[45%] flex-col', text, className)}>{children}</div>;
+}
+
+function Line({ children }: { children: ReactNode }) {
+  return <span className="truncate">{children}</span>;
+}
+
+/** Text overlays drawn over the viewport: demographics, slice information, orientation. */
+export function ViewportOverlay() {
+  const series = useViewerStore(selectSelectedSeries);
+  const instance = useViewerStore((s) => (s.selectedInstanceId ? s.instances[s.selectedInstanceId] : undefined));
+  const index = useViewerStore((s) => s.currentImageIndex);
+  const viewport = useViewerStore((s) => s.viewport);
+  if (!series || !instance || viewport.status !== 'ready') return null;
+
+  const m = instance.metadata;
+  const labels = orientationLabels(m.imageOrientationPatient);
+  const studyDateTime = [formatDicomDate(m.studyDate), formatDicomTime(m.studyTime)].filter(Boolean).join(' ');
+  const location = m.sliceLocation ?? null;
+  const { windowLevel: wl, zoom, inverted } = viewport.view;
+
+  return (
+    <div aria-hidden data-testid="viewport-overlay" className="pointer-events-none absolute inset-0 select-none">
+      <Corner className="top-2 left-3">
+        <Line>{formatPersonName(m.patientName) ?? 'Unknown patient'}</Line>
+        {m.patientID && <Line>ID {m.patientID}</Line>}
+        {studyDateTime && <Line>{studyDateTime}</Line>}
+      </Corner>
+
+      <Corner className="top-2 right-3 items-end text-right">
+        <Line>{series.seriesDescription ?? 'Untitled series'}</Line>
+        <Line>
+          {[series.modality, series.seriesNumber !== null && `Se ${series.seriesNumber}`].filter(Boolean).join(' · ')}
+        </Line>
+        {m.studyDescription && <Line>{m.studyDescription}</Line>}
+      </Corner>
+
+      <Corner className="bottom-2 left-3">
+        <Line>
+          Im {index + 1} / {series.instanceIds.length}
+          {m.instanceNumber !== null && m.instanceNumber !== index + 1 && ` (#${m.instanceNumber})`}
+        </Line>
+        {location !== null && <Line>Loc {formatNumber(location, 2)} mm</Line>}
+        {m.sliceThickness !== null && <Line>Thk {formatNumber(m.sliceThickness, 2)} mm</Line>}
+      </Corner>
+
+      <Corner className="right-3 bottom-2 items-end text-right">
+        {wl && (
+          <Line>
+            W {Math.round(wl.windowWidth)} L {Math.round(wl.windowCenter)}
+            {inverted && ' · INV'}
+          </Line>
+        )}
+        <Line>Zoom {Math.round(zoom * 100)}%</Line>
+        <Line>
+          {m.columns} × {m.rows}
+        </Line>
+        {m.pixelSpacing && (
+          <Line>
+            {formatNumber(m.pixelSpacing[1])} × {formatNumber(m.pixelSpacing[0])} mm/px
+          </Line>
+        )}
+      </Corner>
+
+      {labels && (
+        <div className={cn(text, 'text-[13px] font-semibold text-accent-strong')}>
+          <span className="absolute top-2 left-1/2 -translate-x-1/2">{labels.top}</span>
+          <span className="absolute bottom-2 left-1/2 -translate-x-1/2">{labels.bottom}</span>
+          <span className="absolute top-1/2 left-3 -translate-y-1/2">{labels.left}</span>
+          <span className="absolute top-1/2 right-3 -translate-y-1/2">{labels.right}</span>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,266 @@
+import { create } from 'zustand';
+import type { Measurement } from '@/lib/cornerstone/measurements';
+import type { ViewState } from '@/lib/cornerstone/stackViewport';
+import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
+import { groupInstances } from '@/lib/dicom/groupInstances';
+import type { DicomInstance, DicomSeries, DicomStudy } from '@/types/dicom';
+import type { IntakeBatchResult, IntakeIssue } from '@/types/intake';
+
+export type EngineState =
+  | { status: 'idle' }
+  | { status: 'initializing' }
+  | {
+      status: 'ready';
+      backend: 'gpu' | 'cpu';
+      renderer: string | null;
+      softwareRasterizer: boolean;
+    }
+  | { status: 'failed'; message: string };
+
+export interface AppError {
+  title: string;
+  message: string;
+}
+
+export interface IntakeState {
+  status: 'idle' | 'running';
+  processed: number;
+  total: number;
+}
+
+/** What the main viewport is doing. Pixel data itself lives in Cornerstone. */
+export type ViewportState =
+  | { status: 'idle' }
+  | { status: 'loading' }
+  | { status: 'ready'; view: ViewState; notice: string | null }
+  | { status: 'error'; message: string };
+
+/** A measurement plus the instance it was drawn on (null if not loaded here). */
+export interface ImageMeasurement extends Measurement {
+  instanceId: string | null;
+}
+
+interface ViewerState {
+  /** Accepted instances keyed by SOP Instance UID. Metadata only, never pixel data. */
+  instances: Record<string, DicomInstance>;
+  /** Instance ids in the order they were loaded. */
+  instanceOrder: string[];
+  /** Studies and series derived from `instances`, each series in display order. */
+  studies: DicomStudy[];
+  /** Files rejected or skipped during intake, across all batches. */
+  issues: IntakeIssue[];
+  ignoredFileCount: number;
+  intake: IntakeState;
+
+  selectedSeriesUID: string | null;
+  /** Index into the selected series' instanceIds that should be displayed. */
+  currentImageIndex: number;
+  /** The instance shown in the viewport (drives the metadata panel). */
+  selectedInstanceId: string | null;
+  viewport: ViewportState;
+  /** Tool on the left mouse button, as last reported by Cornerstone. */
+  activeTool: PrimaryTool;
+  /** Every measurement in the session, mirrored from Cornerstone's annotation state. */
+  measurements: ImageMeasurement[];
+
+  isSeriesPanelOpen: boolean;
+  isMetadataPanelOpen: boolean;
+  isImportReportOpen: boolean;
+  engine: EngineState;
+  error: AppError | null;
+}
+
+interface ViewerActions {
+  beginIntake: (total: number) => void;
+  setIntakeProgress: (processed: number, total: number) => void;
+  /** Merges a finished intake batch into the dataset and regroups it. */
+  completeIntake: (result: IntakeBatchResult) => void;
+  abortIntake: () => void;
+  selectSeries: (seriesInstanceUID: string) => void;
+  /** Shows a specific instance: selects its series and moves to it. */
+  showInstance: (instanceId: string) => void;
+  /** Requests another image of the selected series. */
+  setCurrentImageIndex: (index: number) => void;
+  setViewportLoading: () => void;
+  /** Called by the viewport once an image is on screen. */
+  setViewportDisplayed: (index: number, view: ViewState, notice: string | null) => void;
+  /** Called when Cornerstone itself changed the image (e.g. wheel scrolling). */
+  syncDisplayedImage: (index: number, view: ViewState) => void;
+  /** Called when window/level, zoom, pan or inversion changed. */
+  updateView: (view: ViewState) => void;
+  setActiveTool: (tool: PrimaryTool) => void;
+  setMeasurements: (measurements: ImageMeasurement[]) => void;
+  setViewportError: (message: string) => void;
+  setSeriesPanelOpen: (open: boolean) => void;
+  toggleSeriesPanel: () => void;
+  setMetadataPanelOpen: (open: boolean) => void;
+  toggleMetadataPanel: () => void;
+  setImportReportOpen: (open: boolean) => void;
+  setEngineState: (engine: EngineState) => void;
+  setError: (error: AppError | null) => void;
+  /** Removes every loaded instance and issue. */
+  resetDataset: () => void;
+}
+
+export type ViewerStore = ViewerState & ViewerActions;
+
+const emptyDataset = {
+  instances: {},
+  instanceOrder: [],
+  studies: [],
+  issues: [],
+  ignoredFileCount: 0,
+  selectedSeriesUID: null,
+  currentImageIndex: 0,
+  selectedInstanceId: null,
+  viewport: { status: 'idle' },
+  measurements: [],
+  isImportReportOpen: false,
+} satisfies Partial<ViewerState>;
+
+const idleIntake: IntakeState = { status: 'idle', processed: 0, total: 0 };
+
+export function findSeries(studies: readonly DicomStudy[], seriesInstanceUID: string | null): DicomSeries | null {
+  if (!seriesInstanceUID) return null;
+  for (const study of studies) {
+    const series = study.series.find((s) => s.seriesInstanceUID === seriesInstanceUID);
+    if (series) return series;
+  }
+  return null;
+}
+
+export const selectSelectedSeries = (s: ViewerState) => findSeries(s.studies, s.selectedSeriesUID);
+
+export const useViewerStore = create<ViewerStore>()((set) => ({
+  ...emptyDataset,
+  intake: idleIntake,
+  isSeriesPanelOpen: true,
+  isMetadataPanelOpen: true,
+  activeTool: DEFAULT_PRIMARY_TOOL,
+  engine: { status: 'idle' },
+  error: null,
+
+  beginIntake: (total) => set({ intake: { status: 'running', processed: 0, total }, error: null }),
+
+  setIntakeProgress: (processed, total) => set({ intake: { status: 'running', processed, total } }),
+
+  completeIntake: (result) =>
+    set((state) => {
+      const instances = { ...state.instances };
+      const added: string[] = [];
+      for (const instance of result.instances) {
+        instances[instance.id] = instance;
+        added.push(instance.id);
+      }
+      const studies = added.length > 0 ? groupInstances(Object.values(instances)) : state.studies;
+      const base = {
+        instances,
+        instanceOrder: [...state.instanceOrder, ...added],
+        studies,
+        issues: [...state.issues, ...result.issues],
+        ignoredFileCount: state.ignoredFileCount + result.ignoredCount,
+        intake: idleIntake,
+      };
+
+      // Keep showing the same image if its series gained images.
+      const current = findSeries(studies, state.selectedSeriesUID);
+      if (current) {
+        const index = state.selectedInstanceId ? current.instanceIds.indexOf(state.selectedInstanceId) : -1;
+        return { ...base, currentImageIndex: Math.max(0, index) };
+      }
+
+      // Nothing selected yet: open the first series of the first study.
+      const first = studies[0]?.series[0];
+      return {
+        ...base,
+        selectedSeriesUID: first?.seriesInstanceUID ?? null,
+        currentImageIndex: 0,
+        selectedInstanceId: first?.instanceIds[0] ?? null,
+        viewport: first ? { status: 'loading' } : { status: 'idle' },
+      };
+    }),
+
+  abortIntake: () => set({ intake: idleIntake }),
+
+  selectSeries: (seriesInstanceUID) =>
+    set((state) => {
+      if (state.selectedSeriesUID === seriesInstanceUID) return {};
+      const series = findSeries(state.studies, seriesInstanceUID);
+      if (!series) return {};
+      return {
+        selectedSeriesUID: seriesInstanceUID,
+        currentImageIndex: 0,
+        selectedInstanceId: series.instanceIds[0] ?? null,
+        viewport: { status: 'loading' },
+      };
+    }),
+
+  showInstance: (instanceId) =>
+    set((state) => {
+      const instance = state.instances[instanceId];
+      if (!instance) return {};
+      const series = findSeries(state.studies, instance.metadata.seriesInstanceUID);
+      if (!series) return {};
+      return {
+        selectedSeriesUID: series.seriesInstanceUID,
+        currentImageIndex: Math.max(0, series.instanceIds.indexOf(instanceId)),
+        selectedInstanceId: instanceId,
+      };
+    }),
+
+  setCurrentImageIndex: (index) =>
+    set((state) => {
+      const series = findSeries(state.studies, state.selectedSeriesUID);
+      if (!series || index < 0 || index >= series.instanceIds.length) return {};
+      return { currentImageIndex: index };
+    }),
+
+  setViewportLoading: () => set({ viewport: { status: 'loading' } }),
+
+  setViewportDisplayed: (index, view, notice) =>
+    set((state) => {
+      const series = findSeries(state.studies, state.selectedSeriesUID);
+      return {
+        currentImageIndex: index,
+        selectedInstanceId: series?.instanceIds[index] ?? state.selectedInstanceId,
+        viewport: { status: 'ready', view, notice },
+      };
+    }),
+
+  syncDisplayedImage: (index, view) =>
+    set((state) => {
+      const series = findSeries(state.studies, state.selectedSeriesUID);
+      const instanceId = series?.instanceIds[index];
+      if (!instanceId) return {};
+      return {
+        currentImageIndex: index,
+        selectedInstanceId: instanceId,
+        viewport: { status: 'ready', view, notice: null },
+      };
+    }),
+
+  updateView: (view) =>
+    set((state) => (state.viewport.status === 'ready' ? { viewport: { ...state.viewport, view } } : {})),
+
+  setActiveTool: (tool) => set({ activeTool: tool }),
+
+  setMeasurements: (measurements) => set({ measurements }),
+
+  setViewportError: (message) => set({ viewport: { status: 'error', message } }),
+
+  setSeriesPanelOpen: (open) => set({ isSeriesPanelOpen: open }),
+
+  toggleSeriesPanel: () => set((state) => ({ isSeriesPanelOpen: !state.isSeriesPanelOpen })),
+
+  setMetadataPanelOpen: (open) => set({ isMetadataPanelOpen: open }),
+
+  toggleMetadataPanel: () => set((state) => ({ isMetadataPanelOpen: !state.isMetadataPanelOpen })),
+
+  setImportReportOpen: (open) => set({ isImportReportOpen: open }),
+
+  setEngineState: (engine) => set({ engine }),
+
+  setError: (error) => set({ error }),
+
+  resetDataset: () => set({ ...emptyDataset, intake: idleIntake, error: null }),
+}));

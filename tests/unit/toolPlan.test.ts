@@ -1,0 +1,85 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MEASUREMENT_TOOLS,
+  PRIMARY_TOOLS,
+  VIEWPORT_TOOLS,
+  isMeasurementTool,
+  isPrimaryTool,
+  planToolBindings,
+} from '@/lib/cornerstone/toolPlan';
+import { commandForKey } from '@/lib/shortcuts';
+
+describe('planToolBindings', () => {
+  it.each(PRIMARY_TOOLS)('gives the left button to %s and to no other tool', (primary) => {
+    const plan = planToolBindings(primary);
+    const holders = VIEWPORT_TOOLS.filter((tool) => plan[tool].includes('Primary'));
+    expect(holders).toEqual([primary]);
+  });
+
+  it.each(PRIMARY_TOOLS)('keeps the fixed bindings when %s is selected', (primary) => {
+    const plan = planToolBindings(primary);
+    expect(plan.StackScroll).toEqual(['Wheel']);
+    expect(plan.Zoom).toContain('Secondary');
+    expect(plan.Pan).toContain('Auxiliary');
+  });
+
+  it('binds each input to exactly one tool', () => {
+    for (const primary of PRIMARY_TOOLS) {
+      const all = Object.values(planToolBindings(primary)).flat();
+      expect(new Set(all).size).toBe(all.length);
+    }
+  });
+
+  it('leaves Window/Level without a binding when another tool is selected', () => {
+    expect(planToolBindings('Zoom').WindowLevel).toEqual([]);
+  });
+
+  it('gives measurement tools only the left button, and only when selected', () => {
+    for (const tool of MEASUREMENT_TOOLS) {
+      expect(planToolBindings(tool)[tool]).toEqual(['Primary']);
+      expect(planToolBindings('WindowLevel')[tool]).toEqual([]);
+    }
+  });
+
+  it('keeps zoom and pan on the right and middle buttons while measuring', () => {
+    const plan = planToolBindings('Length');
+    expect(plan.Zoom).toEqual(['Secondary']);
+    expect(plan.Pan).toEqual(['Auxiliary']);
+  });
+
+  it('recognises primary and measurement tools', () => {
+    expect(isPrimaryTool('Pan')).toBe(true);
+    expect(isPrimaryTool('Length')).toBe(true);
+    expect(isPrimaryTool('StackScroll')).toBe(false);
+    expect(isMeasurementTool('EllipticalROI')).toBe(true);
+    expect(isMeasurementTool('Zoom')).toBe(false);
+  });
+});
+
+describe('commandForKey', () => {
+  it('maps tool, view and navigation keys', () => {
+    expect(commandForKey({ key: 'w' })).toEqual({ type: 'tool', tool: 'WindowLevel' });
+    expect(commandForKey({ key: 'Z' })).toEqual({ type: 'tool', tool: 'Zoom' });
+    expect(commandForKey({ key: 'p' })).toEqual({ type: 'tool', tool: 'Pan' });
+    expect(commandForKey({ key: 'l' })).toEqual({ type: 'tool', tool: 'Length' });
+    expect(commandForKey({ key: 'a' })).toEqual({ type: 'tool', tool: 'Angle' });
+    expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });
+    expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
+    expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
+    expect(commandForKey({ key: 'i' })).toEqual({ type: 'invert' });
+    expect(commandForKey({ key: 'r' })).toEqual({ type: 'reset' });
+    expect(commandForKey({ key: 'ArrowDown' })).toEqual({ type: 'step', delta: 1 });
+    expect(commandForKey({ key: 'ArrowUp' })).toEqual({ type: 'step', delta: -1 });
+    expect(commandForKey({ key: 'PageDown' })).toEqual({ type: 'step', delta: 10 });
+    expect(commandForKey({ key: 'Home' })).toEqual({ type: 'first' });
+    expect(commandForKey({ key: 'End' })).toEqual({ type: 'last' });
+  });
+
+  it('leaves modified keys and unknown keys to the browser', () => {
+    expect(commandForKey({ key: 'r', ctrlKey: true })).toBeNull();
+    expect(commandForKey({ key: 'w', metaKey: true })).toBeNull();
+    expect(commandForKey({ key: 'i', altKey: true })).toBeNull();
+    expect(commandForKey({ key: 'x' })).toBeNull();
+    expect(commandForKey({ key: 'Enter' })).toBeNull();
+  });
+});

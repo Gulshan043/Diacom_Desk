@@ -1,0 +1,63 @@
+import { readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { expect, type Locator, type Page } from '@playwright/test';
+
+export const SAMPLE_DATA = resolve('sample-data');
+
+export function sampleFiles(folder: string): string[] {
+  const dir = join(SAMPLE_DATA, folder);
+  return readdirSync(dir).map((name) => join(dir, name));
+}
+
+/** Opens the app and waits for Cornerstone to report its renderer. */
+export async function openApp(page: Page): Promise<void> {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
+}
+
+/** Uses the real file chooser behind "Upload DICOM" or "Open folder". */
+export async function chooseFiles(page: Page, paths: string | string[], { folder = false } = {}): Promise<void> {
+  const chooser = page.waitForEvent('filechooser');
+  if (folder) await page.getByRole('button', { name: 'Open a folder of DICOM files' }).click();
+  else await page.getByRole('button', { name: 'Upload DICOM files' }).click();
+  await (await chooser).setFiles(paths);
+}
+
+export const viewport = (page: Page): Locator => page.getByTestId('stack-viewport');
+
+/** The text overlay drawn over the viewport. */
+export const overlay = (page: Page): Locator => page.getByTestId('viewport-overlay');
+
+export const counter = (page: Page): Locator => page.getByRole('toolbar', { name: 'Image tools' }).locator('[aria-live]');
+
+/** Waits until the viewport shows an image of the named series. */
+export async function expectSeriesShown(page: Page, description: string): Promise<void> {
+  await expect(overlay(page)).toContainText(description);
+  await expect(page.locator('main [role="alert"]')).toHaveCount(0);
+}
+
+/** Centre of the viewport, plus an offset in CSS pixels. */
+export async function viewportPoint(page: Page, dx = 0, dy = 0): Promise<{ x: number; y: number }> {
+  const box = await viewport(page).boundingBox();
+  if (!box) throw new Error('viewport not visible');
+  return { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 + dy };
+}
+
+export async function dragOnViewport(
+  page: Page,
+  from: { dx: number; dy: number },
+  to: { dx: number; dy: number },
+  button: 'left' | 'right' | 'middle' = 'left',
+): Promise<void> {
+  const a = await viewportPoint(page, from.dx, from.dy);
+  const b = await viewportPoint(page, to.dx, to.dy);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down({ button });
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  await page.mouse.up({ button });
+}
+
+/** Reads "W 1500 L -600" from the overlay. */
+export async function windowLevel(page: Page): Promise<string> {
+  return ((await overlay(page).innerText()).match(/W -?\d+ L -?\d+/) ?? [''])[0];
+}
