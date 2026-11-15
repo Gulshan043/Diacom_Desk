@@ -1,6 +1,6 @@
-import { releaseAllImages } from '@/lib/cornerstone/imageIds';
+import { releaseAllImages, releaseImages } from '@/lib/cornerstone/imageIds';
 import { clearImageLoadFailures } from '@/lib/cornerstone/loadProgress';
-import { clearThumbnails } from '@/lib/cornerstone/thumbnails';
+import { clearThumbnails, forgetThumbnails } from '@/lib/cornerstone/thumbnails';
 import { fileRegistry } from '@/lib/intake/fileRegistry';
 import { runIntake } from '@/lib/intake/runIntake';
 import { useViewerStore } from '@/store/viewerStore';
@@ -77,4 +77,22 @@ export function clearDataset(): void {
   releaseAllImages();
   clearImageLoadFailures();
   fileRegistry.clear();
+}
+
+/**
+ * Removes one study from the session: its images, measurements, thumbnails
+ * and file handles. The files on disk are not touched.
+ */
+export function removeStudy(studyInstanceUID: string): void {
+  const state = useViewerStore.getState();
+  if (state.intake.status === 'running') return;
+  const study = state.studies.find((s) => s.studyInstanceUID === studyInstanceUID);
+  if (!study) return;
+  const fileIds = study.series.flatMap((s) => s.instanceIds.map((id) => state.instances[id]?.fileId ?? ''));
+  const live = fileIds.filter(Boolean);
+  // Update the store first: an open viewport unmounts before its images go.
+  state.removeStudy(studyInstanceUID);
+  releaseImages(live);
+  forgetThumbnails(live);
+  for (const fileId of live) fileRegistry.remove(fileId);
 }

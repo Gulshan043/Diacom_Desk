@@ -112,6 +112,8 @@ interface ViewerActions {
   setError: (error: AppError | null) => void;
   /** Removes every loaded instance and issue and returns to the study list. */
   resetDataset: () => void;
+  /** Removes one study's instances (and their measurements) from the session. */
+  removeStudy: (studyInstanceUID: string) => void;
 }
 
 export type ViewerStore = ViewerState & ViewerActions;
@@ -288,4 +290,29 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
   setError: (error) => set({ error }),
 
   resetDataset: () => set({ ...emptyDataset, intake: idleIntake, error: null }),
+
+  removeStudy: (studyInstanceUID) =>
+    set((state) => {
+      const study = state.studies.find((s) => s.studyInstanceUID === studyInstanceUID);
+      if (!study) return {};
+      const removed = new Set(study.series.flatMap((s) => s.instanceIds));
+      const instances = { ...state.instances };
+      for (const id of removed) delete instances[id];
+      const base = {
+        instances,
+        instanceOrder: state.instanceOrder.filter((id) => !removed.has(id)),
+        studies: state.studies.filter((s) => s !== study),
+        measurements: state.measurements.filter((m) => !m.instanceId || !removed.has(m.instanceId)),
+      };
+      const wasOpen = study.series.some((s) => s.seriesInstanceUID === state.selectedSeriesUID);
+      if (!wasOpen) return base;
+      return {
+        ...base,
+        view: 'studies',
+        selectedSeriesUID: null,
+        currentImageIndex: 0,
+        selectedInstanceId: null,
+        viewport: { status: 'idle' },
+      };
+    }),
 }));

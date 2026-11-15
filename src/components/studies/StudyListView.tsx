@@ -12,6 +12,7 @@ import {
   type StudySort,
   type StudySortKey,
 } from '@/lib/studyList';
+import { removeStudy } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
@@ -47,6 +48,7 @@ export function StudyListView() {
   const studies = useViewerStore((s) => s.studies);
   const issueCount = useViewerStore((s) => s.issues.length);
   const openStudy = useViewerStore((s) => s.openStudy);
+  const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const setImportReportOpen = useViewerStore((s) => s.setImportReportOpen);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<StudySort>(DEFAULT_STUDY_SORT);
@@ -103,6 +105,8 @@ export function StudyListView() {
           sort={sort}
           onSort={onSort}
           onOpen={(row) => openStudy(row.studyInstanceUID)}
+          onRemove={(row) => removeStudy(row.studyInstanceUID)}
+          removeDisabled={isImporting}
           emptyMessage={
             allRows.length === 0
               ? 'No studies yet. Use Upload below to open DICOM files, a folder or a ZIP archive.'

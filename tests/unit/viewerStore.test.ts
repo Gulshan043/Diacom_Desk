@@ -78,6 +78,38 @@ describe('viewer store: study list and opening studies', () => {
     expect(state()).toMatchObject({ view: 'viewer', currentImageIndex: 1 });
   });
 
+  it('removes one study and keeps the others', () => {
+    loadSeries(3, 'S1');
+    const other = makeInstance({ sopInstanceUID: 'B.1', studyInstanceUID: '2.25.200', seriesInstanceUID: 'B1' });
+    state().completeIntake({ instances: [other], issues: [], ignoredCount: 0, aborted: false });
+    expect(state().studies).toHaveLength(2);
+
+    state().removeStudy('2.25.200');
+    expect(state().studies.map((s) => s.studyInstanceUID)).toEqual([STUDY]);
+    expect(state().instances['B.1']).toBeUndefined();
+    expect(state().instanceOrder).toHaveLength(3);
+    // The open study was not removed, so the viewer stays on it.
+    expect(state().view).toBe('viewer');
+    expect(state().selectedSeriesUID).toBe('S1');
+  });
+
+  it('returns to the study list when the open study is removed', () => {
+    loadSeries(3, 'S1');
+    state().removeStudy(STUDY);
+    expect(state().studies).toEqual([]);
+    expect(state().instanceOrder).toEqual([]);
+    expect(state().view).toBe('studies');
+    expect(state().selectedSeriesUID).toBeNull();
+    expect(state().viewport).toEqual({ status: 'idle' });
+  });
+
+  it('ignores removing an unknown study', () => {
+    loadSeries(2, 'S1');
+    const before = state().studies;
+    state().removeStudy('nope');
+    expect(state().studies).toBe(before);
+  });
+
   it('returns to an empty study list on Close all', () => {
     loadSeries(2);
     state().resetDataset();

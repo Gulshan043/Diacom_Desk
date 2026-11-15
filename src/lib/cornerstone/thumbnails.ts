@@ -71,6 +71,14 @@ export function getThumbnail(fileId: string, sizePx: number): Promise<string> {
   return pending;
 }
 
+/** Forgets the thumbnails of the given files, at every size. */
+export function forgetThumbnails(fileIds: readonly string[]): void {
+  const ids = new Set(fileIds);
+  for (const key of thumbnails.keys()) {
+    if (ids.has(key.slice(0, key.lastIndexOf('@')))) thumbnails.delete(key);
+  }
+}
+
 export function clearThumbnails(): void {
   thumbnails.clear();
 }

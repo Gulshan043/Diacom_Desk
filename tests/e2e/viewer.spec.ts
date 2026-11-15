@@ -342,6 +342,27 @@ test.describe('DICOM Desk main workflow', () => {
     }
   });
 
+  test('removes one study from the list after confirming', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, SAMPLE_DATA, { folder: true });
+    await expect(page.getByText('3 studies')).toBeVisible();
+
+    // Cancel keeps the study, and the click does not open it.
+    await page.getByRole('button', { name: /^Remove study PHANTOM, BETA/ }).click();
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect(studyRow(page, 'PHANTOM, BETA')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
+
+    await page.getByRole('button', { name: /^Remove study PHANTOM, BETA/ }).click();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(studyRow(page, 'PHANTOM, BETA')).toHaveCount(0);
+    await expect(page.getByText('2 studies')).toBeVisible();
+
+    // The others still open and display.
+    await openStudyRow(page, 'PHANTOM, ALPHA');
+    await expectSeriesShown(page, 'Scout');
+  });
+
   test('closes everything and returns to the study list', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-mr'));

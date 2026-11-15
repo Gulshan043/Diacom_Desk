@@ -1,7 +1,8 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from 'lucide-react';
+import { useState, type KeyboardEvent, type ReactNode } from 'react';
+import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { formatDicomDate, formatDicomTime } from '@/lib/dicom/format';
 import type { StudyRow, StudySort, StudySortKey } from '@/lib/studyList';
@@ -63,11 +64,53 @@ interface StudyTableProps {
   sort: StudySort;
   onSort: (key: StudySortKey) => void;
   onOpen: (row: StudyRow) => void;
+  /** Removes a study from the list, after an in-row confirmation. */
+  onRemove: (row: StudyRow) => void;
+  /** Removing is unavailable while files are being imported. */
+  removeDisabled?: boolean;
   emptyMessage: ReactNode;
 }
 
-export function StudyTable({ rows, sort, onSort, onOpen, emptyMessage }: StudyTableProps) {
+const describe = (row: StudyRow) =>
+  `${row.patientName ?? 'unknown patient'}, ${row.studyDescription ?? 'no description'}`;
+
+/** Asks before removing: the files must be loaded again to bring the study back. */
+function RemoveConfirm({ row, onConfirm, onCancel }: { row: StudyRow; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div
+      role="group"
+      aria-label={`Remove study ${describe(row)}?`}
+      className="flex items-center justify-end gap-1.5"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') onCancel();
+      }}
+    >
+      <button
+        type="button"
+        onClick={onConfirm}
+        className="h-7 rounded-md bg-danger px-2.5 text-xs font-medium whitespace-nowrap text-black hover:bg-danger/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
+      >
+        Remove
+      </button>
+      <button
+        type="button"
+        // Focus lands on Cancel so Enter or Space cannot remove by accident.
+        autoFocus
+        onClick={onCancel}
+        className="h-7 rounded-md px-2 text-xs font-medium text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisabled, emptyMessage }: StudyTableProps) {
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
+
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: StudyRow) => {
+    // Keys pressed on the row's buttons are theirs, not the row's.
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       onOpen(row);
@@ -83,8 +126,8 @@ export function StudyTable({ rows, sort, onSort, onOpen, emptyMessage }: StudyTa
             {COLUMNS.map((column) => (
               <SortHeader key={column.key} column={column} sort={sort} onSort={onSort} />
             ))}
-            <th scope="col" className="w-10 px-3">
-              <span className="sr-only">Open</span>
+            <th scope="col" className="w-36 px-3">
+              <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
@@ -102,7 +145,7 @@ export function StudyTable({ rows, sort, onSort, onOpen, emptyMessage }: StudyTa
                 <tr
                   key={row.key}
                   tabIndex={0}
-                  aria-label={`Open study: ${row.patientName ?? 'unknown patient'}, ${row.studyDescription ?? 'no description'}`}
+                  aria-label={`Open study: ${describe(row)}`}
                   onClick={() => onOpen(row)}
                   onKeyDown={(event) => onKeyDown(event, row)}
                   className="group cursor-pointer border-b border-line/60 text-fg-muted outline-none last:border-b-0 hover:bg-raised focus-visible:bg-raised focus-visible:shadow-[inset_2px_0_0_var(--color-accent)]"
@@ -129,12 +172,34 @@ export function StudyTable({ rows, sort, onSort, onOpen, emptyMessage }: StudyTa
                   <Cell>{row.accessionNumber ?? <Missing />}</Cell>
                   <Cell numeric>{row.seriesCount}</Cell>
                   <Cell numeric>{row.imageCount}</Cell>
-                  <Cell>
-                    <ChevronRight
-                      aria-hidden
-                      className="ml-auto size-4 text-fg-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg"
-                    />
-                  </Cell>
+                  {/* The actions keep their clicks: a click here never opens the study. */}
+                  <td className="px-3 py-1.5 align-middle" onClick={(event) => event.stopPropagation()}>
+                    {confirmKey === row.key ? (
+                      <RemoveConfirm
+                        row={row}
+                        onConfirm={() => {
+                          setConfirmKey(null);
+                          onRemove(row);
+                        }}
+                        onCancel={() => setConfirmKey(null)}
+                      />
+                    ) : (
+                      <div className="flex items-center justify-end gap-1">
+                        <IconButton
+                          icon={Trash2}
+                          label={`Remove study ${describe(row)}`}
+                          disabled={removeDisabled}
+                          onClick={() => setConfirmKey(row.key)}
+                          className="text-fg-faint hover:bg-danger/10 hover:text-danger focus-visible:text-danger"
+                        />
+                        <ChevronRight
+                          aria-hidden
+                          className="size-4 cursor-pointer text-fg-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg"
+                          onClick={() => onOpen(row)}
+                        />
+                      </div>
+                    )}
+                  </td>
                 </tr>
               );
             })

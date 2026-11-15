@@ -39,6 +39,34 @@ export function fileIdForImageId(imageId: string): string | undefined {
 }
 
 /**
+ * Releases the images of the given files: their measurements, decoded pixels,
+ * cached data set and the File reference held by the loader. Ids are never
+ * reused (see releaseAllImages).
+ */
+export function releaseImages(fileIds: readonly string[]): void {
+  const cs = getCornerstone();
+  const imageIds = new Set<string>();
+  for (const fileId of fileIds) {
+    const imageId = imageIdByFileId.get(fileId);
+    if (imageId) imageIds.add(imageId);
+    imageIdByFileId.delete(fileId);
+  }
+  if (!cs || imageIds.size === 0) return;
+  const { core, dicomImageLoader, tools } = cs;
+  for (const annotation of tools.annotation.state.getAllAnnotations()) {
+    const referenced = annotation.metadata?.referencedImageId;
+    if (annotation.annotationUID && referenced && imageIds.has(referenced)) {
+      tools.annotation.state.removeAnnotation(annotation.annotationUID);
+    }
+  }
+  for (const imageId of imageIds) {
+    if (core.cache.getImageLoadObject(imageId)) core.cache.removeImageLoadObject(imageId, { force: true });
+    dicomImageLoader.wadouri.dataSetCacheManager.unload(imageId);
+    dicomImageLoader.wadouri.fileManager.remove(Number(imageId.slice(DICOMFILE_PREFIX.length)));
+  }
+}
+
+/**
  * Releases every image: decoded pixels in the image cache, naturalised
  * metadata, the File references held by the loader, and all measurements.
  *
