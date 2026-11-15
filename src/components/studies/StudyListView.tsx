@@ -1,8 +1,8 @@
 'use client';
 
-import { Search, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
+import { Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { Button } from '@/components/ui/Button';
+import { FileChoosers } from '@/components/intake/FileChoosers';
 import { plural } from '@/lib/path';
 import {
   DEFAULT_STUDY_SORT,
@@ -12,13 +12,12 @@ import {
   type StudySort,
   type StudySortKey,
 } from '@/lib/studyList';
-import { removeStudy } from '@/services/intakeService';
+import { importFiles, removeStudy } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
 function AddStudies() {
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
-  const setUploadDialogOpen = useViewerStore((s) => s.setUploadDialogOpen);
   return (
     <section
       aria-labelledby="add-studies-title"
@@ -30,10 +29,8 @@ function AddStudies() {
       <p className="mx-auto mt-1.5 max-w-lg text-[13px] leading-relaxed text-fg-muted">
         Add DICOM files, a whole folder or a ZIP archive, or drop them anywhere in this window.
       </p>
-      <div className="mt-4 flex justify-center">
-        <Button variant="primary" icon={Upload} disabled={isImporting} onClick={() => setUploadDialogOpen(true)}>
-          Upload
-        </Button>
+      <div className="mt-4">
+        <FileChoosers disabled={isImporting} onFiles={(files) => void importFiles(files)} />
       </div>
       <p className="mt-5 text-xs leading-relaxed text-fg-muted">
         <ShieldCheck aria-hidden className="mr-1.5 inline size-4 align-[-3px] text-ok" strokeWidth={1.75} />
@@ -109,7 +106,7 @@ export function StudyListView() {
           removeDisabled={isImporting}
           emptyMessage={
             allRows.length === 0
-              ? 'No studies yet. Use Upload below to open DICOM files, a folder or a ZIP archive.'
+              ? 'No studies yet. Choose DICOM files, a folder or a ZIP archive below.'
               : `No studies match "${query}".`
           }
         />

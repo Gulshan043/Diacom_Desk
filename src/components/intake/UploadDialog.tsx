@@ -1,13 +1,14 @@
 'use client';
 
-import { CloudUpload, FileArchive, Files, FolderOpen, ShieldCheck, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Button, IconButton } from '@/components/ui/Button';
+import { CloudUpload, ShieldCheck, X } from 'lucide-react';
+import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { filesFromDataTransfer, filesFromFileList } from '@/lib/intake/collectFiles';
+import { filesFromDataTransfer } from '@/lib/intake/collectFiles';
 import { importFiles } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
 import type { IntakeFile } from '@/types/intake';
+import { FileChoosers } from './FileChoosers';
 
 const hasFiles = (event: DragEvent) => Array.from(event.dataTransfer.types).includes('Files');
 
@@ -20,9 +21,6 @@ export function UploadDialog() {
   const open = useViewerStore((s) => s.isUploadDialogOpen);
   const setOpen = useViewerStore((s) => s.setUploadDialogOpen);
   const dialogRef = useRef<HTMLDialogElement>(null);
-  const filesInput = useRef<HTMLInputElement>(null);
-  const folderInput = useRef<HTMLInputElement>(null);
-  const zipInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
   const [isDragging, setIsDragging] = useState(false);
 
@@ -43,13 +41,6 @@ export function UploadDialog() {
     if (files.length === 0) return;
     close();
     void importFiles(files);
-  };
-
-  const onChoose = (event: ChangeEvent<HTMLInputElement>) => {
-    const files = filesFromFileList(event.currentTarget.files ?? []);
-    // Clear the input, so choosing the same files again still fires a change.
-    event.currentTarget.value = '';
-    start(files);
   };
 
   // The whole dialog, backdrop included, takes drops while it is open. The
@@ -131,16 +122,8 @@ export function UploadDialog() {
             <span className="h-px flex-1 bg-line" />
           </div>
 
-          <div className="mt-4 flex flex-wrap justify-center gap-2">
-            <Button variant="primary" icon={Files} onClick={() => filesInput.current?.click()}>
-              Select files
-            </Button>
-            <Button icon={FolderOpen} onClick={() => folderInput.current?.click()}>
-              Select folder
-            </Button>
-            <Button icon={FileArchive} onClick={() => zipInput.current?.click()}>
-              Select ZIP
-            </Button>
+          <div className="mt-4">
+            <FileChoosers onFiles={start} />
           </div>
         </div>
 
@@ -149,26 +132,6 @@ export function UploadDialog() {
           Files are read locally in your browser and are never uploaded to a server.
         </p>
       </div>
-
-      {/* The browser's own choosers. No `accept` for files: DICOM files often have no extension. */}
-      <input ref={filesInput} type="file" multiple hidden onChange={onChoose} />
-      <input
-        ref={(input) => {
-          folderInput.current = input;
-          if (input) input.webkitdirectory = true;
-        }}
-        type="file"
-        hidden
-        onChange={onChoose}
-      />
-      <input
-        ref={zipInput}
-        type="file"
-        multiple
-        hidden
-        accept=".zip,application/zip,application/x-zip-compressed"
-        onChange={onChoose}
-      />
     </dialog>
   );
 }

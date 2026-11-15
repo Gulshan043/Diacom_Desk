@@ -16,7 +16,7 @@ export async function openApp(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }
 
-/** Opens the upload dialog from the study list's or the toolbar's Upload button. */
+/** Opens the upload dialog from the viewer toolbar's Upload button. */
 export async function openUploadDialog(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Upload', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Upload DICOM' });
@@ -24,17 +24,20 @@ export async function openUploadDialog(page: Page): Promise<Locator> {
   return dialog;
 }
 
-/** Uses the real file chooser behind the upload dialog's "Select files", "Select folder" or "Select ZIP". */
+/** The study list's "Add studies" section, with its Select files, Select folder and Select ZIP buttons. */
+export const addStudies = (page: Page): Locator => page.getByRole('region', { name: 'Add studies' });
+
+/** Uses the real file chooser behind the study list's "Select files", "Select folder" or "Select ZIP". */
 export async function chooseFiles(
   page: Page,
   files: Parameters<FileChooser['setFiles']>[0],
   { folder = false, zip = false } = {},
 ): Promise<void> {
-  const dialog = await openUploadDialog(page);
   const chooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: folder ? 'Select folder' : zip ? 'Select ZIP' : 'Select files' }).click();
+  await addStudies(page)
+    .getByRole('button', { name: folder ? 'Select folder' : zip ? 'Select ZIP' : 'Select files' })
+    .click();
   await (await chooser).setFiles(files);
-  await expect(dialog).toBeHidden();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 }
 

@@ -4,6 +4,7 @@ import { expect, test } from '@playwright/test';
 import { writeZip } from '../support/zipWriter';
 import {
   SAMPLE_DATA,
+  addStudies,
   chooseFiles,
   counter,
   dragOnViewport,
@@ -42,25 +43,22 @@ test.describe('DICOM Desk main workflow', () => {
 
     await openApp(page);
     await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
-    await expect(page.getByText('No studies yet. Use Upload below to open DICOM files, a folder or a ZIP archive.')).toBeVisible();
+    await expect(page.getByText('No studies yet. Choose DICOM files, a folder or a ZIP archive below.')).toBeVisible();
     await expect(
       page.getByRole('main').getByText('Files are read locally in your browser and are never uploaded to a server.'),
     ).toBeVisible();
 
-    // One Upload button opens a dialog offering every way in.
-    const dialog = await openUploadDialog(page);
-    await expect(dialog.getByText('Drag and drop DICOM files, a folder or a ZIP archive')).toBeVisible();
+    // The study list offers every way in directly, without a dialog.
     for (const name of ['Select files', 'Select folder', 'Select ZIP']) {
-      await expect(dialog.getByRole('button', { name })).toBeVisible();
+      await expect(addStudies(page).getByRole('button', { name })).toBeVisible();
     }
-    await expect(dialog.getByText('Files are read locally in your browser and are never uploaded to a server.')).toBeVisible();
-    // Cancelling the chooser keeps the dialog open.
+    await expect(page.getByRole('button', { name: 'Upload', exact: true })).toHaveCount(0);
+    // Cancelling the chooser changes nothing.
     const chooser = page.waitForEvent('filechooser');
-    await dialog.getByRole('button', { name: 'Select ZIP' }).click();
+    await addStudies(page).getByRole('button', { name: 'Select ZIP' }).click();
     await (await chooser).setFiles([]);
-    await expect(dialog).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toBeHidden();
+    await expect(page.getByText('No studies loaded yet')).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
   test('opens a whole folder, lists its studies and explains rejected files', async ({ page }) => {
@@ -114,7 +112,7 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(report).toBeHidden();
   });
 
-  test('opens a ZIP archive dropped on the upload dialog, or chosen with Select ZIP', async ({ page }) => {
+  test('opens a ZIP archive chosen with Select ZIP, or dropped on the upload dialog', async ({ page }) => {
     const zip = writeZip([
       ...sampleFiles('phantom-mr').map((path) => ({ path: `MR/${basename(path)}`, data: readFileSync(path) })),
       { path: 'MR/readme.txt', data: 'not an image' },
@@ -123,7 +121,36 @@ test.describe('DICOM Desk main workflow', () => {
     ]);
 
     await openApp(page);
+    await chooseFiles(page, { name: 'mr-study.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }, { zip: true });
+
+    await expect(studyRow(page, 'PHANTOM, BETA')).toContainText('24');
+    await expect(page.getByText('2 files could not be loaded.')).toBeVisible();
+    await page.getByRole('button', { name: 'View import report' }).click();
+    const report = page.getByRole('dialog', { name: 'Import report' });
+    await expect(report.getByText(/1 system file ignored/)).toBeVisible();
+    await report.getByRole('tab', { name: /Not loaded 2/ }).click();
+    await expect(report.getByText('Not a DICOM file', { exact: false })).toBeVisible();
+    await expect(report.getByText('This file inside the ZIP archive cannot be extracted.')).toBeVisible();
+    await expect(report.getByText('mr-study.zip/MR').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(report).toBeHidden();
+
+    // In the viewer, Upload opens a dialog offering every way in.
+    await openStudyRow(page, 'PHANTOM, BETA');
+    await expectSeriesShown(page, 'T1 axial');
     const dialog = await openUploadDialog(page);
+    await expect(dialog.getByText('Drag and drop DICOM files, a folder or a ZIP archive')).toBeVisible();
+    for (const name of ['Select files', 'Select folder', 'Select ZIP']) {
+      await expect(dialog.getByRole('button', { name })).toBeVisible();
+    }
+    await expect(dialog.getByText('Files are read locally in your browser and are never uploaded to a server.')).toBeVisible();
+    // Cancelling the chooser keeps the dialog open.
+    const chooser = page.waitForEvent('filechooser');
+    await dialog.getByRole('button', { name: 'Select ZIP' }).click();
+    await (await chooser).setFiles([]);
+    await expect(dialog).toBeVisible();
+
+    // The same archive dropped on the dialog: every image is already loaded, so all are duplicates.
     const zone = dialog.getByTestId('upload-drop-zone');
     const dataTransfer = await page.evaluateHandle((base64) => {
       const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
@@ -136,23 +163,7 @@ test.describe('DICOM Desk main workflow', () => {
     await zone.dispatchEvent('drop', { dataTransfer });
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('progressbar')).toHaveCount(0);
-
-    await expect(studyRow(page, 'PHANTOM, BETA')).toContainText('24');
-    await expect(page.getByText('2 files could not be loaded.')).toBeVisible();
-    await page.getByRole('button', { name: 'View import report' }).click();
-    const report = page.getByRole('dialog', { name: 'Import report' });
-    await expect(report.getByText(/1 system file ignored/)).toBeVisible();
-    await report.getByRole('tab', { name: /Not loaded 2/ }).click();
-    await expect(report.getByText('Not a DICOM file', { exact: false })).toBeVisible();
-    await expect(report.getByText('This file inside the ZIP archive cannot be extracted.')).toBeVisible();
-    await expect(report.getByText('mr-study.zip/MR').first()).toBeVisible();
-    await page.keyboard.press('Escape');
-
-    // The same archive through Select ZIP: every image is already loaded, so all are duplicates.
-    await chooseFiles(page, { name: 'mr-study.zip', mimeType: 'application/zip', buffer: Buffer.from(zip) }, { zip: true });
-    await expect(page.getByText('28 files could not be loaded.')).toBeVisible();
-    await openStudyRow(page, 'PHANTOM, BETA');
-    await expectSeriesShown(page, 'T1 axial');
+    await expect(page.getByRole('button', { name: 'Import report (28 files not loaded)' })).toBeVisible();
   });
 
   test('navigates slices with the wheel, keyboard, scrollbar and Stack Scroll tool', async ({ page }) => {
