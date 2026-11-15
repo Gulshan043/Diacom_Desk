@@ -11,7 +11,7 @@ import {
   formatPersonName,
 } from '@/lib/dicom/format';
 import { orientationLabels } from '@/lib/dicom/orientation';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
 const text =
   'font-mono text-[12px] leading-[1.4rem] text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.9)] max-sm:text-[10px] max-sm:leading-[1.1rem]';
@@ -24,13 +24,16 @@ function Line({ children }: { children: ReactNode }) {
   return <span className="truncate">{children}</span>;
 }
 
-/** Text overlays drawn over the viewport: demographics, slice information, orientation. */
-export function ViewportOverlay() {
-  const series = useViewerStore(selectSelectedSeries);
-  const instance = useViewerStore((s) => (s.selectedInstanceId ? s.instances[s.selectedInstanceId] : undefined));
-  const index = useViewerStore((s) => s.currentImageIndex);
-  const viewport = useViewerStore((s) => s.viewport);
-  if (!series || !instance || viewport.status !== 'ready') return null;
+/** Text overlays drawn over a pane: demographics, slice information, orientation. */
+export function ViewportOverlay({ pane }: { pane: number }) {
+  const series = useViewerStore((s) => selectPaneSeries(s, pane));
+  const instance = useViewerStore((s) => {
+    const id = s.panes[pane]?.instanceId;
+    return id ? s.instances[id] : undefined;
+  });
+  const index = useViewerStore((s) => s.panes[pane]?.imageIndex ?? 0);
+  const viewport = useViewerStore((s) => s.panes[pane]?.viewport);
+  if (!series || !instance || viewport?.status !== 'ready') return null;
 
   const m = instance.metadata;
   const labels = orientationLabels(m.imageOrientationPatient);

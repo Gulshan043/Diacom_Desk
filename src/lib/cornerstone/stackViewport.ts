@@ -39,45 +39,106 @@ export class ImageDisplayError extends Error {
 }
 
 /**
- * Owns one Cornerstone rendering engine with a single stack viewport bound
- * to a DOM element. Framework-agnostic: React only creates and destroys it.
+ * The one Cornerstone rendering engine behind every pane of the viewer. A
+ * single engine shares one WebGL context between all viewports; an engine
+ * per pane would run into the browser's limit on WebGL contexts.
+ */
+export class ViewerEngine {
+  readonly engine: RenderingEngine;
+  private frame = 0;
+  /** Viewports enabled on this engine; destroyed with it if still open. */
+  readonly controllers = new Set<StackViewportController>();
+  destroyed = false;
+
+  private constructor(engine: RenderingEngine) {
+    this.engine = engine;
+  }
+
+  static create(): ViewerEngine {
+    const { core } = requireCornerstone();
+    return new ViewerEngine(new core.RenderingEngine(`dicom-desk-${++engineSequence}`));
+  }
+
+  get id(): string {
+    return this.engine.id;
+  }
+
+  /**
+   * Re-measures every viewport on the next frame (coalesced). Each image is
+   * refitted to its new size and keeps the zoom and pan the user gave it:
+   * keeping the camera as-is instead would crop an image whose pane got
+   * narrower (e.g. after switching from one pane to three).
+   */
+  requestResize(): void {
+    if (this.frame || this.destroyed) return;
+    this.frame = requestAnimationFrame(() => {
+      this.frame = 0;
+      if (this.destroyed) return;
+      const restore = [...this.controllers].map((controller) => controller.saveZoomAndPan());
+      this.engine.resize(true, false);
+      for (const apply of restore) apply();
+      this.engine.render();
+    });
+  }
+
+  /**
+   * Disables every viewport, then destroys the engine. React may run the
+   * grid's cleanup before its panes', so the panes are released here first.
+   */
+  destroy(): void {
+    if (this.destroyed) return;
+    for (const controller of [...this.controllers]) controller.destroy();
+    this.destroyed = true;
+    cancelAnimationFrame(this.frame);
+    this.engine.destroy();
+  }
+}
+
+/**
+ * One stack viewport of the shared engine, bound to a pane's DOM element.
+ * Framework-agnostic: React only creates and destroys it.
  *
- * Changing series reuses the engine and viewport (setStack); only destroy()
- * releases the WebGL resources. Concurrent requests are versioned so a slow
- * load can never overwrite a newer selection.
+ * Changing series reuses the viewport (setStack); destroy() disables it.
+ * Concurrent requests are versioned so a slow load can never overwrite a
+ * newer selection.
  */
 export class StackViewportController {
-  private readonly engine: RenderingEngine;
+  private readonly viewer: ViewerEngine;
   private readonly element: HTMLDivElement;
-  readonly viewportId = 'stack';
+  readonly viewportId: string;
   private requestVersion = 0;
   private destroyed = false;
   /** Identifies the stack currently set on the viewport. */
   stackKey: string | null = null;
   isLoading = false;
 
-  private constructor(engine: RenderingEngine, element: HTMLDivElement) {
-    this.engine = engine;
+  private constructor(viewer: ViewerEngine, viewportId: string, element: HTMLDivElement) {
+    this.viewer = viewer;
+    this.viewportId = viewportId;
     this.element = element;
   }
 
-  static create(element: HTMLDivElement): StackViewportController {
+  static create(viewer: ViewerEngine, viewportId: string, element: HTMLDivElement): StackViewportController {
     const { core } = requireCornerstone();
-    const engine = new core.RenderingEngine(`dicom-desk-${++engineSequence}`);
-    const controller = new StackViewportController(engine, element);
-    engine.enableElement({
-      viewportId: controller.viewportId,
+    const controller = new StackViewportController(viewer, viewportId, element);
+    viewer.engine.enableElement({
+      viewportId,
       // enableElement is typed against the ViewportType enum (ViewportTypes
       // holds the same string values but is not accepted by the type).
       type: core.Enums.ViewportType.STACK,
       element,
       defaultOptions: { background: [0, 0, 0] },
     });
+    viewer.controllers.add(controller);
     return controller;
   }
 
   get renderingEngineId(): string {
-    return this.engine.id;
+    return this.viewer.id;
+  }
+
+  private get engine(): RenderingEngine {
+    return this.viewer.engine;
   }
 
   private get viewport(): Types.IStackViewport {
@@ -104,7 +165,7 @@ export class StackViewportController {
 
   /** Redraws the viewport, e.g. after annotations were removed or selected. */
   render(): void {
-    if (!this.destroyed) this.viewport.render();
+    if (!this.destroyed && !this.viewer.destroyed) this.viewport.render();
   }
 
   toggleInvert(): void {
@@ -236,15 +297,32 @@ export class StackViewportController {
     return requireCornerstone().core.utilities.windowLevel.toWindowLevel(range.lower, range.upper);
   }
 
+  /**
+   * Captures the zoom (relative to the fitted image) and pan, and returns a
+   * function that applies them again after the camera was refitted.
+   */
+  saveZoomAndPan(): () => void {
+    if (this.destroyed || !this.stackKey) return () => undefined;
+    const viewport = this.viewport;
+    const zoom = viewport.getZoom();
+    const pan = viewport.getPan();
+    return () => {
+      if (this.destroyed) return;
+      viewport.setZoom(zoom);
+      viewport.setPan(pan);
+    };
+  }
+
   /** Call when the element's size changes. Keeps zoom and pan. */
   resize(): void {
-    if (!this.destroyed) this.engine.resize(true, true);
+    if (!this.destroyed) this.viewer.requestResize();
   }
 
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.viewer.controllers.delete(this);
     requireCornerstone().tools.utilities.stackPrefetch.disable(this.element);
-    this.engine.destroy();
+    this.engine.disableElement(this.viewportId);
   }
 }

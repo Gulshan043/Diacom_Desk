@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ViewState } from '@/lib/cornerstone/stackViewport';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 import { makeInstance } from '../support/instances';
@@ -174,5 +174,109 @@ describe('viewer store: series and navigation', () => {
     state().setActiveTool('Pan');
     state().resetDataset();
     expect(state().activeTool).toBe('Pan');
+  });
+});
+
+describe('viewer store: layouts and panes', () => {
+  const single = { rows: 1, cols: 1 };
+
+  /** A study with series S1, S2 and S3 of two images each. */
+  function loadStudy() {
+    const instances = ['S1', 'S2', 'S3'].flatMap((series, s) =>
+      [0, 1].map((i) =>
+        makeInstance({
+          sopInstanceUID: `${series}.${i}`,
+          seriesInstanceUID: series,
+          seriesNumber: s + 1,
+          instanceNumber: i + 1,
+          imagePositionPatient: [0, 0, i],
+        }),
+      ),
+    );
+    state().completeIntake({ instances, issues: [], ignoredCount: 0, aborted: false });
+  }
+
+  beforeEach(() => {
+    state().resetDataset();
+    state().setLayout(single);
+  });
+  afterEach(() => state().setLayout(single));
+
+  it('spreads an opened study over the panes', () => {
+    state().setLayout({ rows: 1, cols: 2 });
+    loadStudy();
+    state().openStudy(STUDY);
+    expect(state().panes.map((p) => p.seriesUID)).toEqual(['S1', 'S2']);
+    expect(state().activePane).toBe(0);
+    expect(state().selectedSeriesUID).toBe('S1');
+  });
+
+  it('fills new panes with unseen series and keeps the shown ones', () => {
+    loadStudy();
+    state().openStudy(STUDY);
+    state().selectSeries('S2');
+    state().setLayout({ rows: 1, cols: 3 });
+    expect(state().panes.map((p) => p.seriesUID)).toEqual(['S2', 'S1', 'S3']);
+    expect(state().panes[1]?.viewport).toEqual({ status: 'loading' });
+
+    state().setActivePane(2);
+    state().setLayout({ rows: 1, cols: 2 });
+    expect(state().panes.map((p) => p.seriesUID)).toEqual(['S2', 'S1']);
+    // The active pane was removed: the first pane takes over.
+    expect(state().activePane).toBe(0);
+  });
+
+  it('keeps a pane untouched when the layout grows', () => {
+    loadStudy();
+    state().openStudy(STUDY);
+    state().setViewportDisplayed(1, view(), null);
+    const before = state().panes[0];
+    state().setLayout({ rows: 2, cols: 2 });
+    expect(state().panes[0]).toBe(before);
+    expect(state().panes.map((p) => p.seriesUID)).toEqual(['S1', 'S2', 'S3', null]);
+  });
+
+  it('projects the active pane onto the selected-image fields', () => {
+    state().setLayout({ rows: 1, cols: 2 });
+    loadStudy();
+    state().openStudy(STUDY);
+    state().setViewportDisplayed(1, view({ zoom: 2 }), null, 1);
+    expect(state().currentImageIndex).toBe(0);
+
+    state().setActivePane(1);
+    expect(state()).toMatchObject({ selectedSeriesUID: 'S2', currentImageIndex: 1, selectedInstanceId: 'S2.1' });
+    expect(selectSelectedSeries(state())?.seriesInstanceUID).toBe('S2');
+    // Commands without a pane act on the active one.
+    state().setCurrentImageIndex(0);
+    expect(state().panes[1]?.imageIndex).toBe(0);
+    expect(state().panes[0]?.imageIndex).toBe(0);
+  });
+
+  it('shows a dropped series in the target pane and activates it', () => {
+    state().setLayout({ rows: 1, cols: 2 });
+    loadStudy();
+    state().openStudy(STUDY);
+    state().selectSeries('S3', 1);
+    expect(state().panes.map((p) => p.seriesUID)).toEqual(['S1', 'S3']);
+    expect(state().activePane).toBe(1);
+  });
+
+  it('shows an instance in the pane already showing its series', () => {
+    state().setLayout({ rows: 1, cols: 2 });
+    loadStudy();
+    state().openStudy(STUDY);
+    state().showInstance('S2.1');
+    expect(state().activePane).toBe(1);
+    expect(state().panes[1]).toMatchObject({ seriesUID: 'S2', imageIndex: 1, instanceId: 'S2.1' });
+  });
+
+  it('empties the panes of a removed study but keeps the layout', () => {
+    state().setLayout({ rows: 1, cols: 2 });
+    loadStudy();
+    state().openStudy(STUDY);
+    state().removeStudy(STUDY);
+    expect(state().layout).toEqual({ rows: 1, cols: 2 });
+    expect(state().panes.every((p) => p.seriesUID === null)).toBe(true);
+    expect(state().view).toBe('studies');
   });
 });

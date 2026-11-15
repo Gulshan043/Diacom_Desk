@@ -76,29 +76,38 @@ function registerTools(): void {
 }
 
 /**
- * A Cornerstone tool group bound to one viewport. Applies binding plans from
- * toolPlan.ts and reports the primary tool Cornerstone actually has active.
+ * The Cornerstone tool group shared by every pane, so one toolbar choice
+ * applies to all of them. Applies binding plans from toolPlan.ts and reports
+ * the primary tool Cornerstone actually has active.
  */
 export class ViewportTools {
   private readonly group: ToolTypes.IToolGroup;
   private readonly id: string;
+  private destroyed = false;
 
   private constructor(id: string, group: ToolTypes.IToolGroup) {
     this.id = id;
     this.group = group;
   }
 
-  static create(renderingEngineId: string, viewportId: string): ViewportTools {
+  static create(): ViewportTools {
     const { tools } = requireCornerstone();
     registerTools();
     const id = `dicom-desk-tools-${++toolGroupSequence}`;
     const group = tools.ToolGroupManager.createToolGroup(id);
     if (!group) throw new Error(`Could not create tool group ${id}.`);
     for (const name of VIEWPORT_TOOLS) group.addTool(name);
-    group.addViewport(viewportId, renderingEngineId);
     const instance = new ViewportTools(id, group);
     instance.setPrimaryTool(DEFAULT_PRIMARY_TOOL);
     return instance;
+  }
+
+  addViewport(viewportId: string, renderingEngineId: string): void {
+    if (!this.destroyed) this.group.addViewport(viewportId, renderingEngineId);
+  }
+
+  removeViewport(viewportId: string, renderingEngineId: string): void {
+    if (!this.destroyed) this.group.removeViewports(renderingEngineId, viewportId);
   }
 
   /**
@@ -134,6 +143,8 @@ export class ViewportTools {
   }
 
   destroy(): void {
+    if (this.destroyed) return;
+    this.destroyed = true;
     requireCornerstone().tools.ToolGroupManager.destroyToolGroup(this.id);
   }
 }

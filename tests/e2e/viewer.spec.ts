@@ -362,6 +362,49 @@ test.describe('DICOM Desk main workflow', () => {
     }
   });
 
+  test('splits the viewer into a layout of panes', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openStudyRow(page, 'PHANTOM, ALPHA');
+    await expectSeriesShown(page, 'Scout');
+    const panes = page.getByTestId('viewport-pane');
+    await expect(panes).toHaveCount(1);
+
+    // A preset: the new pane takes the study's other series.
+    const layoutButton = page.getByRole('button', { name: /^Layout: / });
+    await layoutButton.click();
+    const picker = page.getByRole('dialog', { name: 'Viewport layout' });
+    await picker.getByRole('group', { name: 'Default layouts' }).getByRole('button', { name: '1 row by 2 columns' }).click();
+    await expect(picker).toHaveCount(0);
+    await expect(panes).toHaveCount(2);
+    await expect(panes.nth(0).getByTestId('viewport-overlay')).toContainText('Scout');
+    await expect(panes.nth(1).getByTestId('viewport-overlay')).toContainText('Axial 2.5 mm');
+    await expect(layoutButton).toHaveAccessibleName('Layout: 1×2');
+
+    // Clicking a pane makes it the one the keyboard acts on.
+    const second = panes.nth(1);
+    await second.click();
+    await expect(second).toHaveAttribute('data-active', 'true');
+    await page.keyboard.press('PageDown');
+    await expect(second.getByTestId('viewport-overlay')).toContainText('Im 11 /');
+    await expect(panes.nth(0).getByTestId('viewport-overlay')).toContainText('Im 1 / 1');
+
+    // The custom grid: a third pane stays empty until a series is dropped on it.
+    await layoutButton.click();
+    await picker.getByRole('group', { name: 'Custom layout' }).getByRole('button', { name: '1 row by 3 columns' }).click();
+    await expect(panes).toHaveCount(3);
+    await expect(panes.nth(2)).toContainText('No series in this viewport.');
+    await page.getByRole('button', { name: seriesButton('Scout') }).dragTo(panes.nth(2));
+    await expect(panes.nth(2).getByTestId('viewport-overlay')).toContainText('Scout');
+    await expect(panes.nth(2)).toHaveAttribute('data-active', 'true');
+
+    // Back to one pane: it keeps its image.
+    await layoutButton.click();
+    await picker.getByRole('button', { name: '1 row by 1 column' }).first().click();
+    await expect(panes).toHaveCount(1);
+    await expectSeriesShown(page, 'Scout');
+  });
+
   test('removes one study from the list after confirming', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, SAMPLE_DATA, { folder: true });

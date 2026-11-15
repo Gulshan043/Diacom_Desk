@@ -3,9 +3,10 @@
 import { ImageOff, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useViewerStore } from '@/store/viewerStore';
 
-/** Loading indicator, error state and notices layered over the viewport. */
-export function ViewportStatus() {
-  const viewport = useViewerStore((s) => s.viewport);
+/** Loading indicator, error state and notices layered over a pane. */
+export function ViewportStatus({ pane }: { pane: number }) {
+  const viewport = useViewerStore((s) => s.panes[pane]?.viewport);
+  if (!viewport) return null;
 
   if (viewport.status === 'loading') {
     return (

@@ -4,7 +4,7 @@ import { Contrast } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { goToImage, toggleInvert } from '@/services/viewerService';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
 /** Smallest thumb, in CSS pixels, so long series stay grabbable. */
 const MIN_THUMB = 40;
@@ -15,11 +15,14 @@ const MIN_THUMB = 40;
  * sits in the series. Dragging the thumb or clicking the track jumps there;
  * the wheel, arrow, Page and Home/End keys work through the viewer.
  */
-export function SliceScrollbar() {
-  const index = useViewerStore((s) => s.currentImageIndex);
-  const total = useViewerStore((s) => selectSelectedSeries(s)?.instanceIds.length ?? 0);
-  const isReady = useViewerStore((s) => s.viewport.status === 'ready');
-  const inverted = useViewerStore((s) => s.viewport.status === 'ready' && s.viewport.view.inverted);
+export function SliceScrollbar({ pane }: { pane: number }) {
+  const index = useViewerStore((s) => s.panes[pane]?.imageIndex ?? 0);
+  const total = useViewerStore((s) => selectPaneSeries(s, pane)?.instanceIds.length ?? 0);
+  const isReady = useViewerStore((s) => s.panes[pane]?.viewport.status === 'ready');
+  const inverted = useViewerStore((s) => {
+    const viewport = s.panes[pane]?.viewport;
+    return viewport?.status === 'ready' && viewport.view.inverted;
+  });
   const trackRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
 
@@ -42,7 +45,7 @@ export function SliceScrollbar() {
   const jumpTo = (clientY: number) => {
     const target = indexAt(clientY);
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => goToImage(target));
+    frame.current = requestAnimationFrame(() => goToImage(target, pane));
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -65,7 +68,7 @@ export function SliceScrollbar() {
         aria-label="Invert image"
         aria-pressed={inverted}
         disabled={!isReady}
-        onClick={toggleInvert}
+        onClick={() => toggleInvert(pane)}
         className={cn(
           'mt-1 flex size-6 shrink-0 items-center justify-center rounded transition-colors',
           'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',

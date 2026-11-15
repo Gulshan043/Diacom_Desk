@@ -19,7 +19,7 @@ import { ErrorBanner } from './ErrorBanner';
 
 /** True while a study is open in the viewer (rather than the study list). */
 const selectIsViewing = (s: ReturnType<typeof useViewerStore.getState>) =>
-  s.view === 'viewer' && s.selectedSeriesUID !== null;
+  s.view === 'viewer' && s.panes.some((pane) => pane.seriesUID !== null);
 
 function ImportingOverlay() {
   const isImporting = useViewerStore((s) => s.intake.status === 'running');

@@ -4,43 +4,49 @@ import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/meas
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
 import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
-import { selectSelectedSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
+import { selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
 
 /**
- * Connects UI commands (toolbar, keyboard) to the mounted viewport. After each
+ * Connects UI commands (toolbar, keyboard) to the mounted viewports. After each
  * command the result is read back from Cornerstone and written to the store,
- * so the toolbar always reflects Cornerstone's actual state.
+ * so the toolbar always reflects Cornerstone's actual state. Commands without
+ * a pane act on the active pane.
  */
-interface AttachedViewer {
-  controller: StackViewportController;
-  tools: ViewportTools;
-}
+let tools: ViewportTools | null = null;
+const controllers = new Map<number, StackViewportController>();
 
-let attached: AttachedViewer | null = null;
-
-/** Called by the viewer when its viewport is ready. Returns the detach function. */
-export function attachViewer(controller: StackViewportController, tools: ViewportTools): () => void {
-  const viewer = { controller, tools };
-  attached = viewer;
+/** Called by the viewer once its shared tool group exists. Returns the detach function. */
+export function attachTools(viewerTools: ViewportTools): () => void {
+  tools = viewerTools;
   const store = useViewerStore.getState();
-  store.setActiveTool(tools.setPrimaryTool(store.activeTool));
-
-  const unsubscribe = controller.onViewChange((change) => {
-    const { syncDisplayedImage, updateView, currentImageIndex } = useViewerStore.getState();
-    if (change.kind === 'image' && change.index !== currentImageIndex) {
-      syncDisplayedImage(change.index, change.view);
-    } else {
-      updateView(change.view);
-    }
-  });
+  store.setActiveTool(viewerTools.setPrimaryTool(store.activeTool));
   const unsubscribeMeasurements = subscribeToMeasurements();
   syncMeasurements();
+  return () => {
+    unsubscribeMeasurements();
+    if (tools === viewerTools) tools = null;
+  };
+}
 
+/** Called by a pane when its viewport is ready. Returns the detach function. */
+export function attachPane(pane: number, controller: StackViewportController): () => void {
+  controllers.set(pane, controller);
+  const unsubscribe = controller.onViewChange((change) => {
+    const { syncDisplayedImage, updateView, panes } = useViewerStore.getState();
+    if (change.kind === 'image' && change.index !== panes[pane]?.imageIndex) {
+      syncDisplayedImage(change.index, change.view, pane);
+    } else {
+      updateView(change.view, pane);
+    }
+  });
   return () => {
     unsubscribe();
-    unsubscribeMeasurements();
-    if (attached === viewer) attached = null;
+    if (controllers.get(pane) === controller) controllers.delete(pane);
   };
+}
+
+function renderAll(): void {
+  for (const controller of controllers.values()) controller.render();
 }
 
 /**
@@ -97,7 +103,7 @@ export function selectMeasurement(uid: string): void {
   const cs = getCornerstone();
   if (!cs) return;
   cs.tools.annotation.selection.setAnnotationSelected(uid, true, false);
-  attached?.controller.render();
+  renderAll();
   syncMeasurements();
 }
 
@@ -105,7 +111,7 @@ export function deleteMeasurements(uids: readonly string[]): void {
   const cs = getCornerstone();
   if (!cs || uids.length === 0) return;
   for (const uid of uids) cs.tools.annotation.state.removeAnnotation(uid);
-  attached?.controller.render();
+  renderAll();
   syncMeasurements();
 }
 
@@ -129,15 +135,15 @@ export function clearMeasurementsOnInstance(instanceId: string): void {
   );
 }
 
-function isViewerReady(): boolean {
-  return attached !== null && useViewerStore.getState().viewport.status === 'ready';
+function isPaneReady(pane: number): boolean {
+  return controllers.has(pane) && useViewerStore.getState().panes[pane]?.viewport.status === 'ready';
 }
 
 export function selectTool(tool: PrimaryTool): void {
   const { setActiveTool } = useViewerStore.getState();
-  if (attached) abandonActiveDrawing(attached.controller);
-  // Without a viewport the choice is remembered and applied on attach.
-  setActiveTool(attached ? attached.tools.setPrimaryTool(tool) : tool);
+  for (const controller of controllers.values()) abandonActiveDrawing(controller);
+  // Without a viewer the choice is remembered and applied on attach.
+  setActiveTool(tools ? tools.setPrimaryTool(tool) : tool);
 }
 
 /** Toolbar and keyboard: selects `tool`, or turns it off if it is already active. */
@@ -161,27 +167,36 @@ function abandonActiveDrawing(controller: StackViewportController): void {
   }
 }
 
-export function toggleInvert(): void {
-  if (!isViewerReady() || !attached) return;
-  attached.controller.toggleInvert();
-  useViewerStore.getState().updateView(attached.controller.getViewState());
+const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
+
+export function toggleInvert(pane?: number): void {
+  const index = paneOrActive(pane);
+  const controller = controllers.get(index);
+  if (!controller || !isPaneReady(index)) return;
+  controller.toggleInvert();
+  useViewerStore.getState().updateView(controller.getViewState(), index);
 }
 
-export function resetView(): void {
-  if (!isViewerReady() || !attached) return;
-  attached.controller.reset();
-  useViewerStore.getState().updateView(attached.controller.getViewState());
+export function resetView(pane?: number): void {
+  const index = paneOrActive(pane);
+  const controller = controllers.get(index);
+  if (!controller || !isPaneReady(index)) return;
+  controller.reset();
+  useViewerStore.getState().updateView(controller.getViewState(), index);
 }
 
-/** Moves to an image of the selected series, clamped to its bounds. */
-export function goToImage(index: number): void {
+/** Moves to an image of a pane's series, clamped to its bounds. */
+export function goToImage(index: number, pane?: number): void {
+  const paneIndex = paneOrActive(pane);
   const state = useViewerStore.getState();
-  const series = selectSelectedSeries(state);
-  if (!series || series.instanceIds.length === 0) return;
+  const series = selectPaneSeries(state, paneIndex);
+  const current = state.panes[paneIndex];
+  if (!series || !current || series.instanceIds.length === 0) return;
   const target = Math.min(Math.max(0, index), series.instanceIds.length - 1);
-  if (target !== state.currentImageIndex) state.setCurrentImageIndex(target);
+  if (target !== current.imageIndex) state.setCurrentImageIndex(target, paneIndex);
 }
 
-export function stepImage(delta: number): void {
-  goToImage(useViewerStore.getState().currentImageIndex + delta);
+export function stepImage(delta: number, pane?: number): void {
+  const paneIndex = paneOrActive(pane);
+  goToImage((useViewerStore.getState().panes[paneIndex]?.imageIndex ?? 0) + delta, paneIndex);
 }

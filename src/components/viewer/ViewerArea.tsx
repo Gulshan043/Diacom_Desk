@@ -23,7 +23,7 @@ const spinner = <LoaderCircle aria-hidden className="size-5 animate-spin text-ac
 
 // Client-only: Cornerstone needs the DOM and WebGL, so the viewer is never
 // server-rendered and its code is split from the initial bundle.
-const StackViewer = dynamic(() => import('./StackViewer'), {
+const ViewerGrid = dynamic(() => import('./ViewerGrid'), {
   ssr: false,
   loading: () => <ViewerMessage icon={spinner}>Loading viewer…</ViewerMessage>,
 });
@@ -52,5 +52,5 @@ export function ViewerArea() {
 
 function ReadyViewer() {
   useViewerShortcuts();
-  return <StackViewer />;
+  return <ViewerGrid />;
 }

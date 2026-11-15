@@ -1,15 +1,16 @@
 'use client';
 
 import { Layers, PanelLeftClose, Ruler } from 'lucide-react';
-import { memo, useCallback } from 'react';
+import { memo, useCallback, useMemo } from 'react';
 import { EngineStatusBadge } from '@/components/app/EngineStatusBadge';
 import { Logo } from '@/components/app/Logo';
 import { IconButton } from '@/components/ui/Button';
 import { useSeriesLoadProgress } from '@/hooks/useSeriesLoadProgress';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort } from '@/lib/dicom/format';
+import { SERIES_DRAG_TYPE, paneColor } from '@/lib/layout';
 import { plural } from '@/lib/path';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { DicomSeries, DicomStudy } from '@/types/dicom';
 import { SeriesThumbnail } from './SeriesThumbnail';
 
@@ -42,19 +43,23 @@ function LoadingBar({ settled, total }: { settled: number; total: number }) {
 
 const SeriesCard = memo(function SeriesCard({
   series,
+  pane,
   selected,
   measurementCount,
   onSelect,
 }: {
   series: DicomSeries;
+  /** The first pane showing this series, if any; the card takes its colour. */
+  pane: number | null;
+  /** Shown in the active pane. */
   selected: boolean;
   measurementCount: number;
   onSelect: (seriesInstanceUID: string) => void;
 }) {
   const progress = useSeriesLoadProgress(series);
   const settled = progress.loaded + progress.failed;
-  // Only the displayed series is prefetched, so only it is ever "loading".
-  const isLoading = selected && settled < progress.total;
+  // Only displayed series are prefetched, so only they are ever "loading".
+  const isLoading = pane !== null && settled < progress.total;
 
   return (
     <li>
@@ -64,11 +69,18 @@ const SeriesCard = memo(function SeriesCard({
         aria-label={seriesCardLabel(series)}
         title={series.seriesDescription ?? undefined}
         onClick={() => onSelect(series.seriesInstanceUID)}
+        // Drag onto a viewport to show the series there.
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData(SERIES_DRAG_TYPE, series.seriesInstanceUID);
+          event.dataTransfer.effectAllowed = 'copy';
+        }}
         className={cn(
           'flex w-full flex-col gap-1.5 rounded-md border-2 p-1.5 text-left transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
-          selected ? 'border-accent bg-raised' : 'border-line bg-raised/50 hover:border-line-strong hover:bg-raised',
+          pane !== null ? 'bg-raised' : 'border-line bg-raised/50 hover:border-line-strong hover:bg-raised',
         )}
+        style={pane !== null ? { borderColor: paneColor(pane) } : undefined}
       >
         <span className="px-0.5">
           <span className="block truncate text-[13px] leading-5 font-semibold text-fg">
@@ -120,10 +132,8 @@ function StudyHeader({ study }: { study: DicomStudy }) {
  * loaded studies are opened from the study list.
  */
 export function SeriesPanel() {
-  const study = useViewerStore((s) => {
-    const series = selectSelectedSeries(s);
-    return series ? s.studies.find((st) => st.studyInstanceUID === series.studyInstanceUID) : undefined;
-  });
+  const study = useViewerStore(selectOpenStudy);
+  const panes = useViewerStore((s) => s.panes);
   const measurements = useViewerStore((s) => s.measurements);
   const instances = useViewerStore((s) => s.instances);
   const otherStudies = useViewerStore((s) => s.studies.length - 1);
@@ -141,6 +151,15 @@ export function SeriesPanel() {
     },
     [selectSeries, setOpen],
   );
+
+  // Each series' first pane, so its card can take that pane's colour.
+  const paneBySeries = useMemo(() => {
+    const map = new Map<string, number>();
+    panes.forEach((pane, index) => {
+      if (pane.seriesUID && !map.has(pane.seriesUID)) map.set(pane.seriesUID, index);
+    });
+    return map;
+  }, [panes]);
 
   const countBySeries = new Map<string, number>();
   for (const measurement of measurements) {
@@ -174,6 +193,7 @@ export function SeriesPanel() {
               <SeriesCard
                 key={series.seriesInstanceUID}
                 series={series}
+                pane={paneBySeries.get(series.seriesInstanceUID) ?? null}
                 selected={series.seriesInstanceUID === selectedSeriesUID}
                 measurementCount={countBySeries.get(series.seriesInstanceUID) ?? 0}
                 onSelect={onSelect}
