@@ -4,8 +4,8 @@ import { CloudUpload, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { filesFromDataTransfer } from '@/lib/intake/collectFiles';
-import { importFiles } from '@/services/intakeService';
+import { readDrop } from '@/lib/sources/fsAccess';
+import { importFiles, type ImportOptions } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
 import type { IntakeFile } from '@/types/intake';
 import { FileChoosers } from './FileChoosers';
@@ -37,10 +37,10 @@ export function UploadDialog() {
     setOpen(false);
   };
 
-  const start = (files: IntakeFile[]) => {
+  const start = (files: IntakeFile[], options?: ImportOptions) => {
     if (files.length === 0) return;
     close();
-    void importFiles(files);
+    void importFiles(files, options);
   };
 
   // The whole dialog, backdrop included, takes drops while it is open. The
@@ -72,7 +72,7 @@ export function UploadDialog() {
       dragDepth.current = 0;
       setIsDragging(false);
       // Read the DataTransfer synchronously, before the event ends.
-      void filesFromDataTransfer(event.dataTransfer).then(start);
+      void readDrop(event.dataTransfer).then(({ files, roots, name }) => start(files, { roots, name }));
     },
   };
 

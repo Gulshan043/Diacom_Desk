@@ -1,7 +1,33 @@
 'use client';
 
-import { ImageOff, LoaderCircle, TriangleAlert } from 'lucide-react';
-import { useViewerStore } from '@/store/viewerStore';
+import { FolderSearch, ImageOff, LoaderCircle, PlugZap, TriangleAlert, Upload } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import { reconnectSource, relinkSource } from '@/services/libraryService';
+import { useViewerStore, type SourceAction } from '@/store/viewerStore';
+
+/** The button that can make the files readable again. Each runs from the click, as the browser requires. */
+function SourceActionButton({ action }: { action: SourceAction }) {
+  const setUploadDialogOpen = useViewerStore((s) => s.setUploadDialogOpen);
+  if (action.kind === 'reconnect') {
+    return (
+      <Button variant="primary" icon={PlugZap} onClick={() => void reconnectSource(action.sourceId)}>
+        Reconnect
+      </Button>
+    );
+  }
+  if (action.kind === 'relink') {
+    return (
+      <Button variant="primary" icon={FolderSearch} onClick={() => void relinkSource(action.sourceId)}>
+        Relink
+      </Button>
+    );
+  }
+  return (
+    <Button variant="primary" icon={Upload} onClick={() => setUploadDialogOpen(true)}>
+      Choose files again
+    </Button>
+  );
+}
 
 /** Loading indicator, error state and notices layered over a pane. */
 export function ViewportStatus({ pane }: { pane: number }) {
@@ -26,6 +52,11 @@ export function ViewportStatus({ pane }: { pane: number }) {
           <ImageOff aria-hidden className="mx-auto mb-3 size-8 text-fg-faint" strokeWidth={1.5} />
           <p className="text-sm font-medium text-fg">Image unavailable</p>
           <p className="mt-1.5 text-[13px] leading-relaxed text-fg-muted">{viewport.message}</p>
+          {viewport.action && (
+            <div className="mt-4 flex justify-center">
+              <SourceActionButton action={viewport.action} />
+            </div>
+          )}
         </div>
       </div>
     );

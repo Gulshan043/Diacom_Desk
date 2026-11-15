@@ -1,14 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { dragHasFiles, filesFromDataTransfer } from '@/lib/intake/collectFiles';
-import type { IntakeFile } from '@/types/intake';
+import { dragHasFiles } from '@/lib/intake/collectFiles';
+import { readDrop, type DroppedFiles } from '@/lib/sources/fsAccess';
 
 /**
  * Makes the whole window a drop target for files and folders.
  * Returns true while files are being dragged over the window.
  */
-export function useWindowFileDrop(onDrop: (files: IntakeFile[]) => void, enabled = true): boolean {
+export function useWindowFileDrop(onDrop: (drop: DroppedFiles) => void, enabled = true): boolean {
   const [isDragging, setIsDragging] = useState(false);
   const onDropRef = useRef(onDrop);
 
@@ -49,8 +49,8 @@ export function useWindowFileDrop(onDrop: (files: IntakeFile[]) => void, enabled
       setIsDragging(false);
       if (!enabled || !event.dataTransfer) return;
       // Read the DataTransfer synchronously, before the event ends.
-      void filesFromDataTransfer(event.dataTransfer).then((files) => {
-        if (files.length > 0) onDropRef.current(files);
+      void readDrop(event.dataTransfer).then((drop) => {
+        if (drop.files.length > 0) onDropRef.current(drop);
       });
     };
 

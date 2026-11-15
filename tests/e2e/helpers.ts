@@ -10,8 +10,22 @@ export function sampleFiles(folder: string): string[] {
   return readdirSync(dir).map((name) => join(dir, name));
 }
 
-/** Opens the app and waits for Cornerstone to report its renderer. */
-export async function openApp(page: Page): Promise<void> {
+/**
+ * Opens the app and waits for Cornerstone to report its renderer.
+ *
+ * The browser's native file pickers (File System Access API) cannot be driven
+ * by Playwright, so by default they are hidden and the app falls back to file
+ * inputs, which the tests fill through the file chooser. Persistence tests
+ * pass `fileSystemAccess: true` and stand in their own pickers.
+ */
+export async function openApp(page: Page, { fileSystemAccess = false } = {}): Promise<void> {
+  if (!fileSystemAccess) {
+    await page.addInitScript(() => {
+      for (const name of ['showOpenFilePicker', 'showDirectoryPicker']) {
+        Object.defineProperty(window, name, { value: undefined, configurable: true, writable: true });
+      }
+    });
+  }
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }

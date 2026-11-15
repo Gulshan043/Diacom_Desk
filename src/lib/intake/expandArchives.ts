@@ -96,7 +96,12 @@ export async function expandArchives(
       const fileName = fileNameOf(entry.path);
       try {
         const data = await extractZipEntry(source.file, entry);
-        files.push({ file: new File([data], fileName, { lastModified: source.file.lastModified }), relativePath });
+        files.push({
+          file: new File([data], fileName, { lastModified: source.file.lastModified }),
+          relativePath,
+          // Reopened later from the archive itself: no extracted copy is kept.
+          ...(source.origin && { origin: { ...source.origin, entry: { ...entry } } }),
+        });
       } catch (error) {
         const unsupported = entry.encrypted || (entry.method !== 0 && entry.method !== 8);
         issues.push({

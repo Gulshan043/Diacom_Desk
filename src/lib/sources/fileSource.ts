@@ -10,7 +10,7 @@
  */
 
 /** What kind of storage a source reads from. */
-export type SourceKind = 'session' | 'fs-directory' | 'fs-files' | 'fs-zip' | 'opfs';
+export type SourceKind = 'session' | 'fs-access' | 'opfs';
 
 /**
  * Whether the source can deliver its files right now:

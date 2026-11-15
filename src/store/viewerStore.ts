@@ -31,12 +31,24 @@ export interface IntakeState {
   total: number;
 }
 
+/**
+ * What the user can do about files that cannot be read:
+ * - reconnect: allow the browser to read a picked folder or file again
+ * - relink: locate a picked folder or file that was moved or renamed
+ * - reimport: choose files again that were opened without folder access
+ */
+export interface SourceAction {
+  kind: 'reconnect' | 'relink' | 'reimport';
+  sourceId: string;
+  sourceName: string;
+}
+
 /** What a viewport is doing. Pixel data itself lives in Cornerstone. */
 export type ViewportState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ready'; view: ViewState; notice: string | null }
-  | { status: 'error'; message: string };
+  | { status: 'error'; message: string; action?: SourceAction };
 
 /** The study list (home) or the viewer for the open study. */
 export type AppView = 'studies' | 'viewer';
@@ -132,6 +144,14 @@ interface ViewerState {
 
   view: AppView;
 
+  /** Save the study list in this browser (IndexedDB) so it survives a reload. */
+  rememberStudies: boolean;
+  /**
+   * Changes when files that could not be read may be readable now (access
+   * renewed, folder relinked, files imported again): panes and previews retry.
+   */
+  fileAccessRevision: number;
+
   isSeriesPanelOpen: boolean;
   isMetadataPanelOpen: boolean;
   isImportReportOpen: boolean;
@@ -167,7 +187,11 @@ interface ViewerActions {
   syncDisplayedImage: (index: number, view: ViewState, pane?: number) => void;
   /** Called when window/level, zoom, pan or inversion changed. */
   updateView: (view: ViewState, pane?: number) => void;
-  setViewportError: (message: string, pane?: number) => void;
+  setViewportError: (message: string, pane?: number, action?: SourceAction) => void;
+  /** Adds instances restored from the saved library (those not already loaded). */
+  restoreLibrary: (instances: readonly DicomInstance[]) => void;
+  setRememberStudies: (remember: boolean) => void;
+  bumpFileAccessRevision: () => void;
   setActivePane: (pane: number) => void;
   /** Changes the number of panes. Remaining panes keep their series; new ones take unseen series of the study. */
   setLayout: (layout: GridLayout) => void;
@@ -301,6 +325,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     activeTool: DEFAULT_PRIMARY_TOOL,
     engine: { status: 'idle' },
     error: null,
+    rememberStudies: true,
+    fileAccessRevision: 0,
 
     beginIntake: (total) => set({ intake: { status: 'running', phase: 'reading', processed: 0, total }, error: null }),
 
@@ -422,8 +448,28 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         current.viewport.status === 'ready' ? { ...current, viewport: { ...current.viewport, view } } : null,
       ),
 
-    setViewportError: (message, pane) =>
-      setPane(pane, (current) => ({ ...current, viewport: { status: 'error', message } })),
+    setViewportError: (message, pane, action) =>
+      setPane(pane, (current) => ({
+        ...current,
+        viewport: action ? { status: 'error', message, action } : { status: 'error', message },
+      })),
+
+    restoreLibrary: (restored) =>
+      set((state) => {
+        const added = restored.filter((instance) => !state.instances[instance.id]);
+        if (added.length === 0) return {};
+        const instances = { ...state.instances };
+        for (const instance of added) instances[instance.id] = instance;
+        return {
+          instances,
+          instanceOrder: [...state.instanceOrder, ...added.map((i) => i.id)],
+          studies: groupInstances(Object.values(instances)),
+        };
+      }),
+
+    setRememberStudies: (remember) => set({ rememberStudies: remember }),
+
+    bumpFileAccessRevision: () => set((state) => ({ fileAccessRevision: state.fileAccessRevision + 1 })),
 
     setActivePane: (pane) =>
       set((state) => (pane === state.activePane || !state.panes[pane] ? {} : project(state.panes, pane))),

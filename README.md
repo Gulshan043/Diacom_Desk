@@ -40,6 +40,16 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
   - **Skipped:** duplicates (same SOP Instance UID, within a selection or across imports) and DICOMDIR index files.
 - Operating-system files such as `.DS_Store` and `Thumbs.db` are ignored silently.
 
+### Saved study list (survives a reload)
+
+With **Remember studies on this device** ticked (the default, under Add studies), every import is saved to a local library in this browser (IndexedDB), and the study list comes back after a reload or a browser restart. No image is read or decoded until a study is opened. Nothing is uploaded, and **no DICOM file is copied**: the library holds metadata (patient names and IDs included) and the way back to each file.
+
+- **Chrome and Edge (File System Access API):** Select files, Select folder, Select ZIP and drops give the app *handles* to the original files and folders. They are stored with the library, and an opened study is read again in place: from the folder, the file, or the entry inside the ZIP archive (extracted one at a time).
+  - **Reconnect:** after a restart the browser may need permission again. The image area shows **Reconnect**; one click allows it.
+  - **Relink:** if the folder or archive was moved, renamed or deleted, the study stays listed and the image area offers **Relink** to locate it. A file whose size changed is refused as changed; one with only a new date (a copied folder) is accepted after checking that its header holds the same SOP Instance UID.
+- **Firefox and Safari** cannot reopen files after a reload. Their studies come back listed, and opening one offers **Choose files again**: importing the same images again relinks them (instead of reporting duplicates).
+- **Remove study** and **Close all** also remove the studies from the library. Unticking **Remember studies** forgets the saved list; the open studies stay open until the reload.
+
 ### Studies, series and the viewport
 
 - Images are grouped by Study and Series Instance UID. Each series is ordered **by slice position along its normal**, following the scanner's instance numbering for direction. If positions are missing or the slices are not parallel, ordering falls back to instance number, then file name.
@@ -153,7 +163,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 
 ## Testing
 
-**Unit tests (Vitest, 211 tests)** cover the pure logic:
+**Unit tests (Vitest, 231 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
@@ -161,9 +171,10 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 - The ZIP reader (stored, deflated, ZIP64, legacy names, encrypted and unsupported entries, damaged archives) and importing DICOM files from inside an archive, against archives built by a small test writer.
 - Study and series grouping, slice ordering (including oblique stacks and fallbacks), and orientation labels.
 - Which series can be reconstructed in MPR (slice count, missing geometry, sizes, localisers, duplicate positions, uneven spacing, gantry tilt), the orientation of the reformatted planes, and the store's MPR rules.
+- File sources: the session source, the File System Access source (reading through folder, file and ZIP handles, permission prompts and Reconnect, moved folders and Relink, changed files, copies with new dates), and the IndexedDB library (save, reload, relink, remove, clear), against in-memory handles and fake-indexeddb.
 - Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (rows, search and sorting).
 
-**Browser tests (Playwright, 11 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+**Browser tests (Playwright, 17 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
 
 - The empty study list, the upload dialog and its three choosers, and the security policy.
 - A ZIP archive dropped on the upload dialog and chosen with Select ZIP: its images load, and its text file, encrypted entry and macOS metadata are reported or skipped.
@@ -176,6 +187,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 - Viewport layouts: presets, the custom grid and dropping a series on a pane.
 - MPR of the 48-slice CT phantom: the button disabled for a single image, with its reason; 48, 256 and 256 slices in the three planes, each showing real anatomy; orientation labels; measurement tools disabled; keys on the active plane; a Crosshairs click moving the other planes; window/level shared by all three; and closing back to the panes.
 - Removing one study, and close all.
+- The saved library, through File System Access handles backed by the origin private file system (Playwright cannot operate the native pickers, so the tests stand in pickers that return real handles): a folder and a ZIP archive read again after a reload; Reconnect after the permission is withdrawn; Relink after the folder is moved, remembered across another reload; studies from a file input listed after a reload and relinked by choosing them again; Remove study and turning Remember off.
 
 Every browser test also asserts that the Content Security Policy blocked nothing.
 
@@ -265,7 +277,7 @@ scripts/                   Synthetic sample-data generator
 
 - **Headers are parsed with dicom-parser, the parser Cornerstone's own image loader is built on.** In Cornerstone 5, `@cornerstonejs/metadata` naturalises the *entire* instance, pixel data included, when an image is loaded. That suits display, but it is too heavy for scanning hundreds of files just to sort them into series. A parse that stops at the Pixel Data tag is cheap, needs no WebGL, and runs in Node for unit tests. The Cornerstone loader reads each file through its `dicomfile:` scheme only when the image is displayed.
 - **Imports land on the study list.** After files are read you see what was found (and what was not) and choose which study to open, rather than being taken straight to whichever series happened to sort first.
-- **No binary data in state.** Zustand holds plain, serialisable metadata and a `fileId` per image. The `File` behind it is held by a **file source** (`src/lib/sources`): each import is one source, and a `fileId` (`<sourceId>:<n>`) leads back to it. Image ids are resolved asynchronously (`resolveImageIds`) right before a series is displayed, so a source may reopen a file handle or report the file unavailable. Today every source is a session source (files from inputs and drops); persistent sources plug in behind the same interface.
+- **No binary data in state.** Zustand holds plain, serialisable metadata and a `fileId` per image. The `File` behind it is held by a **file source** (`src/lib/sources`): each import is one source, and a `fileId` (`<sourceId>:<n>`) leads back to it. Image ids are resolved asynchronously (`resolveImageIds`) right before a series is displayed, so a source may reopen a file handle or report the file unavailable. Session sources hold files from inputs and drops for this session; File System Access sources read through stored handles, so they can be reopened after a reload.
 - **Cornerstone initialises once, in the browser only.** It is imported with dynamic `import()`, so it is never server-rendered and is split out of the initial page bundle. The init promise is memoised, because the image loader's `init()` purges the image cache on every call, so React Strict Mode double effects can't re-initialise it.
 - **The rendering engine lives outside React.** `StackViewportController` owns one `RenderingEngine` with one stack viewport. React creates it in a ref callback and destroys it on unmount. Changing series reuses the engine, and requests are versioned, so a slow load never overwrites a newer selection.
 - **Load failures are detected by checking the cache, not the promise.** In Cornerstone 5's GPU path, a failed load does not reject `setStack`: the loader reports an `IMAGE_LOAD_ERROR` event and resolves anyway. An image counts as displayed only once it is in the image cache, which is what makes the first-valid-image fallback work.
@@ -317,6 +329,7 @@ All Cornerstone packages are pinned to the same exact version, because the image
   - Files that aren't DICOM Part 10 (a 128-byte preamble and the `DICM` prefix are required).
 - **Deflated Explicit VR Little Endian is reported as unsupported.** The decoder lists it, but in Cornerstone 5 local files are parsed by dcmjs (through `@cornerstonejs/metadata`), which does not inflate the data set, so no pixel data is found. This was verified in the browser.
 - **Compression coverage:** JPEG 2000 and JPEG-LS are verified in the browser tests. The other compressed syntaxes the decoder lists (JPEG baseline/lossless, HTJ2K, RLE, JPEG XL) have not been tested with real files. An undecodable image is skipped, with a notice.
+- **Saved library:** only the study list and file locations are kept, not measurements or the import report. Firefox and Safari cannot reopen files after a reload (choose them again). Permission prompts and native pickers are covered in the browser tests by stand-ins, not by the real browser dialogs.
 - **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
 - **MPR memory:** the volume is assembled from the decoded slices in Cornerstone's image cache (a quarter of device memory, up to 3 GiB), so very large series may not fit. It is released when MPR closes.
 - **Touch:** gestures are not configured. On touch screens, use the slice scrollbar to navigate and the tools by touch-drag.

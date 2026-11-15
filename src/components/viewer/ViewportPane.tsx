@@ -8,6 +8,7 @@ import { cn } from '@/lib/cn';
 import { SERIES_DRAG_TYPE, paneColor } from '@/lib/layout';
 import { plural } from '@/lib/path';
 import { FileUnavailableError } from '@/lib/sources/fileSource';
+import { sourceActionFor } from '@/services/libraryService';
 import { attachPane } from '@/services/viewerService';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 import { ProbeLoupe } from './ProbeLoupe';
@@ -41,8 +42,12 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
   const isReady = useViewerStore((s) => s.panes[index]?.viewport.status === 'ready');
   const erasing = useViewerStore((s) => s.activeTool === 'Eraser');
 
-  // Changes when the series or its set of images changes, not on every regroup.
-  const stackKey = series ? `${series.seriesInstanceUID}|${series.instanceIds.length}` : null;
+  // Bumped when unreadable files may be readable again (Reconnect, Relink, re-import).
+  const fileAccessRevision = useViewerStore((s) => s.fileAccessRevision);
+
+  // Changes when the series or its set of images changes (or files may be
+  // readable again), not on every regroup.
+  const stackKey = series ? `${series.seriesInstanceUID}|${series.instanceIds.length}|${fileAccessRevision}` : null;
 
   // One viewport of the shared engine per mounted element, disabled with it.
   const attachElement = useCallback(
@@ -109,6 +114,7 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
                 ? error.message
                 : 'The files for this series are no longer available. Please load them again.',
               index,
+              sourceActionFor(error),
             );
         },
       );

@@ -16,6 +16,8 @@ export function SeriesThumbnail({ series }: { series: DicomSeries }) {
   const engineReady = useViewerStore((s) => s.engine.status === 'ready');
   const middleId = series.instanceIds[Math.floor(series.instanceIds.length / 2)];
   const fileId = useViewerStore((s) => (middleId ? s.instances[middleId]?.fileId : undefined));
+  // Files that could not be read may be readable again (Reconnect, Relink): try again.
+  const fileAccessRevision = useViewerStore((s) => s.fileAccessRevision);
   const [state, setState] = useState<ThumbnailState>({ status: 'loading' });
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function SeriesThumbnail({ series }: { series: DicomSeries }) {
     return () => {
       cancelled = true;
     };
-  }, [engineReady, fileId]);
+  }, [engineReady, fileId, fileAccessRevision]);
 
   return (
     <div className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden rounded bg-black">

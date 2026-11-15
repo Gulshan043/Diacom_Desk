@@ -1,7 +1,7 @@
 'use client';
 
 import { Search, ShieldCheck, TriangleAlert } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { FileChoosers } from '@/components/intake/FileChoosers';
 import { plural } from '@/lib/path';
 import {
@@ -12,7 +12,10 @@ import {
   type StudySort,
   type StudySortKey,
 } from '@/lib/studyList';
+import { isLibrarySupported } from '@/lib/library/libraryDb';
+import { supportsFileSystemAccess } from '@/lib/sources/fsAccess';
 import { importFiles, removeStudy } from '@/services/intakeService';
+import { setRememberStudies } from '@/services/libraryService';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
@@ -30,13 +33,50 @@ function AddStudies() {
         Add DICOM files, a whole folder or a ZIP archive, or drop them anywhere in this window.
       </p>
       <div className="mt-4">
-        <FileChoosers disabled={isImporting} onFiles={(files) => void importFiles(files)} />
+        <FileChoosers disabled={isImporting} onFiles={(files, options) => void importFiles(files, options)} />
       </div>
       <p className="mt-5 text-xs leading-relaxed text-fg-muted">
         <ShieldCheck aria-hidden className="mr-1.5 inline size-4 align-[-3px] text-ok" strokeWidth={1.75} />
         Files are read locally in your browser and are never uploaded to a server.
       </p>
+      <RememberStudies />
     </section>
+  );
+}
+
+/**
+ * "Remember studies on this device": keeps the study list (metadata and where
+ * the files are, never the images) in this browser across reloads. Turning it
+ * off forgets what was saved; the open studies stay open.
+ */
+const noSubscribe = () => () => undefined;
+
+function RememberStudies() {
+  const remember = useViewerStore((s) => s.rememberStudies);
+  // Browser capabilities are unknown while prerendering: render on the client only.
+  const isClient = useSyncExternalStore(noSubscribe, () => true, () => false);
+  if (!isClient || !isLibrarySupported()) return null;
+  return (
+    <div className="mx-auto mt-3 max-w-lg text-left">
+      <label className="flex cursor-pointer items-start justify-center gap-2 text-xs text-fg-muted">
+        <input
+          type="checkbox"
+          checked={remember}
+          onChange={(event) => void setRememberStudies(event.currentTarget.checked)}
+          className="mt-0.5 size-3.5 cursor-pointer accent-[var(--color-accent)]"
+        />
+        <span>
+          <span className="font-medium text-fg">Remember studies on this device</span>
+          <span className="block leading-relaxed">
+            {remember
+              ? supportsFileSystemAccess()
+                ? 'The study list, including patient names, is kept in this browser. Images are read again from your original files after a reload; nothing is copied. Untick to forget it.'
+                : 'The study list, including patient names, is kept in this browser. This browser cannot reopen your files after a reload, so you will be asked to choose them again. Untick to forget it.'
+              : 'Nothing is kept: the study list is cleared when the page reloads.'}
+          </span>
+        </span>
+      </label>
+    </div>
   );
 }
 

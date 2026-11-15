@@ -2,6 +2,7 @@ import { fail, type Assessment } from '@/lib/dicom/assessInstance';
 import { describeParseError, parseDicomFile } from '@/lib/dicom/parseDicomFile';
 import type { DicomInstance } from '@/types/dicom';
 import type {
+  FileOrigin,
   IntakeBatchResult,
   IntakeFile,
   IntakeIssue,
@@ -33,7 +34,7 @@ export interface IntakeOptions {
   knownInstanceIds?: ReadonlySet<string>;
   /** Stores an accepted File and returns its id. Not called for rejected files. */
   /** Hands an accepted file to its source and returns its id. Not called for rejected files. */
-  registerFile: (file: File, relativePath: string | null) => string;
+  registerFile: (file: File, relativePath: string | null, origin?: FileOrigin, sopInstanceUID?: string) => string;
   onProgress?: (progress: IntakeProgress) => void;
   signal?: AbortSignal;
   /** Files read in parallel. Reading is I/O bound; parsing a header is fast. */
@@ -152,7 +153,7 @@ export async function runIntake(input: readonly IntakeFile[], options: IntakeOpt
     acceptedInBatch.set(uid, entry.relativePath ?? entry.file.name);
     instances.push({
       id: uid,
-      fileId: registerFile(entry.file, entry.relativePath),
+      fileId: registerFile(entry.file, entry.relativePath, entry.origin, uid),
       fileName: entry.file.name,
       relativePath: entry.relativePath,
       fileSize: entry.file.size,

@@ -67,6 +67,11 @@ export function getThumbnail(fileId: string, sizePx: number): Promise<string> {
   if (!pending) {
     pending = enqueue(() => render(fileId, sizePx));
     thumbnails.set(key, pending);
+    // A failed preview (file unavailable until Reconnect) is tried again next time.
+    const request = pending;
+    request.catch(() => {
+      if (thumbnails.get(key) === request) thumbnails.delete(key);
+    });
   }
   return pending;
 }

@@ -13,6 +13,7 @@ import { ViewerToolbar } from '@/components/viewer/ViewerToolbar';
 import { useWindowFileDrop } from '@/hooks/useWindowFileDrop';
 import { startEngine } from '@/services/engineService';
 import { importFiles } from '@/services/intakeService';
+import { restoreLibrary } from '@/services/libraryService';
 import { useViewerStore } from '@/store/viewerStore';
 import { AppHeader } from './AppHeader';
 import { ErrorBanner } from './ErrorBanner';
@@ -77,10 +78,15 @@ export function DicomDeskApp() {
   const isUploadDialogOpen = useViewerStore((s) => s.isUploadDialogOpen);
 
   // Files can also be dropped anywhere in the window; the upload dialog takes its own drops.
-  const isDragging = useWindowFileDrop((files) => void importFiles(files), !isImporting && !isUploadDialogOpen);
+  const isDragging = useWindowFileDrop(
+    ({ files, roots, name }) => void importFiles(files, { roots, name }),
+    !isImporting && !isUploadDialogOpen,
+  );
 
   useEffect(() => {
     startEngine();
+    // The saved study list comes back without reading any image.
+    void restoreLibrary();
   }, []);
 
   useEffect(() => {
