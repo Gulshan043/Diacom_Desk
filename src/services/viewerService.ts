@@ -2,7 +2,7 @@ import { fileIdForImageId, imageIdForFile } from '@/lib/cornerstone/imageIds';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
 import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/measurements';
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
-import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
+import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { selectSelectedSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
 
@@ -138,6 +138,11 @@ export function selectTool(tool: PrimaryTool): void {
   if (attached) abandonActiveDrawing(attached.controller);
   // Without a viewport the choice is remembered and applied on attach.
   setActiveTool(attached ? attached.tools.setPrimaryTool(tool) : tool);
+}
+
+/** Toolbar and keyboard: selects `tool`, or turns it off if it is already active. */
+export function toggleTool(tool: PrimaryTool): void {
+  selectTool(nextPrimaryTool(useViewerStore.getState().activeTool, tool));
 }
 
 /**

@@ -22,7 +22,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
-import { resetView, selectTool, toggleInvert } from '@/services/viewerService';
+import { resetView, toggleInvert, toggleTool } from '@/services/viewerService';
 import { useViewerStore } from '@/store/viewerStore';
 
 interface ToolDefinition {
@@ -188,7 +188,7 @@ export function ViewerToolbar() {
                 text={text}
                 shortcut={SHORTCUT_LABELS[tool]}
                 pressed={activeTool === tool}
-                onClick={() => selectTool(tool)}
+                onClick={() => toggleTool(tool)}
               />
             ))}
           </Group>

@@ -48,6 +48,15 @@ export function isMeasurementTool(value: string): value is MeasurementTool {
   return (MEASUREMENT_TOOLS as readonly string[]).includes(value);
 }
 
+/**
+ * The tool that gets the left button when `requested` is chosen in the
+ * toolbar or by its key. Choosing the active tool again turns it off and
+ * hands the button back to Window/Level, which itself always stays on.
+ */
+export function nextPrimaryTool(current: PrimaryTool, requested: PrimaryTool): PrimaryTool {
+  return requested === current ? DEFAULT_PRIMARY_TOOL : requested;
+}
+
 /** The complete binding set for every tool when `primary` owns the left button. */
 export function planToolBindings(primary: PrimaryTool): Record<ViewportToolName, InputBinding[]> {
   const plan = {} as Record<ViewportToolName, InputBinding[]>;

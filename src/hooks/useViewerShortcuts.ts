@@ -6,9 +6,9 @@ import {
   deleteSelectedMeasurements,
   goToImage,
   resetView,
-  selectTool,
   stepImage,
   toggleInvert,
+  toggleTool,
 } from '@/services/viewerService';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 
@@ -34,7 +34,8 @@ export function useViewerShortcuts(): void {
 
       switch (command.type) {
         case 'tool':
-          selectTool(command.tool);
+          // A held key repeats; toggling on every repeat would flicker.
+          if (!event.repeat) toggleTool(command.tool);
           break;
         case 'invert':
           toggleInvert();

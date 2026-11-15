@@ -246,6 +246,11 @@ test.describe('DICOM Desk main workflow', () => {
     await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 100 });
     await expect(overlay(page)).not.toContainText('Zoom 100%');
 
+    // A second click turns the tool off and hands the left button back to Window/Level.
+    await tools.getByRole('button', { name: 'Zoom (Z)' }).click();
+    await expect(tools.getByRole('button', { name: 'Zoom (Z)' })).toHaveAttribute('aria-pressed', 'false');
+    await expect(tools.getByRole('button', { name: 'Window/Level (W)' })).toHaveAttribute('aria-pressed', 'true');
+
     await page.keyboard.press('i');
     await expect(overlay(page)).toContainText('INV');
     await expect(tools.getByRole('button', { name: 'Invert (I)' })).toHaveAttribute('aria-pressed', 'true');

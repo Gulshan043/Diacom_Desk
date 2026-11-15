@@ -5,6 +5,7 @@ import {
   VIEWPORT_TOOLS,
   isMeasurementTool,
   isPrimaryTool,
+  nextPrimaryTool,
   planToolBindings,
 } from '@/lib/cornerstone/toolPlan';
 import { commandForKey } from '@/lib/shortcuts';
@@ -51,6 +52,14 @@ describe('planToolBindings', () => {
     const plan = planToolBindings('StackScroll');
     expect(plan.StackScroll).toEqual(['Primary', 'Wheel']);
     expect(plan.WindowLevel).toEqual([]);
+  });
+
+  it('toggles a tool off on a second click, back to Window/Level', () => {
+    expect(nextPrimaryTool('WindowLevel', 'Zoom')).toBe('Zoom');
+    expect(nextPrimaryTool('Zoom', 'Zoom')).toBe('WindowLevel');
+    expect(nextPrimaryTool('Zoom', 'Length')).toBe('Length');
+    expect(nextPrimaryTool('Probe', 'Probe')).toBe('WindowLevel');
+    expect(nextPrimaryTool('WindowLevel', 'WindowLevel')).toBe('WindowLevel');
   });
 
   it('recognises primary and measurement tools', () => {
