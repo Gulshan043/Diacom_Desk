@@ -121,9 +121,19 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(counter(page)).toHaveText(/5 \/ 48/);
     await page.keyboard.press('End');
     await expect(counter(page)).toHaveText(/48 \/ 48/);
-    await expect(page.getByRole('button', { name: /^Next image/ })).toBeDisabled();
-    await page.getByRole('button', { name: /^Previous image/ }).click();
+    await page.keyboard.press('ArrowUp');
     await expect(counter(page)).toHaveText(/47 \/ 48/);
+
+    // The invert toggle at the top of the scrollbar.
+    const navigation = page.getByRole('group', { name: 'Image navigation' });
+    await navigation.getByRole('button', { name: 'Invert image' }).click();
+    await expect(navigation.getByRole('button', { name: 'Invert image' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('toolbar', { name: 'Image tools' }).getByRole('button', { name: 'Invert (I)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await navigation.getByRole('button', { name: 'Invert image' }).click();
+    await expect(navigation.getByRole('button', { name: 'Invert image' })).toHaveAttribute('aria-pressed', 'false');
     await page.keyboard.press('Home');
     await expect(counter(page)).toHaveText(/1 \/ 48/);
 

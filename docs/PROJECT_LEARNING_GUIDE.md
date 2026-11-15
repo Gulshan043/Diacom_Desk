@@ -1197,7 +1197,7 @@ There are **two directions of flow**. This is the subtle part.
 flowchart TD
     subgraph A["Path A: UI-driven (keys, scrollbar, report)"]
         K["Arrow / Page / Home / End<br/>useViewerShortcuts"] --> G["goToImage / stepImage<br/>viewerService"]
-        SB["SliceScrollbar drag / click / arrows"] --> G
+        SB["SliceScrollbar drag / click"] --> G
         G --> SI["store.setCurrentImageIndex(i)"]
         SI --> E2["StackViewer effect 2<br/>controller.showIndex(i)"]
         E2 --> CSA["Cornerstone shows image"]
@@ -1215,7 +1215,7 @@ flowchart TD
 | Aspect | Details |
 | --- | --- |
 | Keys | `↑`/`↓` ±1, `PageUp`/`PageDown` ±10 (`PAGE_STEP`), `Home`/`End`, in [shortcuts.ts](../src/lib/shortcuts.ts) |
-| Scrollbar | [SliceScrollbar.tsx](../src/components/viewer/SliceScrollbar.tsx): `role="slider"`, pointer capture while dragging, at most one image request per animation frame, minimum thumb 20px, a hidden `aria-live` counter |
+| Scrollbar | [SliceScrollbar.tsx](../src/components/viewer/SliceScrollbar.tsx): `role="slider"`, pointer capture while dragging, at most one image request per animation frame, minimum thumb 40px, an invert toggle above the track, a hidden `aria-live` counter |
 | Bounds | `goToImage` clamps to `[0, length-1]`; `setCurrentImageIndex` ignores out-of-range values |
 | Why `ignore defaultPrevented` | Cornerstone calls `preventDefault()` on keydown while its element has focus. The hook deliberately doesn't check `event.defaultPrevented` (comment in [useViewerShortcuts.ts](../src/hooks/useViewerShortcuts.ts)) |
 

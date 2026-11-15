@@ -51,7 +51,7 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
   - Live window/level, zoom, matrix size and pixel spacing.
   - Orientation markers (radiological convention) derived from Image Orientation (Patient).
 - **Decoding:** uncompressed images (Implicit/Explicit VR, little and big endian) and compressed ones (JPEG, JPEG-LS, JPEG 2000, HTJ2K, RLE, JPEG XL) are decoded in web workers, using Cornerstone's WASM codecs where needed. JPEG 2000 and JPEG-LS decoding is verified pixel for pixel in the browser tests.
-- A **slice scrollbar** on the right edge of the viewport shows the position in the stack: drag its thumb or click the track to jump, or use its arrows.
+- A slim **slice scrollbar** inside the right edge of the image shows the position in the stack: drag its thumb or click the track to jump. The button above it inverts the image, like Invert in the toolbar.
 - Loading and error states are shown in the viewport. The badge at the bottom of the series column shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
 - **Prefetch:** the whole displayed series loads in the background, nearest images first, and its card in the series column shows a live *Loading* bar. The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
 

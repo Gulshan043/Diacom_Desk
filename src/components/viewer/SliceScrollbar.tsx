@@ -1,51 +1,25 @@
 'use client';
 
-import { ChevronDown, ChevronUp, type LucideIcon } from 'lucide-react';
+import { Contrast } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
-import { goToImage, stepImage } from '@/services/viewerService';
+import { goToImage, toggleInvert } from '@/services/viewerService';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 
 /** Smallest thumb, in CSS pixels, so long series stay grabbable. */
-const MIN_THUMB = 20;
-
-function StepButton({
-  icon: Icon,
-  label,
-  disabled,
-  onClick,
-}: {
-  icon: LucideIcon;
-  label: string;
-  disabled: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className={cn(
-        'flex h-7 w-full shrink-0 items-center justify-center text-fg-muted transition-colors hover:bg-raised hover:text-fg',
-        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',
-      )}
-    >
-      <Icon aria-hidden className="size-4" strokeWidth={1.75} />
-    </button>
-  );
-}
+const MIN_THUMB = 40;
 
 /**
- * Vertical scrollbar for the image stack: the thumb shows where the current
- * image sits in the series; dragging it or clicking the track jumps there.
- * Arrow, Page and Home/End keys work through the viewer shortcuts.
+ * Slim scrollbar for the image stack, drawn inside the image frame: an invert
+ * toggle on top, then a thin track whose thumb shows where the current image
+ * sits in the series. Dragging the thumb or clicking the track jumps there;
+ * the wheel, arrow, Page and Home/End keys work through the viewer.
  */
 export function SliceScrollbar() {
   const index = useViewerStore((s) => s.currentImageIndex);
   const total = useViewerStore((s) => selectSelectedSeries(s)?.instanceIds.length ?? 0);
   const isReady = useViewerStore((s) => s.viewport.status === 'ready');
+  const inverted = useViewerStore((s) => s.viewport.status === 'ready' && s.viewport.view.inverted);
   const trackRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
 
@@ -84,12 +58,22 @@ export function SliceScrollbar() {
   };
 
   return (
-    <div
-      role="group"
-      aria-label="Image navigation"
-      className="flex w-6 shrink-0 flex-col border-l border-line bg-panel select-none"
-    >
-      <StepButton icon={ChevronUp} label="Previous image (↑)" disabled={!canScroll || index <= 0} onClick={() => stepImage(-1)} />
+    <div role="group" aria-label="Image navigation" className="flex w-7 shrink-0 flex-col items-center bg-black select-none">
+      <button
+        type="button"
+        title="Invert (I)"
+        aria-label="Invert image"
+        aria-pressed={inverted}
+        disabled={!isReady}
+        onClick={toggleInvert}
+        className={cn(
+          'mt-1 flex size-6 shrink-0 items-center justify-center rounded transition-colors',
+          'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',
+          inverted ? 'text-accent' : 'text-fg hover:text-accent',
+        )}
+      >
+        <Contrast aria-hidden className="size-4" strokeWidth={2} />
+      </button>
       <div
         ref={trackRef}
         role="slider"
@@ -104,23 +88,18 @@ export function SliceScrollbar() {
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         className={cn(
-          'relative mx-auto my-1 w-2.5 flex-1 rounded-full bg-raised',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+          'group relative mt-1.5 mb-2 w-full flex-1 rounded-sm',
+          'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
           canScroll ? 'cursor-pointer' : 'opacity-40',
         )}
       >
+        <div aria-hidden className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-[#46464d]" />
         <div
           aria-hidden
-          className="absolute inset-x-0 rounded-full bg-accent/80 hover:bg-accent"
+          className="absolute left-1/2 w-3.5 -translate-x-1/2 rounded-[5px] bg-[#5f5f68] transition-colors group-hover:bg-[#7a7a85] group-active:bg-[#8a8a96]"
           style={{ height: thumbHeight, top: `calc((100% - ${thumbHeight}) * ${fraction})` }}
         />
       </div>
-      <StepButton
-        icon={ChevronDown}
-        label="Next image (↓)"
-        disabled={!canScroll || index >= total - 1}
-        onClick={() => stepImage(1)}
-      />
       <span className="sr-only" aria-live="polite" data-testid="slice-counter">
         {total > 0 ? `${index + 1} / ${total}` : '–'} images
       </span>
