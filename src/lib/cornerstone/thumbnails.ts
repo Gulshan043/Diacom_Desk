@@ -1,4 +1,4 @@
-import { imageIdForFile, requireCornerstone } from './imageIds';
+import { requireCornerstone, resolveImageId } from './imageIds';
 
 /** A render that has not finished by then is abandoned so the queue keeps moving. */
 const RENDER_TIMEOUT_MS = 15_000;
@@ -36,7 +36,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
  */
 async function render(fileId: string, sizePx: number): Promise<string> {
   const { core } = requireCornerstone();
-  const imageId = imageIdForFile(fileId);
+  const imageId = await resolveImageId(fileId);
   const image = await withTimeout(
     // No useRGBA flag: like the stack viewport, keep the native pixel format.
     core.imageLoader.loadAndCacheImage(imageId, {

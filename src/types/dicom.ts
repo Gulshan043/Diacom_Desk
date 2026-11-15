@@ -4,7 +4,7 @@
  * These are plain, serialisable objects. They never contain pixel data or
  * File/ArrayBuffer references, so they are safe to keep in application state.
  * The original File for an instance is looked up through `fileId` in the
- * file registry (see src/lib/intake/fileRegistry.ts).
+ * file source that owns it (see src/lib/sources).
  */
 
 export type Vec3 = readonly [number, number, number];
@@ -102,7 +102,7 @@ export type DicomInstanceMetadata = Omit<
 export interface DicomInstance {
   /** Stable key for the instance: its SOP Instance UID. */
   id: string;
-  /** Key into the file registry for the source File. */
+  /** The file behind the instance, served by its source: `<sourceId>:<n>` (see src/lib/sources). */
   fileId: string;
   fileName: string;
   /** Path relative to the dropped/selected folder, when known. */

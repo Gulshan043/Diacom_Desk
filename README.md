@@ -217,8 +217,10 @@ src/
                            grouping, slice sorting, orientation labels, character sets,
                            transfer syntaxes, formatting
     studyList.ts           Study list rows: building, search and sorting
-    intake/                File collection (inputs, drag and drop, folders), the file
-                           registry, and the concurrent intake pipeline
+    intake/                File collection (inputs, drag and drop, folders), ZIP reading,
+                           and the concurrent intake pipeline
+    sources/               File sources: where each loaded file's bytes come from
+                           (FileSource interface, session source, source registry)
     cornerstone/           Cornerstone3D services: initialisation, file-to-imageId mapping
                            and release, stack viewport controller, tool groups and binding
                            plans, measurement summaries, thumbnails
@@ -250,7 +252,7 @@ scripts/                   Synthetic sample-data generator
         ▼
  DicomInstance (metadata only) ──► Zustand store ──► groupInstances ──► studies/series
                                        │              ──► study list
- File ──► fileRegistry                 │ open study, selected series, image index, tool
+ File ──► file source (sessionSource)  │ open study, selected series, image index, tool
                                        ▼
  components/viewer/StackViewer ──► StackViewportController ──► Cornerstone RenderingEngine
         (ref callback)                 │  dicomfile: image ids, setStack, prefetch
@@ -263,7 +265,7 @@ scripts/                   Synthetic sample-data generator
 
 - **Headers are parsed with dicom-parser, the parser Cornerstone's own image loader is built on.** In Cornerstone 5, `@cornerstonejs/metadata` naturalises the *entire* instance, pixel data included, when an image is loaded. That suits display, but it is too heavy for scanning hundreds of files just to sort them into series. A parse that stops at the Pixel Data tag is cheap, needs no WebGL, and runs in Node for unit tests. The Cornerstone loader reads each file through its `dicomfile:` scheme only when the image is displayed.
 - **Imports land on the study list.** After files are read you see what was found (and what was not) and choose which study to open, rather than being taken straight to whichever series happened to sort first.
-- **No binary data in state.** Zustand holds plain, serialisable metadata. `File` handles live in a module-level registry keyed by `fileId`.
+- **No binary data in state.** Zustand holds plain, serialisable metadata and a `fileId` per image. The `File` behind it is held by a **file source** (`src/lib/sources`): each import is one source, and a `fileId` (`<sourceId>:<n>`) leads back to it. Image ids are resolved asynchronously (`resolveImageIds`) right before a series is displayed, so a source may reopen a file handle or report the file unavailable. Today every source is a session source (files from inputs and drops); persistent sources plug in behind the same interface.
 - **Cornerstone initialises once, in the browser only.** It is imported with dynamic `import()`, so it is never server-rendered and is split out of the initial page bundle. The init promise is memoised, because the image loader's `init()` purges the image cache on every call, so React Strict Mode double effects can't re-initialise it.
 - **The rendering engine lives outside React.** `StackViewportController` owns one `RenderingEngine` with one stack viewport. React creates it in a ref callback and destroys it on unmount. Changing series reuses the engine, and requests are versioned, so a slow load never overwrites a newer selection.
 - **Load failures are detected by checking the cache, not the promise.** In Cornerstone 5's GPU path, a failed load does not reject `setStack`: the loader reports an `IMAGE_LOAD_ERROR` event and resolves anyway. An image counts as displayed only once it is in the image cache, which is what makes the first-valid-image fallback work.

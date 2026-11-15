@@ -1,8 +1,8 @@
 import { releaseAllImages, releaseImages } from '@/lib/cornerstone/imageIds';
 import { clearImageLoadFailures } from '@/lib/cornerstone/loadProgress';
 import { clearThumbnails, forgetThumbnails } from '@/lib/cornerstone/thumbnails';
-import { fileRegistry } from '@/lib/intake/fileRegistry';
 import { runIntake } from '@/lib/intake/runIntake';
+import { fileSources } from '@/lib/sources/sourceRegistry';
 import { useViewerStore } from '@/store/viewerStore';
 import type { IntakeFile } from '@/types/intake';
 
@@ -13,6 +13,14 @@ let activeImport: AbortController | null = null;
 
 export function isImportRunning(): boolean {
   return activeImport !== null;
+}
+
+/** A name for an import's source: its top folder or archive, else a file count. */
+function importName(files: readonly IntakeFile[]): string {
+  const first = files[0];
+  const top = first?.relativePath?.split('/')[0];
+  if (top && files.every((f) => f.relativePath?.startsWith(`${top}/`))) return top;
+  return files.length === 1 && first ? first.file.name : `${files.length} files`;
 }
 
 /**
@@ -28,11 +36,13 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
   store.beginIntake(files.length);
   let lastProgressAt = 0;
   let lastPhase = 'reading';
+  // Each import is one source; files chosen with an input or dropped live for this session.
+  const source = fileSources.createSessionSource(importName(files));
 
   try {
     const result = await runIntake(files, {
       knownInstanceIds: new Set(store.instanceOrder),
-      registerFile: (file) => fileRegistry.register(file),
+      registerFile: (file, relativePath) => source.add(file, relativePath),
       signal: controller.signal,
       onProgress: ({ phase, processed, total }) => {
         const now = performance.now();
@@ -49,7 +59,10 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
     } else {
       useViewerStore.getState().completeIntake(result);
     }
+    // Nothing accepted (or cancelled): the source has nothing to serve.
+    if (result.aborted || result.instances.length === 0) fileSources.dispose(source.id);
   } catch (error) {
+    fileSources.dispose(source.id);
     console.error('[DICOM Desk] Import failed', error);
     const { abortIntake, setError } = useViewerStore.getState();
     abortIntake();
@@ -76,12 +89,12 @@ export function clearDataset(): void {
   clearThumbnails();
   releaseAllImages();
   clearImageLoadFailures();
-  fileRegistry.clear();
+  fileSources.clear();
 }
 
 /**
  * Removes one study from the session: its images, measurements, thumbnails
- * and file handles. The files on disk are not touched.
+ * and the files its source holds. The files on disk are not touched.
  */
 export function removeStudy(studyInstanceUID: string): void {
   const state = useViewerStore.getState();
@@ -94,5 +107,5 @@ export function removeStudy(studyInstanceUID: string): void {
   state.removeStudy(studyInstanceUID);
   releaseImages(live);
   forgetThumbnails(live);
-  for (const fileId of live) fileRegistry.remove(fileId);
+  fileSources.forget(live);
 }

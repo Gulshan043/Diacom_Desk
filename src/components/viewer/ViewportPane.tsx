@@ -1,12 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState, type DragEvent } from 'react';
-import { imageIdForFile } from '@/lib/cornerstone/imageIds';
+import { resolveImageIds } from '@/lib/cornerstone/imageIds';
 import { StackViewportController, type ViewerEngine } from '@/lib/cornerstone/stackViewport';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { cn } from '@/lib/cn';
 import { SERIES_DRAG_TYPE, paneColor } from '@/lib/layout';
 import { plural } from '@/lib/path';
+import { FileUnavailableError } from '@/lib/sources/fileSource';
 import { attachPane } from '@/services/viewerService';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 import { ProbeLoupe } from './ProbeLoupe';
@@ -76,28 +77,44 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
     const current = selectPaneSeries(state, index);
     if (!current) return;
 
-    let imageIds: string[];
-    try {
-      imageIds = current.instanceIds.map((id) => imageIdForFile(state.instances[id]?.fileId ?? ''));
-    } catch (error) {
-      console.error('[DICOM Desk] Could not prepare image ids', error);
-      state.setViewportError('The files for this series are no longer available. Please load them again.', index);
-      return;
-    }
-
+    // The files come from their source asynchronously; a newer series (or an
+    // unmount) while they are fetched makes this request stale.
+    let stale = false;
     state.setViewportLoading(index);
-    controller.showStack(stackKey, imageIds, state.panes[index]?.imageIndex ?? 0).then(
-      (result) => {
-        if (!result) return;
-        useViewerStore
-          .getState()
-          .setViewportDisplayed(result.index, controller.getViewState(), skippedNotice(result.skipped), index);
-      },
-      (error: unknown) => {
-        console.error('[DICOM Desk] Could not display series', error);
-        useViewerStore.getState().setViewportError(DECODE_ERROR, index);
-      },
-    );
+    resolveImageIds(current.instanceIds.map((id) => state.instances[id]?.fileId ?? ''))
+      .then(
+        (imageIds) => {
+          if (stale) return null;
+          return controller.showStack(stackKey, imageIds, useViewerStore.getState().panes[index]?.imageIndex ?? 0).then(
+            (result) => {
+              if (!result || stale) return;
+              useViewerStore
+                .getState()
+                .setViewportDisplayed(result.index, controller.getViewState(), skippedNotice(result.skipped), index);
+            },
+            (error: unknown) => {
+              if (stale) return;
+              console.error('[DICOM Desk] Could not display series', error);
+              useViewerStore.getState().setViewportError(DECODE_ERROR, index);
+            },
+          );
+        },
+        (error: unknown) => {
+          if (stale) return;
+          console.error('[DICOM Desk] Could not get the files for this series', error);
+          useViewerStore
+            .getState()
+            .setViewportError(
+              error instanceof FileUnavailableError
+                ? error.message
+                : 'The files for this series are no longer available. Please load them again.',
+              index,
+            );
+        },
+      );
+    return () => {
+      stale = true;
+    };
   }, [controller, stackKey, index]);
 
   // Another image of the same series was requested (scrollbar, keys, report).

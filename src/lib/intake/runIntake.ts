@@ -32,7 +32,8 @@ export interface IntakeOptions {
   /** SOP Instance UIDs already in the dataset; matching files are duplicates. */
   knownInstanceIds?: ReadonlySet<string>;
   /** Stores an accepted File and returns its id. Not called for rejected files. */
-  registerFile: (file: File) => string;
+  /** Hands an accepted file to its source and returns its id. Not called for rejected files. */
+  registerFile: (file: File, relativePath: string | null) => string;
   onProgress?: (progress: IntakeProgress) => void;
   signal?: AbortSignal;
   /** Files read in parallel. Reading is I/O bound; parsing a header is fast. */
@@ -151,7 +152,7 @@ export async function runIntake(input: readonly IntakeFile[], options: IntakeOpt
     acceptedInBatch.set(uid, entry.relativePath ?? entry.file.name);
     instances.push({
       id: uid,
-      fileId: registerFile(entry.file),
+      fileId: registerFile(entry.file, entry.relativePath),
       fileName: entry.file.name,
       relativePath: entry.relativePath,
       fileSize: entry.file.size,

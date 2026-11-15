@@ -1,4 +1,4 @@
-import { fileIdForImageId, imageIdForFile } from '@/lib/cornerstone/imageIds';
+import { fileIdForImageId, registeredImageId } from '@/lib/cornerstone/imageIds';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
 import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/measurements';
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
@@ -127,7 +127,9 @@ export function deleteSelectedMeasurements(): void {
 export function clearMeasurementsOnInstance(instanceId: string): void {
   const instance = useViewerStore.getState().instances[instanceId];
   if (!instance) return;
-  const imageId = imageIdForFile(instance.fileId);
+  // A file never handed to the loader has never been displayed, so it has no measurements.
+  const imageId = registeredImageId(instance.fileId);
+  if (!imageId) return;
   deleteMeasurements(
     useViewerStore
       .getState()

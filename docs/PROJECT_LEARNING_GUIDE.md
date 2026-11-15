@@ -156,7 +156,7 @@ flowchart TD
         SVC["Service layer<br/>src/services<br/>intakeService, viewerService, engineService"]
         STORE["State layer<br/>src/store/viewerStore.ts<br/>Zustand store"]
         DICOM["lib/dicom<br/>parse, validate, group, sort"]
-        INTAKE["lib/intake<br/>collect files, fileRegistry, runIntake"]
+        INTAKE["lib/intake<br/>collect files, runIntake; lib/sources: file sources"]
         CS["lib/cornerstone<br/>engine init, viewport, tools, thumbnails"]
         CORE["Cornerstone3D libraries<br/>WebGL rendering, Web Workers, WASM codecs"]
         FILES["User's local files<br/>File API, never uploaded"]
@@ -251,7 +251,7 @@ Everything below comes from [package.json](../package.json). Versions are **pinn
 | --- | --- | --- |
 | Draw UI, handle input | Frontend | Frontend (React) |
 | Read and validate data | Backend | **Frontend** (`lib/dicom`, in the browser) |
-| Store data | Backend DB | **Browser memory only** (Zustand + `fileRegistry` + Cornerstone cache). Lost on reload. |
+| Store data | Backend DB | **Browser memory only** (Zustand + file sources + Cornerstone cache). Lost on reload. |
 | Security headers | Backend | Next.js server ([next.config.ts](../next.config.ts)) |
 | Serve assets | Backend/CDN | Next.js server |
 
@@ -305,7 +305,7 @@ MedLens/                          (project folder; the app is called "dicom-desk
 │       ├── dicom/                parseDicomFile, extractMetadata, dataSetReader, assessInstance,
 │       │                         groupInstances, sortInstances, orientation, charset,
 │       │                         transferSyntax, tags, format
-│       ├── intake/               collectFiles, zip, expandArchives, fileRegistry, runIntake
+│       ├── intake/               collectFiles, zip, expandArchives, runIntake (file sources: src/lib/sources)
 │       ├── cornerstone/          initCornerstone, imageIds, stackViewport, viewportTools,
 │       │                         toolPlan, measurements, thumbnails
 │       ├── shims/                empty-module, registerComputeWorker (build-time replacements)
@@ -928,7 +928,7 @@ This chapter follows the app from "user types the URL" to "a CT slice is on scre
 
 **9. "API requests" (really: local file reads).** There is no HTTP API. `runIntake` ([runIntake.ts](../src/lib/intake/runIntake.ts)) runs 6 workers that read each file's first 128 KiB with `file.slice(...).arrayBuffer()`. Progress is pushed to the store at most every 80 ms.
 
-**10. Data processing.** For each file: `parseDicomFile` → `extractMetadata` → `assessInstance`. That yields either valid `metadata` or a failure code. Then duplicates are detected and accepted `File`s are put in the `fileRegistry`.
+**10. Data processing.** For each file: `parseDicomFile` → `extractMetadata` → `assessInstance`. That yields either valid `metadata` or a failure code. Then duplicates are detected and accepted `File`s are handed to the import's file source (`source.add`).
 
 **11. Response handling.** `store.completeIntake(result)` merges new instances, regroups **everything** with `groupInstances` (studies → series → sorted slices), and appends issues.
 
@@ -1054,7 +1054,7 @@ flowchart TD
     J --> K["assessInstance<br/>DICOMDIR? UIDs? pixels? syntax? frames? truncated?"]
     K --> L["Assessment ok or fail"]
     L --> M["resolve in input order<br/>dedupe by SOP Instance UID"]
-    M --> N["accepted: fileRegistry.register(file)<br/>DicomInstance created"]
+    M --> N["accepted: source.add(file, relativePath)<br/>DicomInstance created"]
     M --> O["rejected: IntakeIssue with severity"]
     N --> P{"aborted?"}
     O --> P
@@ -1067,7 +1067,7 @@ flowchart TD
 | --- | --- |
 | Components | [IntakeProgressView.tsx](../src/components/intake/IntakeProgressView.tsx) (inside `ImportingOverlay` in `DicomDeskApp`) |
 | Services | `importFiles`, `cancelImport` in [intakeService.ts](../src/services/intakeService.ts) |
-| Lib | [runIntake.ts](../src/lib/intake/runIntake.ts), [parseDicomFile.ts](../src/lib/dicom/parseDicomFile.ts), [extractMetadata.ts](../src/lib/dicom/extractMetadata.ts), [dataSetReader.ts](../src/lib/dicom/dataSetReader.ts), [charset.ts](../src/lib/dicom/charset.ts), [assessInstance.ts](../src/lib/dicom/assessInstance.ts), [transferSyntax.ts](../src/lib/dicom/transferSyntax.ts), [fileRegistry.ts](../src/lib/intake/fileRegistry.ts) |
+| Lib | [runIntake.ts](../src/lib/intake/runIntake.ts), [parseDicomFile.ts](../src/lib/dicom/parseDicomFile.ts), [extractMetadata.ts](../src/lib/dicom/extractMetadata.ts), [dataSetReader.ts](../src/lib/dicom/dataSetReader.ts), [charset.ts](../src/lib/dicom/charset.ts), [assessInstance.ts](../src/lib/dicom/assessInstance.ts), [transferSyntax.ts](../src/lib/dicom/transferSyntax.ts), [sessionSource.ts](../src/lib/sources/sessionSource.ts) |
 | Cancel | **Cancel** → `cancelImport()` → `AbortController.abort()` → workers stop (`while (!signal?.aborted)`). An aborted run returns no instances and registers no files |
 | Errors | Per-file problems become `IntakeIssue`s (codes like `not-dicom`, `corrupted`, `multi-frame`). An unexpected crash of the whole run → `setError({ title: 'Import failed', ... })` → [ErrorBanner.tsx](../src/components/app/ErrorBanner.tsx) |
 | Loading | Overlay with `role="progressbar"` and a counter. The viewer stays mounted underneath (the comment says so: *"An overlay, so the viewer (and its rendering engine) stays mounted while files are read."*) |
@@ -1162,7 +1162,7 @@ sequenceDiagram
     participant CS as Cornerstone
 
     ST-->>SV: stackKey changed (series UID + image count)
-    SV->>IM: imageIdForFile(fileId) for each instance
+    SV->>IM: resolveImageIds(fileIds), each File from its source
     IM->>CS: fileManager.add(File) gives dicomfile:N
     SV->>ST: setViewportLoading()
     SV->>C: showStack(stackKey, imageIds, currentImageIndex)
@@ -1282,7 +1282,7 @@ export function clearDataset(): void {
   useViewerStore.getState().resetDataset();// state → empty study list (unmounts the viewer, destroying the engine)
   clearThumbnails();                       // forget cached data URLs
   releaseAllImages();                      // Cornerstone cache, loader file handles, annotations, metadata cache
-  fileRegistry.clear();                    // forget File handles
+  fileSources.clear();                    // dispose every file source
 }
 ```
 
@@ -1437,7 +1437,7 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
   try {
     const result = await runIntake(files, {
       knownInstanceIds: new Set(store.instanceOrder),     // for cross-import duplicates
-      registerFile: (file) => fileRegistry.register(file),// dependency passed in (testable!)
+      registerFile: (file, relativePath) => source.add(file, relativePath),// dependency passed in (testable!)
       signal: controller.signal,
       onProgress: ({ processed, total }) => { /* throttle to 80 ms, then setIntakeProgress */ },
     });
@@ -1527,7 +1527,7 @@ const stackKey = series ? `${series.seriesInstanceUID}|${series.instanceIds.leng
 
 > Why store `controller` in **state** and not a ref? Because the effects below must run *after* the controller exists. Setting state triggers a re-render, and effects with `controller` in their deps then run.
 
-**Part 3: effect #1, a new stack.** Runs when `[controller, stackKey]` changes. It reads the **latest** store values with `getState()` (not via subscription, to avoid extra deps), maps instance ids to `dicomfile:` image ids, sets `loading`, calls `controller.showStack(...)`, then `setViewportDisplayed(...)` or `setViewportError(...)`. If `imageIdForFile` throws (the file is gone), it shows "The files for this series are no longer available."
+**Part 3: effect #1, a new stack.** Runs when `[controller, stackKey]` changes. It reads the **latest** store values with `getState()` (not via subscription, to avoid extra deps), sets `loading`, resolves the instances' files to `dicomfile:` image ids with `resolveImageIds` (asynchronously: each `File` comes from its source), then calls `controller.showStack(...)` and `setViewportDisplayed(...)` or `setViewportError(...)`. A newer series or an unmount meanwhile marks the request stale. If a source can't deliver a file (`FileUnavailableError`), the pane shows the source's message.
 
 **Part 4: effect #2, another image of the same stack.** Runs on `[controller, stackKey, currentImageIndex]`:
 
@@ -1652,12 +1652,12 @@ flowchart LR
     IF --> RI["runIntake"]
     RI -->|"header bytes"| P["parseDicomFile<br/>extractMetadata<br/>assessInstance"]
     P --> RES["DicomInstance[] + IntakeIssue[]"]
-    RI -->|"File handles"| REG["fileRegistry<br/>Map fileId to File"]
+    RI -->|"File handles"| REG["file sources<br/>fileId to File"]
     RES --> STORE["viewerStore<br/>instances, studies, issues"]
     STORE -->|"groupInstances"| STUD["DicomStudy[] with DicomSeries[]"]
     STUD --> UI1["Study list / Series panel"]
     STORE -->|"selectedSeries instanceIds"| SV["StackViewer"]
-    SV -->|"fileId"| IMG["imageIdForFile"]
+    SV -->|"fileId"| IMG["resolveImageIds"]
     REG --> IMG
     IMG -->|"dicomfile:N"| CS["Cornerstone loader<br/>web workers + WASM decode"]
     CS --> CACHE["image cache"]
@@ -1704,7 +1704,7 @@ flowchart TD
         Z["Zustand store<br/>viewerStore.ts<br/>shared, serialisable app state"]
     end
     subgraph Outside["Outside React, module-level singletons"]
-        M["Service and lib modules<br/>activeImport, attached viewer,<br/>fileRegistry, imageIdByFileId, thumbnails"]
+        M["Service and lib modules<br/>activeImport, attached viewer,<br/>file sources, imageIdByFileId, thumbnails"]
         C["Cornerstone internal state<br/>image cache, viewport camera and VOI,<br/>tool bindings, annotations"]
     end
     C -->|"events then read back"| Z
@@ -1716,7 +1716,7 @@ flowchart TD
 | --- | --- | --- |
 | **Local state** (`useState`) | UI-only details one component cares about | Nobody else needs it |
 | **Zustand store** | Everything several components share | One source of truth, no prop drilling |
-| **Module singletons** | `File` objects, AbortController, the attached viewer, caches | Not serialisable, or not UI state. The comment in [fileRegistry.ts](../src/lib/intake/fileRegistry.ts) explains: *"Files stay out of React/Zustand state"* |
+| **Module singletons** | `File` objects, AbortController, the attached viewer, caches | Not serialisable, or not UI state. The file sources in [src/lib/sources](../src/lib/sources/fileSource.ts) hold `File`s outside React/Zustand state |
 | **Cornerstone** | Pixel data, camera, W/L, annotations | Cornerstone *is* the engine. The store mirrors only what the UI shows |
 
 ### 11.2 Zustand in 5 minutes
@@ -1938,7 +1938,7 @@ Rules: only variables prefixed with `NEXT_PUBLIC_` reach the browser, and their 
 | Event coalescing with `requestAnimationFrame` | `onViewChange`, `subscribeToMeasurements`, `SliceScrollbar`, resize observer |
 | Fine-grained Zustand selectors, `memo`, `useMemo`, `useCallback` | Components |
 | `content-visibility: auto` on long lists | [InstanceTable.tsx](../src/components/intake/InstanceTable.tsx), [IssueList.tsx](../src/components/intake/IssueList.tsx) |
-| Lazily registering files with the loader (only for the viewed series) | `imageIdForFile` in [imageIds.ts](../src/lib/cornerstone/imageIds.ts) |
+| Lazily registering files with the loader (only for the viewed series) | `resolveImageId` in [imageIds.ts](../src/lib/cornerstone/imageIds.ts) |
 | Thumbnails: serial queue, cached per file | [thumbnails.ts](../src/lib/cornerstone/thumbnails.ts) |
 | `next/image` | Not used (data URLs; nothing to optimise) |
 | Server-side caching | Not applicable (static page) |
@@ -2053,7 +2053,7 @@ The conventions below are taken from how the existing code is organised. Follow 
    It's a Server Component by default, which is fine for static content.
 2. Link to it with `import Link from 'next/link'` and `<Link href="/about">About</Link>`.
 3. **Watch out:** `<body className="overflow-hidden">` in the root layout means a long page won't scroll. Give your page its own scroll container (`h-dvh overflow-y-auto`), like `StudyListView` does.
-4. **Watch out:** navigating away from `/` unmounts `DicomDeskApp`, but the **store and file registry are module singletons and survive** client-side navigation. A full reload clears them.
+4. **Watch out:** navigating away from `/` unmounts `DicomDeskApp`, but the **store and file sources are module singletons and survive** client-side navigation. A full reload clears them.
 
 *Angular comparison:* no `RouterModule.forRoot` entry. The folder name *is* the route.
 
@@ -2554,7 +2554,7 @@ Privacy and simplicity. Medical files contain patient data, so they never leave 
 "UI asks, Cornerstone acts, store reflects." Commands go to Cornerstone through `viewerService`, and the result is read back (`tools.setPrimaryTool` returns the actual active tool, and `getViewState()` reads W/L/zoom/invert). Cornerstone events (`STACK_NEW_IMAGE`, `VOI_MODIFIED`, `CAMERA_MODIFIED`, annotation events) are coalesced per animation frame and written to the store.
 
 **Q4. Why keep `File` objects out of the store?**
-They aren't serialisable UI state, and pixel data is large. The store holds metadata and a `fileId`. `fileRegistry` maps ids to `File`s, and Cornerstone reads pixels on demand via `dicomfile:` image ids.
+They aren't serialisable UI state, and pixel data is large. The store holds metadata and a `fileId`. The file source named in the id (`<sourceId>:<n>`) hands over the `File` when it's needed (`resolveImageIds`), and Cornerstone reads pixels on demand via `dicomfile:` image ids.
 
 ### React
 

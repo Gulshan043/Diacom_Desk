@@ -15,7 +15,7 @@ function text(name: string): IntakeFile {
 
 function registry() {
   let n = 0;
-  return vi.fn((file: File) => `id-${++n}-${file.name}`);
+  return vi.fn<(file: File, relativePath: string | null) => string>((file) => `id-${++n}-${file.name}`);
 }
 
 describe('runIntake', () => {
@@ -44,6 +44,11 @@ describe('runIntake', () => {
     ]);
     // Only accepted files are registered.
     expect(registerFile).toHaveBeenCalledTimes(2);
+    // Sources get each accepted file with its folder-relative path.
+    expect(registerFile.mock.calls.map(([f, path]) => [f.name, path])).toEqual([
+      ['a.dcm', null],
+      ['b.dcm', 'study/b.dcm'],
+    ]);
   });
 
   it('keeps the first copy of duplicated instances, regardless of read order', async () => {

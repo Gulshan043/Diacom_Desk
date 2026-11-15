@@ -4,12 +4,13 @@ import { LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { imageIdForFile } from '@/lib/cornerstone/imageIds';
+import { resolveImageIds } from '@/lib/cornerstone/imageIds';
 import { MprCancelled, MprSession, createMprVolume, releaseMprVolume } from '@/lib/cornerstone/mprViewport';
 import { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { formatNumber, formatPersonName } from '@/lib/dicom/format';
 import { MPR_PLANE_COLORS, MPR_PLANE_LABELS, MPR_PLANES } from '@/lib/dicom/mpr';
 import { orientationLabels } from '@/lib/dicom/orientation';
+import { FileUnavailableError } from '@/lib/sources/fileSource';
 import { attachMprSession } from '@/services/mprService';
 import { attachTools } from '@/services/viewerService';
 import { findSeries, useViewerStore } from '@/store/viewerStore';
@@ -154,7 +155,8 @@ export default function MprView() {
     for (const element of panes) observer.observe(element as HTMLDivElement);
 
     const run = async () => {
-      const imageIds = series.instanceIds.map((id) => imageIdForFile(state.instances[id]?.fileId ?? ''));
+      const imageIds = await resolveImageIds(series.instanceIds.map((id) => state.instances[id]?.fileId ?? ''));
+      if (cancelled) return;
       volumeId = await createMprVolume(
         imageIds,
         (loaded, total) => {
@@ -180,7 +182,7 @@ export default function MprView() {
       if (cancelled || error instanceof MprCancelled) return;
       console.error('[DICOM Desk] Could not build the MPR volume', error);
       const message =
-        error instanceof Error && /could not be decoded/.test(error.message)
+        error instanceof FileUnavailableError || (error instanceof Error && /could not be decoded/.test(error.message))
           ? error.message
           : 'The volume could not be built from these images.';
       useViewerStore.getState().setMprLoad({ status: 'error', message });
