@@ -33,9 +33,9 @@ export const MPR_PLANE_LABELS: Record<MprPlane, string> = {
  * it cuts the other two planes, so a line can be matched to its pane.
  */
 export const MPR_PLANE_COLORS: Record<MprPlane, string> = {
-  axial: '#e5756c',
-  sagittal: '#e3cf5a',
-  coronal: '#58bf8b',
+  axial: '#e8302a',
+  sagittal: '#e6d31e',
+  coronal: '#1fc935',
 };
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

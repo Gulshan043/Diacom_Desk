@@ -452,6 +452,22 @@ test.describe('DICOM Desk main workflow', () => {
       expect(channels[0]!.mean, `${name} plane brightness`).toBeGreaterThan(20);
     }
 
+    // Crosshairs: in each plane, two short reference lines (not across the pane) and a "+" at the centre.
+    for (const name of ['axial', 'sagittal', 'coronal']) {
+      const pane = page.getByTestId(`mpr-viewport-${name}`);
+      const width = (await pane.boundingBox())!.width;
+      const lines = await pane.locator('svg line').evaluateAll((els) =>
+        els.map((e) => {
+          const [x1, y1, x2, y2] = ['x1', 'y1', 'x2', 'y2'].map((a) => Number(e.getAttribute(a)));
+          return { stroke: e.getAttribute('stroke'), length: Math.hypot(x2! - x1!, y2! - y1!) };
+        }),
+      );
+      expect(lines.filter((l) => l.stroke === 'rgb(34, 211, 238)'), `${name} centre mark`).toHaveLength(2);
+      const references = lines.filter((l) => l.stroke !== 'rgb(34, 211, 238)');
+      expect(references, `${name} reference lines`).toHaveLength(2);
+      for (const line of references) expect(line.length).toBeLessThan(width * 0.5);
+    }
+
     // Orientation labels follow the radiological convention for each plane.
     const labels = async (name: string) => (await plane(name).getByTestId('mpr-overlay').innerText()).replace(/\s+/g, ' ');
     expect(await labels('Sagittal')).toMatch(/\bH\b.*\bF\b.*\bA\b.*\bP\b/);

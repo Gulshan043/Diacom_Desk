@@ -1,5 +1,6 @@
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
 import { requireCornerstone } from './imageIds';
+import { mprCrosshairsTool } from './mprCrosshairs';
 import {
   DEFAULT_PRIMARY_TOOL,
   MODE_TOOLS,
@@ -76,7 +77,8 @@ function registerTools(): void {
     pointerTool(),
     // Registered as "Eraser": a click deletes the measurements near the pointer.
     tools.EraserTool,
-    tools.CrosshairsTool,
+    // Registered as "Crosshairs": short reference lines with a centre mark (see mprCrosshairs.ts).
+    mprCrosshairsTool(),
   ]) {
     tools.addTool(ToolClass);
   }
