@@ -86,8 +86,8 @@ describe('runIntake', () => {
       registerFile: registry(),
       onProgress,
     });
-    expect(onProgress).toHaveBeenNthCalledWith(1, { processed: 0, total: 3 });
-    expect(onProgress).toHaveBeenLastCalledWith({ processed: 3, total: 3 });
+    expect(onProgress).toHaveBeenNthCalledWith(1, { phase: 'reading', processed: 0, total: 3 });
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: 'reading', processed: 3, total: 3 });
   });
 
   it('turns unexpected parser exceptions into issues', async () => {
@@ -107,7 +107,7 @@ describe('runIntake', () => {
     const result = await runIntake(files, { registerFile, signal: controller.signal, onProgress, concurrency: 1 });
     expect(result).toMatchObject({ aborted: true, instances: [], issues: [] });
     expect(registerFile).not.toHaveBeenCalled();
-    expect(onProgress).toHaveBeenLastCalledWith({ processed: 3, total: 20 });
+    expect(onProgress).toHaveBeenLastCalledWith({ phase: 'reading', processed: 3, total: 20 });
   });
 });
 

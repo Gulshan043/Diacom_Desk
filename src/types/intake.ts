@@ -12,7 +12,9 @@ export type IntakeIssueCode =
   | 'multi-frame'
   | 'unsupported-transfer-syntax'
   | 'dicomdir'
-  | 'duplicate';
+  | 'duplicate'
+  | 'archive-unreadable'
+  | 'archive-entry-unsupported';
 
 /**
  * - error: the file is broken or is not DICOM.
@@ -40,9 +42,13 @@ export interface IntakeFile {
 }
 
 export interface IntakeProgress {
+  /** Extracting files from ZIP archives, then reading DICOM headers. */
+  phase: IntakePhase;
   processed: number;
   total: number;
 }
+
+export type IntakePhase = 'extracting' | 'reading';
 
 export interface IntakeBatchResult {
   instances: DicomInstance[];

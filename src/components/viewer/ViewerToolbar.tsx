@@ -5,7 +5,6 @@ import {
   Contrast,
   DraftingCompass,
   FileText,
-  FolderOpen,
   Hand,
   Info,
   Layers,
@@ -23,7 +22,7 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
-import { chooseAndImport, clearDataset } from '@/services/intakeService';
+import { clearDataset } from '@/services/intakeService';
 import { resetView, selectTool, toggleInvert } from '@/services/viewerService';
 import { useViewerStore } from '@/store/viewerStore';
 
@@ -156,6 +155,7 @@ export function ViewerToolbar() {
   const toggleSeriesPanel = useViewerStore((s) => s.toggleSeriesPanel);
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
   const toggleMetadataPanel = useViewerStore((s) => s.toggleMetadataPanel);
+  const setUploadDialogOpen = useViewerStore((s) => s.setUploadDialogOpen);
 
   return (
     <div
@@ -220,18 +220,11 @@ export function ViewerToolbar() {
         <Group label="Files">
           <ToolbarButton
             icon={Upload}
-            label="Upload DICOM"
-            text="Upload DICOM"
+            label="Upload"
+            text="Upload"
             tone="primary"
             disabled={isImporting}
-            onClick={() => void chooseAndImport()}
-          />
-          <ToolbarButton
-            icon={FolderOpen}
-            label="Upload folder"
-            text="Upload Folder"
-            disabled={isImporting}
-            onClick={() => void chooseAndImport({ directory: true })}
+            onClick={() => setUploadDialogOpen(true)}
           />
           <ImportReportButton />
           <ToolbarButton icon={X} label="Close all images" text="Close" disabled={isImporting} onClick={clearDataset} />

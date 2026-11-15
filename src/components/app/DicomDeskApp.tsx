@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { DropOverlay } from '@/components/intake/DropOverlay';
 import { ImportReportDialog } from '@/components/intake/ImportReportDialog';
 import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
+import { UploadDialog } from '@/components/intake/UploadDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
 import { SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
@@ -73,8 +74,10 @@ function StudyListLayout() {
 export function DicomDeskApp() {
   const isViewing = useViewerStore(selectIsViewing);
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
+  const isUploadDialogOpen = useViewerStore((s) => s.isUploadDialogOpen);
 
-  const isDragging = useWindowFileDrop((files) => void importFiles(files), !isImporting);
+  // Files can also be dropped anywhere in the window; the upload dialog takes its own drops.
+  const isDragging = useWindowFileDrop((files) => void importFiles(files), !isImporting && !isUploadDialogOpen);
 
   useEffect(() => {
     startEngine();
@@ -91,6 +94,7 @@ export function DicomDeskApp() {
     <div className="flex h-dvh flex-col">
       {isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
+      <UploadDialog />
       {isDragging && <DropOverlay />}
     </div>
   );

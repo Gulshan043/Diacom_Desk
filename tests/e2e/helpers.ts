@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { expect, type FileChooser, type Locator, type Page } from '@playwright/test';
 
 /** Generated phantoms only (npm run samples); never the user's own studies in sample-data. */
 export const SAMPLE_DATA = resolve('sample-data', 'synthetic');
@@ -16,11 +16,25 @@ export async function openApp(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }
 
-/** Uses the real file chooser behind the study list's "Upload DICOM" or "Upload folder". */
-export async function chooseFiles(page: Page, paths: string | string[], { folder = false } = {}): Promise<void> {
+/** Opens the upload dialog from the study list's or the toolbar's Upload button. */
+export async function openUploadDialog(page: Page): Promise<Locator> {
+  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Upload DICOM' });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+/** Uses the real file chooser behind the upload dialog's "Select files", "Select folder" or "Select ZIP". */
+export async function chooseFiles(
+  page: Page,
+  files: Parameters<FileChooser['setFiles']>[0],
+  { folder = false, zip = false } = {},
+): Promise<void> {
+  const dialog = await openUploadDialog(page);
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('button', { name: folder ? 'Upload folder' : 'Upload DICOM', exact: true }).click();
-  await (await chooser).setFiles(paths);
+  await dialog.getByRole('button', { name: folder ? 'Select folder' : zip ? 'Select ZIP' : 'Select files' }).click();
+  await (await chooser).setFiles(files);
+  await expect(dialog).toBeHidden();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 }
 

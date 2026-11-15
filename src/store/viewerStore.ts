@@ -4,7 +4,7 @@ import type { ViewState } from '@/lib/cornerstone/stackViewport';
 import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { groupInstances } from '@/lib/dicom/groupInstances';
 import type { DicomInstance, DicomSeries, DicomStudy } from '@/types/dicom';
-import type { IntakeBatchResult, IntakeIssue } from '@/types/intake';
+import type { IntakeBatchResult, IntakeIssue, IntakePhase } from '@/types/intake';
 
 export type EngineState =
   | { status: 'idle' }
@@ -24,6 +24,7 @@ export interface AppError {
 
 export interface IntakeState {
   status: 'idle' | 'running';
+  phase: IntakePhase;
   processed: number;
   total: number;
 }
@@ -71,13 +72,15 @@ interface ViewerState {
   isSeriesPanelOpen: boolean;
   isMetadataPanelOpen: boolean;
   isImportReportOpen: boolean;
+  /** The upload dialog: drop or choose files, folders and ZIP archives. */
+  isUploadDialogOpen: boolean;
   engine: EngineState;
   error: AppError | null;
 }
 
 interface ViewerActions {
   beginIntake: (total: number) => void;
-  setIntakeProgress: (processed: number, total: number) => void;
+  setIntakeProgress: (processed: number, total: number, phase?: IntakePhase) => void;
   /** Merges a finished intake batch into the dataset and regroups it. */
   completeIntake: (result: IntakeBatchResult) => void;
   abortIntake: () => void;
@@ -104,6 +107,7 @@ interface ViewerActions {
   setMetadataPanelOpen: (open: boolean) => void;
   toggleMetadataPanel: () => void;
   setImportReportOpen: (open: boolean) => void;
+  setUploadDialogOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
   setError: (error: AppError | null) => void;
   /** Removes every loaded instance and issue and returns to the study list. */
@@ -124,10 +128,11 @@ const emptyDataset = {
   viewport: { status: 'idle' },
   measurements: [],
   isImportReportOpen: false,
+  isUploadDialogOpen: false,
   view: 'studies',
 } satisfies Partial<ViewerState>;
 
-const idleIntake: IntakeState = { status: 'idle', processed: 0, total: 0 };
+const idleIntake: IntakeState = { status: 'idle', phase: 'reading', processed: 0, total: 0 };
 
 export function findSeries(studies: readonly DicomStudy[], seriesInstanceUID: string | null): DicomSeries | null {
   if (!seriesInstanceUID) return null;
@@ -150,9 +155,10 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
   engine: { status: 'idle' },
   error: null,
 
-  beginIntake: (total) => set({ intake: { status: 'running', processed: 0, total }, error: null }),
+  beginIntake: (total) => set({ intake: { status: 'running', phase: 'reading', processed: 0, total }, error: null }),
 
-  setIntakeProgress: (processed, total) => set({ intake: { status: 'running', processed, total } }),
+  setIntakeProgress: (processed, total, phase = 'reading') =>
+    set({ intake: { status: 'running', phase, processed, total } }),
 
   completeIntake: (result) =>
     set((state) => {
@@ -275,6 +281,7 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
   toggleMetadataPanel: () => set((state) => ({ isMetadataPanelOpen: !state.isMetadataPanelOpen })),
 
   setImportReportOpen: (open) => set({ isImportReportOpen: open }),
+  setUploadDialogOpen: (open) => set({ isUploadDialogOpen: open }),
 
   setEngineState: (engine) => set({ engine }),
 

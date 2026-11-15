@@ -2,7 +2,6 @@ import { releaseAllImages } from '@/lib/cornerstone/imageIds';
 import { clearImageLoadFailures } from '@/lib/cornerstone/loadProgress';
 import { clearThumbnails } from '@/lib/cornerstone/thumbnails';
 import { fileRegistry } from '@/lib/intake/fileRegistry';
-import { pickFiles } from '@/lib/intake/pickFiles';
 import { runIntake } from '@/lib/intake/runIntake';
 import { useViewerStore } from '@/store/viewerStore';
 import type { IntakeFile } from '@/types/intake';
@@ -17,7 +16,7 @@ export function isImportRunning(): boolean {
 }
 
 /**
- * Reads the given files locally and adds the displayable images to the
+ * Reads the given files (and the files inside ZIP archives) locally and adds the displayable images to the
  * dataset. Nothing is uploaded: files are only read through the File API.
  */
 export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
@@ -28,17 +27,19 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
   const store = useViewerStore.getState();
   store.beginIntake(files.length);
   let lastProgressAt = 0;
+  let lastPhase = 'reading';
 
   try {
     const result = await runIntake(files, {
       knownInstanceIds: new Set(store.instanceOrder),
       registerFile: (file) => fileRegistry.register(file),
       signal: controller.signal,
-      onProgress: ({ processed, total }) => {
+      onProgress: ({ phase, processed, total }) => {
         const now = performance.now();
-        if (processed === total || now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
+        if (processed === total || phase !== lastPhase || now - lastProgressAt >= PROGRESS_INTERVAL_MS) {
           lastProgressAt = now;
-          useViewerStore.getState().setIntakeProgress(processed, total);
+          lastPhase = phase;
+          useViewerStore.getState().setIntakeProgress(processed, total, phase);
         }
       },
     });
@@ -59,12 +60,6 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
   } finally {
     if (activeImport === controller) activeImport = null;
   }
-}
-
-/** Opens the file (or folder) chooser and imports the selection. */
-export async function chooseAndImport({ directory = false }: { directory?: boolean } = {}): Promise<void> {
-  if (activeImport) return;
-  await importFiles(await pickFiles({ directory }));
 }
 
 export function cancelImport(): void {

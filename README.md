@@ -25,12 +25,13 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 ### Study list
 
 - The home screen lists every study: patient, patient ID, study date, modalities, description, accession, and series and image counts. Sort by any column (newest first by default), and search by patient, ID, description, accession or modality.
-- Studies come only from your own files. Below the list, **Upload DICOM** and **Upload folder** add more studies. Imported studies appear in the list, and a notice links to the import report when files could not be loaded.
+- Studies come only from your own files. Below the list, **Upload** adds more studies. Imported studies appear in the list, and a notice links to the import report when files could not be loaded.
 - Click a study (or press Enter) to open it in the viewer. **Studies** in the viewer toolbar returns here, and reopening a study returns to the series you were looking at.
 
 ### Opening files
 
-- **Upload DICOM** (files), **Upload folder**, or drag and drop files and folders anywhere in the window. Folders are walked recursively, and paths relative to the chosen folder are kept for the import report.
+- **Upload** (on the study list and in the viewer toolbar) opens a dialog: drop DICOM files, folders or ZIP archives on it, or use **Select files**, **Select folder** or **Select ZIP**. Files and folders can also be dropped anywhere in the window. Folders are walked recursively, and paths relative to the chosen folder are kept for the import report.
+- **ZIP archives** are unpacked in the browser by a small built-in reader using the browser's `DecompressionStream`: stored and deflated entries, ZIP64 and UTF-8 names. Each file is extracted on its own, so the archive is never read into memory whole, and its path inside the archive (`study.zip/CT/IM1`) is shown in the import report. macOS `__MACOSX` metadata is skipped. Encrypted entries, other compression methods (e.g. BZIP2, LZMA), split archives and archives inside archives are not supported; a damaged archive or an entry that cannot be extracted gets its own reason in the report. A file counts as a ZIP archive by its `.zip` extension or ZIP file type.
 - Each file's DICOM Part 10 header is parsed without reading its pixel data. Only the first 128 KiB is read, with a full read as fallback, so large folders import quickly.
 - Patient, study, series and image attributes are extracted. Text is decoded with the file's declared character set (UTF-8, Latin-1, Cyrillic, GB18030, ISO 2022 and others).
 - Every file that isn't loaded gets a plain-language reason in the **import report**, grouped as:
@@ -71,7 +72,7 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
 
-- The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload DICOM**, **Upload Folder**, **Report** (the import report) and **Close** (close all images).
+- The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the import report) and **Close** (close all images).
 - Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
 - Measurements are in millimetres when the image has Pixel Spacing, otherwise in pixels. ROI statistics (mean, SD, range, area) are in modality units: Hounsfield units for CT.
 - Measurements stay on the image they were drawn on, and reappear when you scroll back. Their handles can be dragged at any time, even with another tool selected.
@@ -113,7 +114,7 @@ npm run samples   # writes synthetic phantom DICOM files to ./sample-data/synthe
 npm run dev       # http://localhost:3000
 ```
 
-Use **Upload folder** on `sample-data/synthetic` (or on a folder of your own studies), or drag it onto the page. Then click a study in the list to open it.
+Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
 | Script | Purpose |
 | --- | --- |
@@ -137,17 +138,19 @@ Use **Upload folder** on `sample-data/synthetic` (or on a folder of your own stu
 
 ## Testing
 
-**Unit tests (Vitest, 154 tests)** cover the pure logic:
+**Unit tests (Vitest, 161 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
 - Invalid, truncated, unsupported and duplicate files.
+- The ZIP reader (stored, deflated, ZIP64, legacy names, encrypted and unsupported entries, damaged archives) and importing DICOM files from inside an archive, against archives built by a small test writer.
 - Study and series grouping, slice ordering (including oblique stacks and fallbacks), and orientation labels.
 - Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (rows, search and sorting).
 
-**Browser tests (Playwright, 7 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+**Browser tests (Playwright, 8 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
 
-- The empty study list with its upload options, and the security policy.
+- The empty study list, the upload dialog and its three choosers, and the security policy.
+- A ZIP archive dropped on the upload dialog and chosen with Select ZIP: its images load, and its text file, encrypted entry and macOS metadata are reported or skipped.
 - Uploading the whole synthetic folder: 3 studies in the list (with every series counted), 148 images, and the 9 rejected files with their reasons.
 - Slice navigation with the wheel, keyboard, slice scrollbar and the Stack Scroll tool, and the series card reaching 48/48 images loaded.
 - An undecodable image counted as settled, so its series finishes loading at 2 of 3.
@@ -296,7 +299,7 @@ All Cornerstone packages are pinned to the same exact version, because the image
 - **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.
 - **Console noise:** for files that cannot be decoded, Cornerstone logs "Uncaught (in promise)" errors from its own internal promise chains. They are harmless, and the app shows its own message.
 - **Turbopack:** not supported (see [Bundler configuration](#bundler-configuration)).
-- **npm audit:** reports advisories in transitive dependencies of Cornerstone (`adm-zip` via `dcmjs`, `fflate` via `vtk.js`). The affected code is ZIP extraction, which DICOM Desk never uses, and the suggested fix would downgrade Cornerstone to 0.x.
+- **npm audit:** reports advisories in transitive dependencies of Cornerstone (`adm-zip` via `dcmjs`, `fflate` via `vtk.js`). The affected code is those libraries' ZIP extraction, which DICOM Desk never uses (it has its own reader for ZIP uploads), and the suggested fix would downgrade Cornerstone to 0.x.
 
 ## Disclaimer
 

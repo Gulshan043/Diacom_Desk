@@ -10,6 +10,7 @@ import type {
   IntakeProgress,
 } from '@/types/intake';
 import { isSystemFile } from './collectFiles';
+import { expandArchives } from './expandArchives';
 
 const SEVERITY: Record<IntakeIssueCode, IntakeIssueSeverity> = {
   'empty-file': 'error',
@@ -23,6 +24,8 @@ const SEVERITY: Record<IntakeIssueCode, IntakeIssueSeverity> = {
   'unsupported-transfer-syntax': 'unsupported',
   dicomdir: 'skipped',
   duplicate: 'skipped',
+  'archive-unreadable': 'error',
+  'archive-entry-unsupported': 'unsupported',
 };
 
 export interface IntakeOptions {
@@ -39,15 +42,17 @@ export interface IntakeOptions {
 
 let issueSequence = 0;
 
+const issueSource = ({ file, relativePath }: IntakeFile) => ({ fileName: file.name, relativePath });
+
 function createIssue(
-  { file, relativePath }: IntakeFile,
+  { fileName, relativePath }: { fileName: string; relativePath: string | null },
   code: IntakeIssueCode,
   message: string,
   detail: string | null,
 ): IntakeIssue {
   return {
     id: `issue-${++issueSequence}`,
-    fileName: file.name,
+    fileName,
     relativePath,
     code,
     severity: SEVERITY[code],
@@ -62,6 +67,7 @@ function createIssue(
  *
  * Files are parsed concurrently, but results are resolved in input order so
  * duplicate handling is deterministic: the first copy of an image wins.
+ * ZIP archives are expanded first; their files are read like any others.
  * An aborted run returns no instances and registers no files.
  */
 export async function runIntake(input: readonly IntakeFile[], options: IntakeOptions): Promise<IntakeBatchResult> {
@@ -74,13 +80,22 @@ export async function runIntake(input: readonly IntakeFile[], options: IntakeOpt
     parse = parseDicomFile,
   } = options;
 
-  const files = input.filter((entry) => !isSystemFile(entry.file.name));
-  const ignoredCount = input.length - files.length;
+  const selected = input.filter((entry) => !isSystemFile(entry.file.name));
+  // ZIP archives are replaced by the files inside them.
+  const expanded = await expandArchives(selected, {
+    signal,
+    onProgress: (processed, total) => onProgress?.({ phase: 'extracting', processed, total }),
+  });
+  if (expanded.aborted || signal?.aborted) {
+    return { instances: [], issues: [], ignoredCount: 0, aborted: true };
+  }
+  const files = expanded.files.filter((entry) => !isSystemFile(entry.file.name));
+  const ignoredCount = input.length - selected.length + expanded.ignoredCount + expanded.files.length - files.length;
   const outcomes = new Array<Assessment>(files.length);
   let nextIndex = 0;
   let processed = 0;
 
-  onProgress?.({ processed, total: files.length });
+  onProgress?.({ phase: 'reading', processed, total: files.length });
 
   const work = async () => {
     while (!signal?.aborted) {
@@ -97,7 +112,7 @@ export async function runIntake(input: readonly IntakeFile[], options: IntakeOpt
         );
       }
       processed++;
-      onProgress?.({ processed, total: files.length });
+      onProgress?.({ phase: 'reading', processed, total: files.length });
     }
   };
 
@@ -108,26 +123,28 @@ export async function runIntake(input: readonly IntakeFile[], options: IntakeOpt
   }
 
   const instances: DicomInstance[] = [];
-  const issues: IntakeIssue[] = [];
+  const issues: IntakeIssue[] = expanded.issues.map((issue) =>
+    createIssue(issue, issue.code, issue.message, issue.detail),
+  );
   const acceptedInBatch = new Map<string, string>();
 
   files.forEach((entry, index) => {
     const outcome = outcomes[index];
     if (!outcome) return;
     if (!outcome.ok) {
-      issues.push(createIssue(entry, outcome.code, outcome.message, outcome.detail));
+      issues.push(createIssue(issueSource(entry), outcome.code, outcome.message, outcome.detail));
       return;
     }
 
     const uid = outcome.metadata.sopInstanceUID;
     const detail = `SOP Instance UID: ${uid}`;
     if (knownInstanceIds.has(uid)) {
-      issues.push(createIssue(entry, 'duplicate', 'Duplicate: this image is already loaded.', detail));
+      issues.push(createIssue(issueSource(entry), 'duplicate', 'Duplicate: this image is already loaded.', detail));
       return;
     }
     const firstCopy = acceptedInBatch.get(uid);
     if (firstCopy !== undefined) {
-      issues.push(createIssue(entry, 'duplicate', `Duplicate of "${firstCopy}" in this selection.`, detail));
+      issues.push(createIssue(issueSource(entry), 'duplicate', `Duplicate of "${firstCopy}" in this selection.`, detail));
       return;
     }
 

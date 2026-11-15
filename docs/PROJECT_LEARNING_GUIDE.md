@@ -115,7 +115,7 @@ The package.json description says it all: *"Educational portfolio project, not f
 
 | Feature | Main files |
 | --- | --- |
-| Import files, folders, or drag and drop | [intakeService.ts](../src/services/intakeService.ts), [pickFiles.ts](../src/lib/intake/pickFiles.ts), [useWindowFileDrop.ts](../src/hooks/useWindowFileDrop.ts) |
+| Import files, folders, ZIP archives, or drag and drop | [UploadDialog.tsx](../src/components/intake/UploadDialog.tsx), [intakeService.ts](../src/services/intakeService.ts), [zip.ts](../src/lib/intake/zip.ts), [expandArchives.ts](../src/lib/intake/expandArchives.ts), [useWindowFileDrop.ts](../src/hooks/useWindowFileDrop.ts) |
 | Header-only parsing and validation with clear reasons | [parseDicomFile.ts](../src/lib/dicom/parseDicomFile.ts), [assessInstance.ts](../src/lib/dicom/assessInstance.ts) |
 | Group into studies and series, smart slice ordering | [groupInstances.ts](../src/lib/dicom/groupInstances.ts), [sortInstances.ts](../src/lib/dicom/sortInstances.ts) |
 | Searchable, sortable study list | [StudyListView.tsx](../src/components/studies/StudyListView.tsx), [studyList.ts](../src/lib/studyList.ts) |
@@ -305,7 +305,7 @@ MedLens/                          (project folder; the app is called "dicom-desk
 │       ├── dicom/                parseDicomFile, extractMetadata, dataSetReader, assessInstance,
 │       │                         groupInstances, sortInstances, orientation, charset,
 │       │                         transferSyntax, tags, format
-│       ├── intake/               collectFiles, pickFiles, fileRegistry, runIntake
+│       ├── intake/               collectFiles, zip, expandArchives, fileRegistry, runIntake
 │       ├── cornerstone/          initCornerstone, imageIds, stackViewport, viewportTools,
 │       │                         toolPlan, measurements, thumbnails
 │       ├── shims/                empty-module, registerComputeWorker (build-time replacements)
@@ -922,7 +922,7 @@ This chapter follows the app from "user types the URL" to "a CT slice is on scre
 
 **6. Engine start-up.** `startEngine` sets `engine: { status: 'initializing' }` (the badge shows a spinner and "Starting"). `initCornerstone()` ([initCornerstone.ts](../src/lib/cornerstone/initCornerstone.ts)) dynamically imports the four Cornerstone packages, calls `core.init()`, sizes the image cache, starts the decode web workers (`dicomImageLoader.init({ maxWebWorkers })`) and calls `tools.init()`. On success the store becomes `engine: { status: 'ready', backend: 'gpu' | 'cpu', ... }` and the badge shows **GPU** (or **CPU** / **GPU · software**).
 
-**7. User interaction.** The user clicks **Upload folder** in `StudyListView` → `chooseAndImport({ directory: true })` ([intakeService.ts](../src/services/intakeService.ts)) → `pickFiles` ([pickFiles.ts](../src/lib/intake/pickFiles.ts)) creates a hidden `<input type="file" webkitdirectory>`, clicks it, and resolves with the chosen files.
+**7. User interaction.** The user clicks **Upload** in `StudyListView`, which opens `UploadDialog` ([UploadDialog.tsx](../src/components/intake/UploadDialog.tsx)). **Select folder** clicks the dialog's hidden `<input type="file" webkitdirectory>`; its `change` handler turns the selection into `IntakeFile`s with `filesFromFileList`, closes the dialog and calls `importFiles(files)` ([intakeService.ts](../src/services/intakeService.ts)).
 
 **8. State update: import begins.** `importFiles(files)` calls `store.beginIntake(total)`. `intake.status` becomes `'running'`, so `ImportingOverlay` renders `IntakeProgressView` (progress bar + **Cancel**).
 
@@ -965,8 +965,8 @@ sequenceDiagram
     ES->>CS: initCornerstone() with dynamic import
     CS-->>ES: environment (gpu or cpu)
     ES->>ST: engine = ready
-    U->>APP: click Upload folder, pick folder
-    APP->>IS: chooseAndImport then importFiles(files)
+    U->>APP: click Upload, then Select folder, pick folder
+    APP->>IS: importFiles(files)
     IS->>ST: beginIntake(total), progress overlay shows
     IS->>RI: runIntake(files, options)
     RI->>RI: read 128 KiB headers, parse, assess, dedupe
@@ -1018,11 +1018,11 @@ The `describe(engine)` function in `EngineStatusBadge.tsx` is a nice pattern: it
 
 | Aspect | Details |
 | --- | --- |
-| What | Opens the OS file chooser and imports the selection |
-| Screen | Study list (`AddStudies` section) and viewer toolbar (**Upload DICOM**, **Upload Folder**) |
-| Components | [StudyListView.tsx](../src/components/studies/StudyListView.tsx), [ViewerToolbar.tsx](../src/components/viewer/ViewerToolbar.tsx) |
-| Services / utils | `chooseAndImport` → `pickFiles` ([pickFiles.ts](../src/lib/intake/pickFiles.ts)) → `filesFromFileList` ([collectFiles.ts](../src/lib/intake/collectFiles.ts)) → `importFiles` |
-| Notes | No `accept` filter, because DICOM files often have no extension. The folder option uses `input.webkitdirectory = true`. Cancel resolves with `[]`, and `importFiles` ignores empty arrays |
+| What | One **Upload** button opens a dialog: drop files, folders or ZIP archives on it, or open the OS chooser for files, a folder or a ZIP |
+| Screen | Study list (`AddStudies` section) and viewer toolbar (**Upload**) |
+| Components | [UploadDialog.tsx](../src/components/intake/UploadDialog.tsx) (native `<dialog>`, open state `isUploadDialogOpen` in the store), [StudyListView.tsx](../src/components/studies/StudyListView.tsx), [ViewerToolbar.tsx](../src/components/viewer/ViewerToolbar.tsx) |
+| Services / utils | `filesFromFileList` / `filesFromDataTransfer` ([collectFiles.ts](../src/lib/intake/collectFiles.ts)) → `importFiles` → `runIntake`, which first replaces ZIP archives by their files ([expandArchives.ts](../src/lib/intake/expandArchives.ts), [zip.ts](../src/lib/intake/zip.ts)) |
+| Notes | The file inputs live inside the dialog, because a modal makes the rest of the page inert. No `accept` filter for files, because DICOM files often have no extension; the ZIP input accepts `.zip`. Cancelling a chooser keeps the dialog open. While the dialog is open it takes drops itself and the window-wide drop target is off |
 
 ### 7.3 Drag and drop anywhere
 
@@ -1451,7 +1451,7 @@ export async function importFiles(files: readonly IntakeFile[]): Promise<void> {
 }
 ```
 
-- **Trigger:** button clicks (`chooseAndImport`) or a drop (`DicomDeskApp`).
+- **Trigger:** a choice or a drop in `UploadDialog`, or a drop anywhere in the window (`DicomDeskApp`).
 - **Design point:** `runIntake` doesn't import the registry or the store. They are **passed in as options**. That's manual dependency injection, and it's why [tests/unit/runIntake.test.ts](../tests/unit/runIntake.test.ts) can test it with fakes. *Angular comparison:* like providing a mock service in `TestBed`, but with plain function parameters.
 - **Throttling progress:** without it, 5,000 files would cause 5,000 store updates and re-renders.
 - `cancelImport()` → `activeImport?.abort()`. `clearDataset()` is explained in 7.16.
@@ -1644,7 +1644,7 @@ And it's not just "not written": in production, the CSP header `connect-src 'sel
 ```mermaid
 flowchart LR
     subgraph In["Input"]
-        F1["file input<br/>pickFiles.ts"]
+        F1["file input / drop<br/>UploadDialog.tsx"]
         F2["drag and drop<br/>collectFiles.ts"]
     end
     F1 --> IF["IntakeFile[]<br/>File + relativePath"]
@@ -1866,7 +1866,7 @@ className={cn(
 
 ### 13.4 Accessibility is part of the UI architecture
 
-You'll see `aria-label`, `aria-pressed`, `aria-sort`, `role="toolbar"`, `role="slider"`, `role="progressbar"`, `role="alert"`, `sr-only` text and `focus-visible:` outlines everywhere. The Playwright tests **find elements by role and accessible name** (e.g. `getByRole('button', { name: 'Upload folder' })` in [tests/e2e/helpers.ts](../tests/e2e/helpers.ts)). **Renaming a button label can break e2e tests.**
+You'll see `aria-label`, `aria-pressed`, `aria-sort`, `role="toolbar"`, `role="slider"`, `role="progressbar"`, `role="alert"`, `sr-only` text and `focus-visible:` outlines everywhere. The Playwright tests **find elements by role and accessible name** (e.g. `getByRole('button', { name: 'Select folder' })` in [tests/e2e/helpers.ts](../tests/e2e/helpers.ts)). **Renaming a button label can break e2e tests.**
 
 ---
 
@@ -1982,7 +1982,7 @@ npm run samples      # create synthetic DICOM files in ./sample-data/synthetic
 npm run dev          # http://localhost:3000
 ```
 
-Then click **Upload folder** and choose `sample-data/synthetic`. There's no env setup step, because no env variables are needed.
+Then click **Upload**, **Select folder**, and choose `sample-data/synthetic`. There's no env setup step, because no env variables are needed.
 
 ### 16.3 Every script explained
 
@@ -2360,7 +2360,7 @@ Each entry: **symptom → cause → how to spot it → fix → prevention.**
     - Fix: keep the page visible when testing viewer interactions.
 
 18. **e2e tests fail after a UI text change**
-    - Cause: Playwright finds elements by role + name (`getByRole('button', { name: 'Upload folder' })`).
+    - Cause: Playwright finds elements by role + name (`getByRole('button', { name: 'Select folder' })`).
     - Fix: update [tests/e2e/helpers.ts](../tests/e2e/helpers.ts) / [viewer.spec.ts](../tests/e2e/viewer.spec.ts) together with the label.
 
 ---

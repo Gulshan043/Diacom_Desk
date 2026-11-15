@@ -1,6 +1,6 @@
 'use client';
 
-import { FolderOpen, Search, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
+import { Search, ShieldCheck, TriangleAlert, Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { plural } from '@/lib/path';
@@ -12,11 +12,12 @@ import {
   type StudySort,
   type StudySortKey,
 } from '@/lib/studyList';
-import { chooseAndImport } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
 function AddStudies() {
+  const isImporting = useViewerStore((s) => s.intake.status === 'running');
+  const setUploadDialogOpen = useViewerStore((s) => s.setUploadDialogOpen);
   return (
     <section
       aria-labelledby="add-studies-title"
@@ -26,14 +27,11 @@ function AddStudies() {
         Add studies
       </h2>
       <p className="mx-auto mt-1.5 max-w-lg text-[13px] leading-relaxed text-fg-muted">
-        Choose DICOM files or a whole folder, or drop them anywhere in this window.
+        Add DICOM files, a whole folder or a ZIP archive, or drop them anywhere in this window.
       </p>
-      <div className="mt-4 flex flex-wrap justify-center gap-2">
-        <Button variant="primary" icon={Upload} onClick={() => void chooseAndImport()}>
-          Upload DICOM
-        </Button>
-        <Button icon={FolderOpen} onClick={() => void chooseAndImport({ directory: true })}>
-          Upload folder
+      <div className="mt-4 flex justify-center">
+        <Button variant="primary" icon={Upload} disabled={isImporting} onClick={() => setUploadDialogOpen(true)}>
+          Upload
         </Button>
       </div>
       <p className="mt-5 text-xs leading-relaxed text-fg-muted">
@@ -107,7 +105,7 @@ export function StudyListView() {
           onOpen={(row) => openStudy(row.studyInstanceUID)}
           emptyMessage={
             allRows.length === 0
-              ? 'No studies yet. Use Upload DICOM or Upload folder below to open your files.'
+              ? 'No studies yet. Use Upload below to open DICOM files, a folder or a ZIP archive.'
               : `No studies match "${query}".`
           }
         />
