@@ -13,8 +13,15 @@ import {
 import { orientationLabels } from '@/lib/dicom/orientation';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
+/*
+ * Workstation-style overlay text: white regular-weight sans with a dark halo so
+ * it reads over bright anatomy. Scales with the pane's width (the root is a
+ * size container), so small panes in a multi-pane layout stay uncluttered.
+ */
 const text =
-  'font-mono text-[12px] leading-[1.4rem] text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.9)] max-sm:text-[10px] max-sm:leading-[1.1rem]';
+  'font-sans text-[13px] leading-[1.35] font-normal text-white tabular-nums ' +
+  '[text-shadow:0_1px_2px_rgb(0_0_0/0.95),0_0_3px_rgb(0_0_0/0.8)] ' +
+  '@max-[44rem]:text-[12px] @max-[30rem]:text-[10px]';
 
 function Corner({ className, children }: { className: string; children: ReactNode }) {
   return <div className={cn('absolute flex max-w-[45%] flex-col', text, className)}>{children}</div>;
@@ -43,7 +50,7 @@ export function ViewportOverlay({ pane }: { pane: number }) {
   const { windowLevel: wl, zoom, inverted } = viewport.view;
 
   return (
-    <div aria-hidden data-testid="viewport-overlay" className="pointer-events-none absolute inset-0 select-none">
+    <div aria-hidden data-testid="viewport-overlay" className="@container pointer-events-none absolute inset-0 select-none">
       <Corner className="top-2 left-3">
         <Line>{formatPersonName(m.patientName) ?? 'Unknown patient'}</Line>
         {m.patientID && <Line>ID {m.patientID}</Line>}
