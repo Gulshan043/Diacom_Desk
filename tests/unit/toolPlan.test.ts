@@ -1,20 +1,52 @@
 import { describe, expect, it } from 'vitest';
 import {
   MEASUREMENT_TOOLS,
+  MODE_TOOLS,
   PRIMARY_TOOLS,
-  VIEWPORT_TOOLS,
   isMeasurementTool,
   isPrimaryTool,
+  isToolAvailable,
   nextPrimaryTool,
   planToolBindings,
+  primaryToolFor,
+  type ToolMode,
 } from '@/lib/cornerstone/toolPlan';
 import { commandForKey } from '@/lib/shortcuts';
 
 describe('planToolBindings', () => {
-  it.each(PRIMARY_TOOLS)('gives the left button to %s and to no other tool', (primary) => {
-    const plan = planToolBindings(primary);
-    const holders = VIEWPORT_TOOLS.filter((tool) => plan[tool].includes('Primary'));
-    expect(holders).toEqual([primary]);
+  it.each(PRIMARY_TOOLS.flatMap((tool) => (['stack', 'mpr'] as ToolMode[]).map((mode) => [tool, mode] as const)))(
+    'gives the left button to exactly one tool when %s is chosen in %s mode',
+    (primary, mode) => {
+      const plan = planToolBindings(primary, mode);
+      const holders = MODE_TOOLS[mode].filter((tool) => plan[tool]?.includes('Primary'));
+      expect(holders).toEqual([primaryToolFor(primary, mode)]);
+    },
+  );
+
+  it('registers measurement tools in stack mode only, and Crosshairs in MPR only', () => {
+    expect(MODE_TOOLS.stack).toContain('Length');
+    expect(MODE_TOOLS.stack).not.toContain('Crosshairs');
+    expect(MODE_TOOLS.mpr).toEqual(['WindowLevel', 'Pan', 'StackScroll', 'Zoom', 'Crosshairs']);
+    for (const tool of [...MEASUREMENT_TOOLS, 'Eraser' as const]) {
+      expect(isToolAvailable(tool, 'mpr')).toBe(false);
+      // A measurement tool chosen before MPR hands the left button to Window/Level there.
+      expect(planToolBindings(tool, 'mpr').WindowLevel).toEqual(['Primary']);
+      expect(planToolBindings(tool, 'mpr')[tool]).toBeUndefined();
+    }
+  });
+
+  it('gives Crosshairs the left button in MPR, keeping wheel, zoom and pan', () => {
+    const plan = planToolBindings('Crosshairs', 'mpr');
+    expect(plan).toEqual({
+      WindowLevel: [],
+      Pan: ['Auxiliary'],
+      StackScroll: ['Wheel'],
+      Zoom: ['Secondary'],
+      Crosshairs: ['Primary'],
+    });
+    // Not chosen, Crosshairs stays passive: its reference lines are still drawn.
+    expect(planToolBindings('WindowLevel', 'mpr').Crosshairs).toEqual([]);
+    expect(primaryToolFor('Crosshairs', 'stack')).toBe('WindowLevel');
   });
 
   it.each(PRIMARY_TOOLS)('keeps the fixed bindings when %s is selected', (primary) => {
@@ -77,7 +109,8 @@ describe('planToolBindings', () => {
     expect(isPrimaryTool('Probe')).toBe(true);
     expect(isPrimaryTool('Eraser')).toBe(true);
     expect(isMeasurementTool('Eraser')).toBe(false);
-    expect(isPrimaryTool('Crosshairs')).toBe(false);
+    expect(isPrimaryTool('Crosshairs')).toBe(true);
+    expect(isPrimaryTool('Magnify')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
@@ -94,6 +127,8 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });
     expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
     expect(commandForKey({ key: 'x' })).toEqual({ type: 'tool', tool: 'Eraser' });
+    expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'Crosshairs' });
+    expect(commandForKey({ key: 'M' })).toEqual({ type: 'mpr' });
     expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'i' })).toEqual({ type: 'invert' });

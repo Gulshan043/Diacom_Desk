@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ViewState } from '@/lib/cornerstone/stackViewport';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { selectMprUnavailableReason, selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 import { makeInstance } from '../support/instances';
 
 const view = (over: Partial<ViewState> = {}): ViewState => ({
@@ -278,5 +278,83 @@ describe('viewer store: layouts and panes', () => {
     expect(state().layout).toEqual({ rows: 1, cols: 2 });
     expect(state().panes.every((p) => p.seriesUID === null)).toBe(true);
     expect(state().view).toBe('studies');
+  });
+});
+
+describe('viewer store: MPR', () => {
+  beforeEach(() => {
+    state().resetDataset();
+    state().setLayout({ rows: 1, cols: 1 });
+  });
+
+  const plane = (sliceIndex: number) => ({ sliceIndex, sliceCount: 48, view: view(), orientation: null });
+
+  it('opens MPR for the active series only when it can be reconstructed', () => {
+    loadSeries(1, 'SCOUT');
+    state().openMpr();
+    expect(state().mpr).toBeNull();
+
+    loadSeries(10, 'S1');
+    state().selectSeries('S1');
+    state().openMpr();
+    expect(state().mpr).toEqual({
+      seriesUID: 'S1',
+      load: { status: 'loading', loaded: 0, total: 10 },
+      activePlane: 0,
+      planes: [null, null, null],
+    });
+  });
+
+  it('records loading, planes and the active plane, and ignores planes out of range', () => {
+    loadSeries(10, 'S1');
+    state().openMpr('S1');
+    state().setMprLoad({ status: 'ready' });
+    state().setMprPlane(1, plane(5));
+    state().setMprPlane(3, plane(9));
+    state().setActiveMprPlane(2);
+    state().setActiveMprPlane(7);
+    expect(state().mpr).toMatchObject({ load: { status: 'ready' }, activePlane: 2, planes: [null, plane(5), null] });
+  });
+
+  it('switches MPR to another series that can be reconstructed, and closes it for one that cannot', () => {
+    loadSeries(1, 'SCOUT');
+    loadSeries(10, 'S1');
+    loadSeries(12, 'S2');
+    state().selectSeries('S1');
+    state().openMpr();
+    state().selectSeries('S2');
+    expect(state().mpr).toMatchObject({ seriesUID: 'S2', load: { status: 'loading', total: 12 } });
+    // The pane behind MPR follows, so closing MPR shows the series last chosen.
+    expect(state().selectedSeriesUID).toBe('S2');
+
+    state().selectSeries('SCOUT');
+    expect(state().mpr).toBeNull();
+    expect(state().selectedSeriesUID).toBe('SCOUT');
+  });
+
+  it('closes MPR when leaving the viewer, changing the layout or removing its study', () => {
+    loadSeries(10, 'S1');
+    const reopen = () => {
+      state().openStudy(STUDY);
+      state().openMpr('S1');
+      expect(state().mpr).not.toBeNull();
+    };
+    reopen();
+    state().showStudyList();
+    expect(state().mpr).toBeNull();
+
+    reopen();
+    state().setLayout({ rows: 1, cols: 2 });
+    expect(state().mpr).toBeNull();
+
+    reopen();
+    state().removeStudy(STUDY);
+    expect(state().mpr).toBeNull();
+  });
+
+  it('explains why a series cannot be reconstructed', () => {
+    loadSeries(3, 'S1');
+    expect(selectMprUnavailableReason(state(), 'S1')).toBe('MPR needs at least 5 slices; this series has 3.');
+    expect(selectMprUnavailableReason(state(), null)).toBe('Select a series to reconstruct.');
   });
 });

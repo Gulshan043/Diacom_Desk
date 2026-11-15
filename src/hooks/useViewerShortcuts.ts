@@ -10,7 +10,7 @@ import {
   toggleInvert,
   toggleTool,
 } from '@/services/viewerService';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { toggleMpr } from '@/services/mprService';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -43,6 +43,9 @@ export function useViewerShortcuts(): void {
         case 'reset':
           resetView();
           break;
+        case 'mpr':
+          if (!event.repeat) toggleMpr();
+          break;
         case 'deleteSelected':
           deleteSelectedMeasurements();
           break;
@@ -53,7 +56,8 @@ export function useViewerShortcuts(): void {
           goToImage(0);
           break;
         case 'last':
-          goToImage((selectSelectedSeries(useViewerStore.getState())?.instanceIds.length ?? 1) - 1);
+          // Clamped to the last image of the series (or the last slice of an MPR plane).
+          goToImage(Number.MAX_SAFE_INTEGER);
           break;
       }
     };

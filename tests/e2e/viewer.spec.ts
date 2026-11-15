@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
 import { writeZip } from '../support/zipWriter';
 import {
   SAMPLE_DATA,
@@ -414,6 +415,101 @@ test.describe('DICOM Desk main workflow', () => {
     await picker.getByRole('button', { name: '1 row by 1 column' }).first().click();
     await expect(panes).toHaveCount(1);
     await expectSeriesShown(page, 'Scout');
+  });
+
+  test('reconstructs axial, sagittal and coronal planes with MPR, linked by crosshairs', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openStudyRow(page, 'PHANTOM, ALPHA');
+    await expectSeriesShown(page, 'Scout');
+    const tools = page.getByRole('toolbar', { name: 'Image tools' });
+
+    // A single image cannot be reconstructed: the button says why.
+    const mpr = tools.getByRole('button', { name: /^MPR \(M\)/ });
+    await expect(mpr).toHaveAttribute('aria-disabled', 'true');
+    await expect(mpr).toHaveAccessibleName(/MPR needs at least 5 slices; this series has 1\./);
+
+    await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
+    await expectSeriesShown(page, 'Axial 2.5 mm');
+    await expect(mpr).toBeEnabled();
+    await mpr.click();
+    await expect(mpr).toHaveAttribute('aria-pressed', 'true');
+
+    const plane = (name: string) => page.getByRole('group', { name: new RegExp(`^${name} plane`) });
+    const counter = (name: string) => page.getByTestId(`mpr-counter-${name}`);
+    await expect(page.getByRole('status').filter({ hasText: 'Building the 3D volume' })).toHaveCount(0, { timeout: 30_000 });
+    await expect(page.getByTestId('mpr-pane')).toHaveCount(3);
+    // 48 axial slices; the 256 × 256 matrix gives 256 sagittal and coronal slices.
+    await expect(counter('axial')).toHaveText(/\/ 48 slices/);
+    await expect(counter('sagittal')).toHaveText(/\/ 256 slices/);
+    await expect(counter('coronal')).toHaveText(/\/ 256 slices/);
+    await expect(plane('Sagittal').getByTestId('mpr-overlay')).toContainText(/Sagittal.*W 1500 L -600/s);
+
+    // Each plane shows reconstructed anatomy, not an empty frame.
+    for (const name of ['axial', 'sagittal', 'coronal']) {
+      const shot = await page.getByTestId(`mpr-viewport-${name}`).screenshot();
+      const { channels } = await sharp(shot).stats();
+      expect(channels[0]!.mean, `${name} plane brightness`).toBeGreaterThan(20);
+    }
+
+    // Orientation labels follow the radiological convention for each plane.
+    const labels = async (name: string) => (await plane(name).getByTestId('mpr-overlay').innerText()).replace(/\s+/g, ' ');
+    expect(await labels('Sagittal')).toMatch(/\bH\b.*\bF\b.*\bA\b.*\bP\b/);
+    expect(await labels('Coronal')).toMatch(/\bH\b.*\bF\b.*\bR\b.*\bL\b/);
+
+    // Measuring is not available on reformatted planes.
+    const length = tools.getByRole('button', { name: /^Length measurement \(L\)/ });
+    await expect(length).toHaveAttribute('aria-disabled', 'true');
+    await expect(length).toHaveAccessibleName(/Not available in MPR/);
+
+    // Cornerstone holds each click for 400 ms to tell it from a double click, and
+    // only then hands it to the tool on the left button. Switching tools sooner
+    // than that would give the held click to the new tool (a Crosshairs jump to
+    // where the last click was). People do not click and switch that fast.
+    const waitOutDoubleClick = () => page.waitForTimeout(450);
+
+    // Keys act on the plane clicked last.
+    await plane('Coronal').click({ position: { x: 20, y: 200 } });
+    await expect(plane('Coronal')).toHaveAttribute('data-active', 'true');
+    const coronalBefore = await counter('coronal').innerText();
+    await page.keyboard.press('PageDown');
+    await expect(counter('coronal')).not.toHaveText(coronalBefore);
+    await waitOutDoubleClick();
+
+    // Crosshairs: a click in the axial plane moves the sagittal and coronal planes to that point.
+    await page.keyboard.press('c');
+    await expect(tools.getByRole('button', { name: /^Crosshairs/ })).toHaveAttribute('aria-pressed', 'true');
+    const axialBefore = await counter('axial').innerText();
+    const sagittalBefore = await counter('sagittal').innerText();
+    const coronalNow = await counter('coronal').innerText();
+    const axial = (await page.getByTestId('mpr-viewport-axial').boundingBox())!;
+    await page.mouse.click(axial.x + axial.width * 0.3, axial.y + axial.height * 0.7);
+    await expect(counter('sagittal')).not.toHaveText(sagittalBefore);
+    await expect(counter('coronal')).not.toHaveText(coronalNow);
+    await expect(counter('axial')).toHaveText(axialBefore);
+
+    // Window/level is shared by the three planes.
+    await waitOutDoubleClick();
+    await page.keyboard.press('w');
+    const coronal = (await page.getByTestId('mpr-viewport-coronal').boundingBox())!;
+    // Away from the reference lines, which Crosshairs would otherwise pick up and drag.
+    const from = { x: coronal.x + coronal.width * 0.75, y: coronal.y + coronal.height * 0.25 };
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, from.y, { steps: 6 });
+    await page.mouse.up();
+    const windowLevelOf = async (name: string) =>
+      (await plane(name).getByTestId('mpr-overlay').innerText()).match(/W -?\d+ L -?\d+/)?.[0];
+    await expect.poll(() => windowLevelOf('Coronal')).not.toBe('W 1500 L -600');
+    const changed = await windowLevelOf('Coronal');
+    await expect.poll(() => windowLevelOf('Axial')).toBe(changed);
+    await expect.poll(() => windowLevelOf('Sagittal')).toBe(changed);
+
+    // M closes MPR: the pane shows its series as before.
+    await page.keyboard.press('m');
+    await expect(page.getByTestId('mpr-pane')).toHaveCount(0);
+    await expect(mpr).toHaveAttribute('aria-pressed', 'false');
+    await expectSeriesShown(page, 'Axial 2.5 mm');
   });
 
   test('removes one study from the list after confirming', async ({ page }) => {

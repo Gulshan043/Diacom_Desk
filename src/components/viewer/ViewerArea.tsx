@@ -28,6 +28,11 @@ const ViewerGrid = dynamic(() => import('./ViewerGrid'), {
   loading: () => <ViewerMessage icon={spinner}>Loading viewer…</ViewerMessage>,
 });
 
+const MprView = dynamic(() => import('./MprView'), {
+  ssr: false,
+  loading: () => <ViewerMessage icon={spinner}>Loading MPR…</ViewerMessage>,
+});
+
 export function ViewerArea() {
   const engine = useViewerStore((s) => s.engine);
 
@@ -52,5 +57,7 @@ export function ViewerArea() {
 
 function ReadyViewer() {
   useViewerShortcuts();
-  return <ViewerGrid />;
+  // MPR replaces the panes while open; they come back as they were when it closes.
+  const isMprOpen = useViewerStore((s) => s.mpr !== null);
+  return isMprOpen ? <MprView /> : <ViewerGrid />;
 }

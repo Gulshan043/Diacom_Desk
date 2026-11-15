@@ -3,32 +3,52 @@
 import { Contrast } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
+import { MPR_PLANE_LABELS, MPR_PLANES } from '@/lib/dicom/mpr';
+import { mprGoToSlice, mprToggleInvert } from '@/services/mprService';
 import { goToImage, toggleInvert } from '@/services/viewerService';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
 /** Smallest thumb, in CSS pixels, so long series stay grabbable. */
 const MIN_THUMB = 40;
 
+interface ScrollbarProps {
+  /** 0-based position. */
+  index: number;
+  total: number;
+  ready: boolean;
+  inverted: boolean;
+  /** Accessible names: the group, the slider, and what one step is ("Image", "Slice"). */
+  groupLabel: string;
+  sliderLabel: string;
+  unit: string;
+  counterTestId: string;
+  onJump: (index: number) => void;
+  onInvert: () => void;
+}
+
 /**
- * Slim scrollbar for the image stack, drawn inside the image frame: an invert
- * toggle on top, then a thin track whose thumb shows where the current image
- * sits in the series. Dragging the thumb or clicking the track jumps there;
- * the wheel, arrow, Page and Home/End keys work through the viewer.
+ * Slim scrollbar drawn inside the image frame: an invert toggle on top, then a
+ * thin track whose thumb shows the position in the stack. Dragging the thumb
+ * or clicking the track jumps there; the wheel and keys work through the viewer.
  */
-export function SliceScrollbar({ pane }: { pane: number }) {
-  const index = useViewerStore((s) => s.panes[pane]?.imageIndex ?? 0);
-  const total = useViewerStore((s) => selectPaneSeries(s, pane)?.instanceIds.length ?? 0);
-  const isReady = useViewerStore((s) => s.panes[pane]?.viewport.status === 'ready');
-  const inverted = useViewerStore((s) => {
-    const viewport = s.panes[pane]?.viewport;
-    return viewport?.status === 'ready' && viewport.view.inverted;
-  });
+function Scrollbar({
+  index,
+  total,
+  ready,
+  inverted,
+  groupLabel,
+  sliderLabel,
+  unit,
+  counterTestId,
+  onJump,
+  onInvert,
+}: ScrollbarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const canScroll = isReady && total > 1;
+  const canScroll = ready && total > 1;
   const fraction = total > 1 ? index / (total - 1) : 0;
   const thumbHeight = `max(${MIN_THUMB}px, ${100 / Math.max(total, 1)}%)`;
 
@@ -45,7 +65,7 @@ export function SliceScrollbar({ pane }: { pane: number }) {
   const jumpTo = (clientY: number) => {
     const target = indexAt(clientY);
     cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => goToImage(target, pane));
+    frame.current = requestAnimationFrame(() => onJump(target));
   };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -61,14 +81,14 @@ export function SliceScrollbar({ pane }: { pane: number }) {
   };
 
   return (
-    <div role="group" aria-label="Image navigation" className="flex w-7 shrink-0 flex-col items-center bg-black select-none">
+    <div role="group" aria-label={groupLabel} className="flex w-7 shrink-0 flex-col items-center bg-black select-none">
       <button
         type="button"
         title="Invert (I)"
         aria-label="Invert image"
         aria-pressed={inverted}
-        disabled={!isReady}
-        onClick={() => toggleInvert(pane)}
+        disabled={!ready}
+        onClick={onInvert}
         className={cn(
           'mt-1 flex size-6 shrink-0 items-center justify-center rounded transition-colors',
           'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',
@@ -81,12 +101,12 @@ export function SliceScrollbar({ pane }: { pane: number }) {
         ref={trackRef}
         role="slider"
         tabIndex={canScroll ? 0 : -1}
-        aria-label="Image in series"
+        aria-label={sliderLabel}
         aria-orientation="vertical"
         aria-valuemin={1}
         aria-valuemax={Math.max(total, 1)}
         aria-valuenow={index + 1}
-        aria-valuetext={`Image ${index + 1} of ${total}`}
+        aria-valuetext={`${unit} ${index + 1} of ${total}`}
         aria-disabled={!canScroll}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
@@ -103,9 +123,55 @@ export function SliceScrollbar({ pane }: { pane: number }) {
           style={{ height: thumbHeight, top: `calc((100% - ${thumbHeight}) * ${fraction})` }}
         />
       </div>
-      <span className="sr-only" aria-live="polite" data-testid="slice-counter">
-        {total > 0 ? `${index + 1} / ${total}` : '–'} images
+      <span className="sr-only" aria-live="polite" data-testid={counterTestId}>
+        {total > 0 ? `${index + 1} / ${total}` : '–'} {unit.toLowerCase()}s
       </span>
     </div>
+  );
+}
+
+/** The scrollbar of a stack pane: moves through the images of its series. */
+export function SliceScrollbar({ pane }: { pane: number }) {
+  const index = useViewerStore((s) => s.panes[pane]?.imageIndex ?? 0);
+  const total = useViewerStore((s) => selectPaneSeries(s, pane)?.instanceIds.length ?? 0);
+  const ready = useViewerStore((s) => s.panes[pane]?.viewport.status === 'ready');
+  const inverted = useViewerStore((s) => {
+    const viewport = s.panes[pane]?.viewport;
+    return viewport?.status === 'ready' && viewport.view.inverted;
+  });
+  return (
+    <Scrollbar
+      index={index}
+      total={total}
+      ready={ready}
+      inverted={inverted}
+      groupLabel="Image navigation"
+      sliderLabel="Image in series"
+      unit="Image"
+      counterTestId="slice-counter"
+      onJump={(target) => goToImage(target, pane)}
+      onInvert={() => toggleInvert(pane)}
+    />
+  );
+}
+
+/** The scrollbar of an MPR plane: moves through the volume along the plane's normal. */
+export function MprScrollbar({ plane }: { plane: number }) {
+  const state = useViewerStore((s) => s.mpr?.planes[plane] ?? null);
+  const ready = useViewerStore((s) => s.mpr?.load.status === 'ready') && state !== null;
+  const name = MPR_PLANE_LABELS[MPR_PLANES[plane] ?? 'axial'];
+  return (
+    <Scrollbar
+      index={state?.sliceIndex ?? 0}
+      total={state?.sliceCount ?? 0}
+      ready={ready}
+      inverted={state?.view.inverted ?? false}
+      groupLabel={`${name} navigation`}
+      sliderLabel={`${name} slice`}
+      unit="Slice"
+      counterTestId={`mpr-counter-${MPR_PLANES[plane]}`}
+      onJump={(target) => mprGoToSlice(target, plane)}
+      onInvert={mprToggleInvert}
+    />
   );
 }

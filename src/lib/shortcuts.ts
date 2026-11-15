@@ -4,6 +4,7 @@ export type ViewerCommand =
   | { type: 'tool'; tool: PrimaryTool }
   | { type: 'invert' }
   | { type: 'reset' }
+  | { type: 'mpr' }
   | { type: 'deleteSelected' }
   | { type: 'step'; delta: number }
   | { type: 'first' }
@@ -29,6 +30,8 @@ const KEYS: Record<string, ViewerCommand> = {
   e: { type: 'tool', tool: 'EllipticalROI' },
   h: { type: 'tool', tool: 'Probe' },
   x: { type: 'tool', tool: 'Eraser' },
+  c: { type: 'tool', tool: 'Crosshairs' },
+  m: { type: 'mpr' },
   i: { type: 'invert' },
   r: { type: 'reset' },
   Delete: { type: 'deleteSelected' },
@@ -52,7 +55,7 @@ export function commandForKey(input: KeyInput): ViewerCommand | null {
 }
 
 /** Human-readable key for tooltips. */
-export const SHORTCUT_LABELS: Record<PrimaryTool | 'invert' | 'reset', string> = {
+export const SHORTCUT_LABELS: Record<PrimaryTool | 'invert' | 'reset' | 'mpr', string> = {
   WindowLevel: 'W',
   Zoom: 'Z',
   Pan: 'P',
@@ -62,6 +65,8 @@ export const SHORTCUT_LABELS: Record<PrimaryTool | 'invert' | 'reset', string> =
   EllipticalROI: 'E',
   Probe: 'H',
   Eraser: 'X',
+  Crosshairs: 'C',
+  mpr: 'M',
   invert: 'I',
   reset: 'R',
 };

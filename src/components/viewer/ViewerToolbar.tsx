@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  Axis3d,
   Circle,
   Contrast,
   Crosshair,
@@ -11,6 +12,7 @@ import {
   Info,
   Layers,
   LayoutList,
+  LocateFixed,
   PanelLeft,
   RotateCcw,
   Ruler,
@@ -23,8 +25,9 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
+import { toggleMpr } from '@/services/mprService';
 import { resetView, toggleInvert, toggleTool } from '@/services/viewerService';
-import { useViewerStore } from '@/store/viewerStore';
+import { selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
 import { LayoutPicker } from './LayoutPicker';
 import { ToolbarButton } from './ToolbarButton';
 
@@ -43,6 +46,14 @@ const MANIPULATION: ToolDefinition[] = [
   { tool: 'StackScroll', label: 'Stack scroll', text: 'Stack Scroll', icon: Layers },
   { tool: 'Zoom', label: 'Zoom', text: 'Zoom', icon: ZoomIn },
 ];
+
+/** Shown only while MPR is open. */
+const CROSSHAIRS: ToolDefinition = {
+  tool: 'Crosshairs',
+  label: 'Crosshairs (move the other planes to a point)',
+  text: 'Crosshairs',
+  icon: LocateFixed,
+};
 
 const MEASUREMENT: ToolDefinition[] = [
   { tool: 'Length', label: 'Length measurement', text: 'Length', icon: Ruler },
@@ -97,8 +108,13 @@ function ImportReportButton() {
  */
 export function ViewerToolbar() {
   const activeTool = useViewerStore((s) => s.activeTool);
-  const isReady = useViewerStore((s) => s.viewport.status === 'ready');
-  const inverted = useViewerStore((s) => s.viewport.status === 'ready' && s.viewport.view.inverted);
+  const isMprOpen = useViewerStore((s) => s.mpr !== null);
+  const mprUnavailable = useViewerStore((s) => (s.mpr ? null : selectMprUnavailableReason(s, s.selectedSeriesUID)));
+  // Invert and Reset act on the MPR planes while MPR is open, else on the active pane.
+  const isReady = useViewerStore((s) => (s.mpr ? s.mpr.load.status === 'ready' : s.viewport.status === 'ready'));
+  const inverted = useViewerStore((s) =>
+    s.mpr ? (s.mpr.planes[0]?.view.inverted ?? false) : s.viewport.status === 'ready' && s.viewport.view.inverted,
+  );
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const showStudyList = useViewerStore((s) => s.showStudyList);
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
@@ -125,8 +141,8 @@ export function ViewerToolbar() {
       </Group>
       <Divider />
       {[
-        { label: 'Manipulation tools', tools: MANIPULATION },
-        { label: 'Measurement tools', tools: MEASUREMENT },
+        { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION, measuring: false },
+        { label: 'Measurement tools', tools: MEASUREMENT, measuring: true },
       ].map((group) => (
         <div key={group.label} className="flex h-full items-center">
           <Group label={group.label}>
@@ -138,6 +154,9 @@ export function ViewerToolbar() {
                 text={text}
                 shortcut={SHORTCUT_LABELS[tool]}
                 pressed={activeTool === tool}
+                // Measuring on reformatted planes is not supported yet.
+                disabled={group.measuring && isMprOpen}
+                hint={group.measuring && isMprOpen ? 'Not available in MPR' : undefined}
                 onClick={() => toggleTool(tool)}
               />
             ))}
@@ -147,6 +166,16 @@ export function ViewerToolbar() {
       ))}
       <Group label="Layout">
         <LayoutPicker />
+        <ToolbarButton
+          icon={Axis3d}
+          label="MPR"
+          text="MPR"
+          shortcut={SHORTCUT_LABELS.mpr}
+          pressed={isMprOpen}
+          disabled={mprUnavailable !== null}
+          hint={mprUnavailable ?? undefined}
+          onClick={toggleMpr}
+        />
       </Group>
       <Divider />
       <Group label="View actions">

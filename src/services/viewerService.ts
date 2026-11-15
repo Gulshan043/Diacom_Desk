@@ -4,6 +4,7 @@ import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/meas
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
 import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
+import { isMprOpen, mprGoToSlice, mprReset, mprStep, mprToggleInvert } from '@/services/mprService';
 import { selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
 
 /**
@@ -170,6 +171,7 @@ function abandonActiveDrawing(controller: StackViewportController): void {
 const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
 
 export function toggleInvert(pane?: number): void {
+  if (isMprOpen()) return mprToggleInvert();
   const index = paneOrActive(pane);
   const controller = controllers.get(index);
   if (!controller || !isPaneReady(index)) return;
@@ -178,6 +180,7 @@ export function toggleInvert(pane?: number): void {
 }
 
 export function resetView(pane?: number): void {
+  if (isMprOpen()) return mprReset();
   const index = paneOrActive(pane);
   const controller = controllers.get(index);
   if (!controller || !isPaneReady(index)) return;
@@ -187,6 +190,7 @@ export function resetView(pane?: number): void {
 
 /** Moves to an image of a pane's series, clamped to its bounds. */
 export function goToImage(index: number, pane?: number): void {
+  if (isMprOpen()) return mprGoToSlice(index);
   const paneIndex = paneOrActive(pane);
   const state = useViewerStore.getState();
   const series = selectPaneSeries(state, paneIndex);
@@ -197,6 +201,7 @@ export function goToImage(index: number, pane?: number): void {
 }
 
 export function stepImage(delta: number, pane?: number): void {
+  if (isMprOpen()) return mprStep(delta);
   const paneIndex = paneOrActive(pane);
   goToImage((useViewerStore.getState().panes[paneIndex]?.imageIndex ?? 0) + delta, paneIndex);
 }

@@ -2,12 +2,18 @@ import type { Types as ToolTypes } from '@cornerstonejs/tools';
 import { requireCornerstone } from './imageIds';
 import {
   DEFAULT_PRIMARY_TOOL,
-  VIEWPORT_TOOLS,
+  MODE_TOOLS,
   isPrimaryTool,
   planToolBindings,
   type InputBinding,
   type PrimaryTool,
+  type ToolMode,
 } from './toolPlan';
+
+/** Crosshairs settings for an MPR tool group: the colour of each viewport's reference line. */
+export interface CrosshairsOptions {
+  lineColor: (viewportId: string) => string;
+}
 
 let toolGroupSequence = 0;
 
@@ -70,34 +76,49 @@ function registerTools(): void {
     pointerTool(),
     // Registered as "Eraser": a click deletes the measurements near the pointer.
     tools.EraserTool,
+    tools.CrosshairsTool,
   ]) {
     tools.addTool(ToolClass);
   }
 }
 
 /**
- * The Cornerstone tool group shared by every pane, so one toolbar choice
- * applies to all of them. Applies binding plans from toolPlan.ts and reports
+ * A Cornerstone tool group shared by every pane of a mode (the stack panes,
+ * or the three MPR planes), so one toolbar choice applies to all of them. Applies binding plans from toolPlan.ts and reports
  * the primary tool Cornerstone actually has active.
  */
 export class ViewportTools {
   private readonly group: ToolTypes.IToolGroup;
   private readonly id: string;
+  readonly mode: ToolMode;
   private destroyed = false;
 
-  private constructor(id: string, group: ToolTypes.IToolGroup) {
+  private constructor(id: string, group: ToolTypes.IToolGroup, mode: ToolMode) {
     this.id = id;
     this.group = group;
+    this.mode = mode;
   }
 
-  static create(): ViewportTools {
+  static create(mode: ToolMode = 'stack', crosshairs?: CrosshairsOptions): ViewportTools {
     const { tools } = requireCornerstone();
     registerTools();
-    const id = `dicom-desk-tools-${++toolGroupSequence}`;
+    const id = `dicom-desk-${mode}-tools-${++toolGroupSequence}`;
     const group = tools.ToolGroupManager.createToolGroup(id);
     if (!group) throw new Error(`Could not create tool group ${id}.`);
-    for (const name of VIEWPORT_TOOLS) group.addTool(name);
-    const instance = new ViewportTools(id, group);
+    for (const name of MODE_TOOLS[mode]) {
+      if (name === 'Crosshairs') {
+        group.addTool(name, {
+          getReferenceLineColor: crosshairs?.lineColor ?? (() => 'rgb(95, 176, 224)'),
+          // Lines can be dragged to move a plane and rotated for oblique planes; no slab controls.
+          getReferenceLineControllable: () => true,
+          getReferenceLineDraggableRotatable: () => true,
+          getReferenceLineSlabThicknessControlsOn: () => false,
+        });
+      } else {
+        group.addTool(name);
+      }
+    }
+    const instance = new ViewportTools(id, group, mode);
     instance.setPrimaryTool(DEFAULT_PRIMARY_TOOL);
     return instance;
   }
@@ -123,12 +144,12 @@ export class ViewportTools {
       Auxiliary: MouseBindings.Auxiliary,
       Wheel: MouseBindings.Wheel,
     };
-    const plan = planToolBindings(tool);
-    for (const name of VIEWPORT_TOOLS) {
+    const plan = planToolBindings(tool, this.mode);
+    for (const name of MODE_TOOLS[this.mode]) {
       this.group.setToolPassive(name, { removeAllBindings: true });
     }
-    for (const name of VIEWPORT_TOOLS) {
-      const bindings = plan[name];
+    for (const name of MODE_TOOLS[this.mode]) {
+      const bindings = plan[name] ?? [];
       if (bindings.length > 0) {
         this.group.setToolActive(name, { bindings: bindings.map((b) => ({ mouseButton: toMouse[b] })) });
       }

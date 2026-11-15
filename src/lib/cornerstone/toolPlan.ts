@@ -12,26 +12,46 @@
  * annotations keep rendering and their handles can still be dragged.
  * The Eraser only acts on the left button: a click deletes the measurements
  * under the pointer.
+ *
+ * MPR panes get their own tool group with a smaller set: the manipulation
+ * tools plus Crosshairs. Without the left button, Crosshairs stays passive,
+ * which keeps its reference lines drawn.
  */
 
 export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
 export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe';
 /** Tools that change measurements rather than draw them. */
 export type EditTool = 'Eraser';
+/** Tools that only exist in MPR. */
+export type MprTool = 'Crosshairs';
 
 /** Tools that can own the left mouse button. */
-export type PrimaryTool = ManipulationTool | MeasurementTool | EditTool;
+export type PrimaryTool = ManipulationTool | MeasurementTool | EditTool | MprTool;
 
-/** Every Cornerstone tool registered on the viewport. */
+/** Every Cornerstone tool registered on a viewport. */
 export type ViewportToolName = PrimaryTool;
+
+/** Stack panes, or the three reformatted planes of MPR. */
+export type ToolMode = 'stack' | 'mpr';
 
 export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
 export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe'];
 export const EDIT_TOOLS: readonly EditTool[] = ['Eraser'];
-export const PRIMARY_TOOLS: readonly PrimaryTool[] = [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS];
-export const VIEWPORT_TOOLS: readonly ViewportToolName[] = PRIMARY_TOOLS;
+export const MPR_ONLY_TOOLS: readonly MprTool[] = ['Crosshairs'];
+export const PRIMARY_TOOLS: readonly PrimaryTool[] = [
+  ...MANIPULATION_TOOLS,
+  ...MEASUREMENT_TOOLS,
+  ...EDIT_TOOLS,
+  ...MPR_ONLY_TOOLS,
+];
+
+/** The tools registered in each mode's tool group. */
+export const MODE_TOOLS: Record<ToolMode, readonly ViewportToolName[]> = {
+  stack: [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS],
+  mpr: [...MANIPULATION_TOOLS, ...MPR_ONLY_TOOLS],
+};
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
 
 const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
@@ -44,6 +64,7 @@ const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
   Probe: [],
   StackScroll: ['Wheel'],
   Eraser: [],
+  Crosshairs: [],
 };
 
 export function isPrimaryTool(value: string): value is PrimaryTool {
@@ -63,11 +84,28 @@ export function nextPrimaryTool(current: PrimaryTool, requested: PrimaryTool): P
   return requested === current ? DEFAULT_PRIMARY_TOOL : requested;
 }
 
-/** The complete binding set for every tool when `primary` owns the left button. */
-export function planToolBindings(primary: PrimaryTool): Record<ViewportToolName, InputBinding[]> {
-  const plan = {} as Record<ViewportToolName, InputBinding[]>;
-  for (const tool of VIEWPORT_TOOLS) {
-    plan[tool] = tool === primary ? ['Primary', ...FIXED_BINDINGS[tool]] : [...FIXED_BINDINGS[tool]];
+/** Whether `tool` can be used in `mode` (measurements are not available in MPR). */
+export function isToolAvailable(tool: PrimaryTool, mode: ToolMode): boolean {
+  return MODE_TOOLS[mode].includes(tool);
+}
+
+/** The tool that takes the left button in `mode` when `requested` is wanted: itself, or Window/Level. */
+export function primaryToolFor(requested: PrimaryTool, mode: ToolMode): PrimaryTool {
+  return isToolAvailable(requested, mode) ? requested : DEFAULT_PRIMARY_TOOL;
+}
+
+/**
+ * The complete binding set for every tool of `mode` when `primary` owns the
+ * left button. A tool the mode lacks hands the button to Window/Level.
+ */
+export function planToolBindings(
+  primary: PrimaryTool,
+  mode: ToolMode = 'stack',
+): Partial<Record<ViewportToolName, InputBinding[]>> {
+  const owner = primaryToolFor(primary, mode);
+  const plan: Partial<Record<ViewportToolName, InputBinding[]>> = {};
+  for (const tool of MODE_TOOLS[mode]) {
+    plan[tool] = tool === owner ? ['Primary', ...FIXED_BINDINGS[tool]] : [...FIXED_BINDINGS[tool]];
   }
   return plan;
 }

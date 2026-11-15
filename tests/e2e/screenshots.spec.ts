@@ -81,6 +81,23 @@ test('window/level, zoom and the MR phantom', async ({ page }) => {
   await page.screenshot({ path: `${OUT}/viewer-mr.png` });
 });
 
+test('MPR of the CT phantom', async ({ page }) => {
+  await openApp(page);
+  await chooseFiles(page, SAMPLE_DATA, { folder: true });
+  await openSeries(page, 'PHANTOM, ALPHA', seriesButton('Axial 2.5 mm'));
+  await expectSeriesShown(page, 'Axial 2.5 mm');
+  await page.keyboard.press('m');
+  await expect(page.getByTestId('mpr-counter-coronal')).toHaveText(/\/ 256 slices/, { timeout: 30_000 });
+  // Crosshairs on the lung nodule's side, so the planes cut through the lungs.
+  await page.keyboard.press('c');
+  await page.waitForTimeout(450);
+  const axial = (await page.getByTestId('mpr-viewport-axial').boundingBox())!;
+  await page.mouse.click(axial.x + axial.width * 0.62, axial.y + axial.height * 0.45);
+  await page.mouse.move(axial.x + axial.width * 0.5, axial.y + axial.height - 20);
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/viewer-mpr.png` });
+});
+
 test('import report', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });

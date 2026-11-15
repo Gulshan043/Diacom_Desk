@@ -1,6 +1,6 @@
 # DICOM Desk
 
-A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. Open a folder of CT or MR images and DICOM Desk lists the studies it found, sorts each into series, displays them in a stack viewport, and provides window/level, zoom, pan, invert, length, angle and elliptical ROI tools.
+A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. Open a folder of CT or MR images and DICOM Desk lists the studies it found, sorts each into series, displays them in a stack viewport, and provides window/level, zoom, pan, invert, length, angle and elliptical ROI tools, plus MPR: axial, sagittal and coronal planes linked by crosshairs.
 
 > **Educational portfolio project. Not a medical device.** DICOM Desk has not been clinically validated and must not be used for diagnosis, treatment or any other clinical decision.
 
@@ -72,12 +72,26 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Erase | Erase | X | Click a measurement to delete it; clicks elsewhere do nothing |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
+| MPR | MPR | M | Opens or closes multiplanar reconstruction of the active series (below) |
+| Crosshairs | Crosshairs (MPR only) | C | Click or drag in a plane to move the other two planes to that point |
 
 - The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the import report) and **Close** (close all images).
 - Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
 - Measurements are in millimetres when the image has Pixel Spacing, otherwise in pixels. ROI statistics (mean, SD, range, area) are in modality units: Hounsfield units for CT.
 - Measurements stay on the image they were drawn on, and reappear when you scroll back. Their handles can be dragged at any time, even with another tool selected.
 - Switching tools mid-drawing abandons that measurement. An angle missing its third point is removed rather than left waiting for a click.
+
+### MPR (multiplanar reconstruction)
+
+**MPR** (or **M**) rebuilds the active series as a 3D volume and shows it as **axial, sagittal and coronal** planes side by side. **MPR** again (or **M**) returns to the panes exactly as they were.
+
+- **Volume:** built in the browser from the slices the viewer has already decoded, so no file is read twice. A progress bar shows any slices still loading, with Cancel. Every slice must decode; otherwise MPR explains why it cannot be built.
+- **Which series:** only a stack that really forms a volume: at least 5 slices of the same size, parallel, evenly spaced (within 10%) and without gantry tilt. Otherwise the MPR button is disabled and its tooltip gives the reason, e.g. "MPR needs at least 5 slices; this series has 1." These rules are pure and unit tested.
+- **Planes:** each has its own colour (axial red, sagittal yellow, coronal green) on its frame, its label and its reference line in the other planes; its own slice scrollbar and slice counter; and orientation labels derived from the camera, so they stay correct for rotated planes.
+- **Crosshairs (C):** a click or drag in one plane moves the other two to that point; dragging a reference line moves that plane, and its ends rotate it for oblique planes. With another tool selected, the lines stay visible.
+- **Window/level, invert and reset** apply to all three planes at once (a Cornerstone VOI synchronizer). Pan, zoom, Stack Scroll and the wheel work per plane; the arrow, Page and Home/End keys act on the plane clicked last.
+- **Measuring is off in MPR:** Length, Angle, Ellipse, Pointer HU and Erase are disabled there, with a tooltip. Measurements on the original slices are kept.
+- Choosing another series in MPR reconstructs it if it qualifies, or else shows it in the panes. Changing the layout, opening another study or returning to the study list closes MPR.
 
 ### Metadata panel
 
@@ -100,8 +114,8 @@ All screenshots use the generated phantoms and contain no patient data. They are
 | --- | --- |
 | ![Empty study list with the upload options](docs/screenshots/study-list-start.png) | ![Study list after uploading the synthetic sample folder](docs/screenshots/study-list.png) |
 | Home: the study list, with the upload options below | The study list after uploading a folder |
-| ![MR phantom, zoomed with adjusted window/level](docs/screenshots/viewer-mr.png) | |
-| MR phantom, zoomed, with adjusted window/level | |
+| ![MR phantom, zoomed with adjusted window/level](docs/screenshots/viewer-mr.png) | ![MPR of the CT phantom with crosshairs](docs/screenshots/viewer-mpr.png) |
+| MR phantom, zoomed, with adjusted window/level | MPR: axial, sagittal and coronal planes linked by crosshairs |
 | ![Import report listing files that were not loaded](docs/screenshots/import-report.png) | ![Small-screen layout](docs/screenshots/small-screen.png) |
 | Import report: why each file was not loaded | Small screens: panels become overlays |
 
@@ -139,16 +153,17 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 
 ## Testing
 
-**Unit tests (Vitest, 172 tests)** cover the pure logic:
+**Unit tests (Vitest, 211 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
 - Invalid, truncated, unsupported and duplicate files.
 - The ZIP reader (stored, deflated, ZIP64, legacy names, encrypted and unsupported entries, damaged archives) and importing DICOM files from inside an archive, against archives built by a small test writer.
 - Study and series grouping, slice ordering (including oblique stacks and fallbacks), and orientation labels.
+- Which series can be reconstructed in MPR (slice count, missing geometry, sizes, localisers, duplicate positions, uneven spacing, gantry tilt), the orientation of the reformatted planes, and the store's MPR rules.
 - Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (rows, search and sorting).
 
-**Browser tests (Playwright, 8 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+**Browser tests (Playwright, 11 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
 
 - The empty study list, the upload dialog and its three choosers, and the security policy.
 - A ZIP archive dropped on the upload dialog and chosen with Select ZIP: its images load, and its text file, encrypted entry and macOS metadata are reported or skipped.
@@ -158,7 +173,9 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 - Window/level, zoom, invert and reset.
 - Opening the metadata panel from the toolbar, then length, angle and ROI measurements: listing, persistence across slices, and deletion.
 - JPEG 2000 and JPEG-LS decoding.
-- Close all.
+- Viewport layouts: presets, the custom grid and dropping a series on a pane.
+- MPR of the 48-slice CT phantom: the button disabled for a single image, with its reason; 48, 256 and 256 slices in the three planes, each showing real anatomy; orientation labels; measurement tools disabled; keys on the active plane; a Crosshairs click moving the other planes; window/level shared by all three; and closing back to the panes.
+- Removing one study, and close all.
 
 Every browser test also asserts that the Content Security Policy blocked nothing.
 
@@ -260,6 +277,8 @@ scripts/                   Synthetic sample-data generator
 - **Cornerstone is the source of truth.** Toolbar and keyboard commands go to the viewport, and the store is then updated from what Cornerstone reports: the active tool, window/level, zoom, inversion, the displayed image, and every annotation. Measurements exist only in Cornerstone's annotation state, and a tested pure function turns them into panel rows. Event-driven syncs are coalesced to one per animation frame.
 - **Navigation requests are versioned, never dropped.** A fast wheel flick or held arrow key issues many requests, and a late result can't snap the index back.
 - **Keyboard shortcuts ignore `defaultPrevented`.** Cornerstone's viewport element calls `preventDefault()` on every key press while focused, to track modifier keys, which is exactly after you click on the image. The Playwright tests found this; tests that dispatched events directly to `window` could not have.
+- **MPR reuses the image cache.** The volume is made with `createAndCacheVolumeFromImages` once every slice is in the cache, so it shares the stack view's decoded pixels instead of streaming the files again. MPR has its own rendering engine, an MPR-only tool group (manipulation tools plus Crosshairs) and a VOI synchronizer; all three, and the volume, are released when it closes.
+- **Cornerstone holds each click for 400 ms** to tell it from a double click, and only then gives it to the active tool. The browser tests wait that long between a click and a tool switch; switching sooner hands the held click to the new tool.
 - **Orientation markers** use the radiological convention (patient left on the image's right). Direction components below cos 75° are ignored, so a slightly tilted axial image reads "L"/"P" rather than "LFH".
 
 ## Bundler configuration
@@ -291,11 +310,13 @@ All Cornerstone packages are pinned to the same exact version, because the image
 
 - **Not supported:**
   - Multi-frame images, including enhanced multi-frame CT/MR.
-  - MPR, 3D, and anything beyond a single stack viewport.
+  - 3D volume rendering, slab/MIP views, and MPR of series that are not evenly spaced parallel slices.
+  - Measuring on MPR planes.
   - Files that aren't DICOM Part 10 (a 128-byte preamble and the `DICM` prefix are required).
 - **Deflated Explicit VR Little Endian is reported as unsupported.** The decoder lists it, but in Cornerstone 5 local files are parsed by dcmjs (through `@cornerstonejs/metadata`), which does not inflate the data set, so no pixel data is found. This was verified in the browser.
 - **Compression coverage:** JPEG 2000 and JPEG-LS are verified in the browser tests. The other compressed syntaxes the decoder lists (JPEG baseline/lossless, HTJ2K, RLE, JPEG XL) have not been tested with real files. An undecodable image is skipped, with a notice.
 - **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
+- **MPR memory:** the volume is assembled from the decoded slices in Cornerstone's image cache (a quarter of device memory, up to 3 GiB), so very large series may not fit. It is released when MPR closes.
 - **Touch:** gestures are not configured. On touch screens, use the slice scrollbar to navigate and the tools by touch-drag.
 - **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.
 - **Console noise:** for files that cannot be decoded, Cornerstone logs "Uncaught (in promise)" errors from its own internal promise chains. They are harmless, and the app shows its own message.

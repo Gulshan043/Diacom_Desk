@@ -3,8 +3,9 @@ import type { Measurement } from '@/lib/cornerstone/measurements';
 import type { ViewState } from '@/lib/cornerstone/stackViewport';
 import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { groupInstances } from '@/lib/dicom/groupInstances';
+import { mprEligibility } from '@/lib/dicom/mpr';
 import { SINGLE_LAYOUT, assignSeriesToPanes, clampLayout, paneCount, type GridLayout } from '@/lib/layout';
-import type { DicomInstance, DicomSeries, DicomStudy } from '@/types/dicom';
+import type { DicomInstance, DicomSeries, DicomStudy, Orientation } from '@/types/dicom';
 import type { IntakeBatchResult, IntakeIssue, IntakePhase } from '@/types/intake';
 
 export type EngineState =
@@ -57,6 +58,38 @@ export interface PaneState {
 
 export const EMPTY_PANE: PaneState = { seriesUID: null, imageIndex: 0, instanceId: null, viewport: { status: 'idle' } };
 
+/** One reformatted plane of MPR, as Cornerstone last reported it. */
+export interface MprPlaneState {
+  /** 0-based slice through the volume, along this plane's normal. */
+  sliceIndex: number;
+  sliceCount: number;
+  view: ViewState;
+  /** The plane's screen orientation (right, then down), for the edge labels. */
+  orientation: Orientation | null;
+}
+
+export type MprLoad =
+  | { status: 'loading'; loaded: number; total: number }
+  | { status: 'ready' }
+  | { status: 'error'; message: string };
+
+/** Multiplanar reconstruction of one series: axial, sagittal and coronal planes. */
+export interface MprState {
+  seriesUID: string;
+  load: MprLoad;
+  /** The plane that keyboard and toolbar commands act on (0 axial, 1 sagittal, 2 coronal). */
+  activePlane: number;
+  /** Per plane, null until Cornerstone has drawn it. */
+  planes: (MprPlaneState | null)[];
+}
+
+const openedMpr = (series: DicomSeries): MprState => ({
+  seriesUID: series.seriesInstanceUID,
+  load: { status: 'loading', loaded: 0, total: series.instanceIds.length },
+  activePlane: 0,
+  planes: [null, null, null],
+});
+
 const emptyPanes = (layout: GridLayout): PaneState[] => Array.from({ length: paneCount(layout) }, () => EMPTY_PANE);
 
 interface ViewerState {
@@ -88,6 +121,9 @@ interface ViewerState {
   /** The instance shown in the active pane (drives the metadata panel). */
   selectedInstanceId: string | null;
   viewport: ViewportState;
+
+  /** MPR of a series, shown instead of the panes while set. The panes are kept for when it closes. */
+  mpr: MprState | null;
 
   /** Tool on the left mouse button, as last reported by Cornerstone. */
   activeTool: PrimaryTool;
@@ -135,6 +171,12 @@ interface ViewerActions {
   setActivePane: (pane: number) => void;
   /** Changes the number of panes. Remaining panes keep their series; new ones take unseen series of the study. */
   setLayout: (layout: GridLayout) => void;
+  /** Opens MPR for a series (the active pane's by default) if it can be reconstructed. */
+  openMpr: (seriesInstanceUID?: string) => void;
+  closeMpr: () => void;
+  setMprLoad: (load: MprLoad) => void;
+  setMprPlane: (plane: number, state: MprPlaneState) => void;
+  setActiveMprPlane: (plane: number) => void;
   setActiveTool: (tool: PrimaryTool) => void;
   setMeasurements: (measurements: ImageMeasurement[]) => void;
   setSeriesPanelOpen: (open: boolean) => void;
@@ -212,6 +254,18 @@ function paneFor(series: DicomSeries | null): PaneState {
 
 export const selectSelectedSeries = (s: ViewerState) => findSeries(s.studies, s.selectedSeriesUID);
 
+/**
+ * Why the series cannot be shown in MPR, or null when it can. A string (not
+ * an object) so components can select it without re-rendering on every change.
+ */
+export function selectMprUnavailableReason(s: ViewerState, seriesInstanceUID: string | null): string | null {
+  const series = findSeries(s.studies, seriesInstanceUID);
+  if (!series) return 'Select a series to reconstruct.';
+  const instances = series.instanceIds.flatMap((id) => s.instances[id] ?? []);
+  const result = mprEligibility(instances);
+  return result.ok ? null : result.reason;
+}
+
 export const selectPaneSeries = (s: ViewerState, pane: number) => findSeries(s.studies, s.panes[pane]?.seriesUID ?? null);
 
 /** The study shown in the active pane, or else in any pane. */
@@ -237,6 +291,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
 
   return {
     ...emptyDataset,
+    mpr: null,
     layout: SINGLE_LAYOUT,
     ...project(emptyPanes(SINGLE_LAYOUT), 0),
     intake: idleIntake,
@@ -286,14 +341,14 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         const shown = state.panes.findIndex((p) => study.series.some((s) => s.seriesInstanceUID === p.seriesUID));
         if (shown >= 0) {
           const activeShowsStudy = study.series.some((s) => s.seriesInstanceUID === state.selectedSeriesUID);
-          return { view: 'viewer', ...project(state.panes, activeShowsStudy ? state.activePane : shown) };
+          return { view: 'viewer', mpr: null, ...project(state.panes, activeShowsStudy ? state.activePane : shown) };
         }
         // Spread the study's series over the panes, in order.
         const panes = state.panes.map((_, i) => paneFor(study.series[i] ?? null));
-        return { view: 'viewer', ...project(panes, 0) };
+        return { view: 'viewer', mpr: null, ...project(panes, 0) };
       }),
 
-    showStudyList: () => set({ view: 'studies', isImportReportOpen: false }),
+    showStudyList: () => set({ view: 'studies', isImportReportOpen: false, mpr: null }),
 
     abortIntake: () => set({ intake: idleIntake }),
 
@@ -303,10 +358,17 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         const current = state.panes[index];
         const series = findSeries(state.studies, seriesInstanceUID);
         if (!current || !series) return {};
+        const mpr = !state.mpr
+          ? null
+          : state.mpr.seriesUID === seriesInstanceUID
+            ? state.mpr
+            : selectMprUnavailableReason(state, seriesInstanceUID) === null
+              ? openedMpr(series)
+              : null;
         if (current.seriesUID === seriesInstanceUID) {
-          return index === state.activePane ? {} : project(state.panes, index);
+          return { mpr, ...(index === state.activePane ? {} : project(state.panes, index)) };
         }
-        return project(replacePane(state.panes, index, paneFor(series)), index);
+        return { mpr, ...project(replacePane(state.panes, index, paneFor(series)), index) };
       }),
 
     showInstance: (instanceId) =>
@@ -324,7 +386,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
           imageIndex: Math.max(0, series.instanceIds.indexOf(instanceId)),
           instanceId,
         };
-        return { view: 'viewer', ...project(replacePane(state.panes, index, next), index) };
+        // A measurement lives on an original image: show it in the panes.
+        return { view: 'viewer', mpr: null, ...project(replacePane(state.panes, index, next), index) };
       }),
 
     setCurrentImageIndex: (index, pane) =>
@@ -379,8 +442,35 @@ export const useViewerStore = create<ViewerStore>()((set) => {
           const existing = state.panes[i];
           return existing && existing.seriesUID === uid ? existing : paneFor(findSeries(state.studies, uid));
         });
-        return { layout, ...project(panes, state.activePane < count ? state.activePane : 0) };
+        return { layout, mpr: null, ...project(panes, state.activePane < count ? state.activePane : 0) };
       }),
+
+    openMpr: (seriesInstanceUID) =>
+      set((state) => {
+        const uid = seriesInstanceUID ?? state.selectedSeriesUID;
+        const series = findSeries(state.studies, uid);
+        if (!series || selectMprUnavailableReason(state, uid) !== null) return {};
+        if (state.mpr?.seriesUID === series.seriesInstanceUID) return {};
+        return { mpr: openedMpr(series) };
+      }),
+
+    closeMpr: () => set({ mpr: null }),
+
+    setMprLoad: (load) => set((state) => (state.mpr ? { mpr: { ...state.mpr, load } } : {})),
+
+    setMprPlane: (plane, planeState) =>
+      set((state) =>
+        state.mpr && plane >= 0 && plane < state.mpr.planes.length
+          ? { mpr: { ...state.mpr, planes: state.mpr.planes.map((p, i) => (i === plane ? planeState : p)) } }
+          : {},
+      ),
+
+    setActiveMprPlane: (plane) =>
+      set((state) =>
+        state.mpr && plane !== state.mpr.activePlane && plane >= 0 && plane < state.mpr.planes.length
+          ? { mpr: { ...state.mpr, activePlane: plane } }
+          : {},
+      ),
 
     setActiveTool: (tool) => set({ activeTool: tool }),
 
@@ -402,7 +492,13 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     setError: (error) => set({ error }),
 
     resetDataset: () =>
-      set((state) => ({ ...emptyDataset, ...project(emptyPanes(state.layout), 0), intake: idleIntake, error: null })),
+      set((state) => ({
+        ...emptyDataset,
+        mpr: null,
+        ...project(emptyPanes(state.layout), 0),
+        intake: idleIntake,
+        error: null,
+      })),
 
     removeStudy: (studyInstanceUID) =>
       set((state) => {
@@ -419,6 +515,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
           studies: state.studies.filter((s) => s !== study),
           measurements: state.measurements.filter((m) => !m.instanceId || !removed.has(m.instanceId)),
           ...project(panes, state.activePane),
+          ...(state.mpr && removedSeries.has(state.mpr.seriesUID) && { mpr: null }),
           // With nothing left on screen, the viewer has nothing to show.
           ...(panes.every((p) => p.seriesUID === null) && { view: 'studies' as const }),
         };

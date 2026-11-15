@@ -15,6 +15,7 @@ export function ToolbarButton({
   badge,
   tone = 'default',
   expanded,
+  hint,
   onClick,
 }: {
   icon: LucideIcon;
@@ -27,24 +28,31 @@ export function ToolbarButton({
   tone?: 'default' | 'primary';
   /** For a button that opens a popup: whether it is open. */
   expanded?: boolean;
+  /** Why the button is disabled, shown as its tooltip (the button stays hoverable). */
+  hint?: string;
   onClick: () => void;
 }) {
   const title = shortcut ? `${label} (${shortcut})` : label;
+  // A disabled button with a hint stays hoverable so its tooltip can say why.
+  const explained = disabled && hint !== undefined;
   return (
     <button
       type="button"
-      title={title}
-      aria-label={title}
+      title={explained ? `${title}: ${hint}` : title}
+      aria-label={explained ? `${title}. ${hint}` : title}
+      aria-disabled={explained || undefined}
       aria-pressed={pressed}
       aria-expanded={expanded}
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
-      disabled={disabled}
-      onClick={onClick}
+      disabled={disabled && !explained}
+      onClick={explained ? undefined : onClick}
       className={cn(
         'relative flex h-full min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-1.5 transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
-        'disabled:pointer-events-none disabled:opacity-40 @max-[68rem]:min-w-0 @max-[68rem]:px-1 @max-[58rem]:min-w-10',
-        pressed
+        'disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 @max-[68rem]:min-w-0 @max-[68rem]:px-1 @max-[58rem]:min-w-10',
+        explained
+          ? 'text-fg-muted'
+          : pressed
           ? 'bg-accent-soft text-accent ring-1 ring-accent/40 ring-inset'
           : tone === 'primary'
             ? 'text-accent hover:bg-accent-soft'
