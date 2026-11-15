@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from 'lucide-react';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
-import { formatDicomDate, formatDicomTime } from '@/lib/dicom/format';
+import { formatDicomDate, formatDicomDateShort, formatDicomTime, formatDicomTimeShort } from '@/lib/dicom/format';
 import type { StudyRow, StudySort, StudySortKey } from '@/lib/studyList';
 
 const COLUMNS: { key: StudySortKey; label: string; numeric?: boolean; className?: string }[] = [
@@ -19,6 +19,27 @@ const COLUMNS: { key: StudySortKey; label: string; numeric?: boolean; className?
 ];
 
 const Missing = () => <span className="text-fg-faint">—</span>;
+
+/** Study date over its time ("07-Nov-2026" / "15:42"); the full value, seconds included, on hover. */
+function StudyDate({ row }: { row: StudyRow }) {
+  const date = formatDicomDateShort(row.studyDate);
+  if (!date) return <Missing />;
+  const isoDate = formatDicomDate(row.studyDate);
+  const fullTime = formatDicomTime(row.studyTime);
+  const iso = isoDate && /^\d{4}-\d{2}-\d{2}$/.test(isoDate) ? isoDate : undefined;
+  const isoTime = fullTime && /^\d{2}:\d{2}(:\d{2})?$/.test(fullTime) ? fullTime : undefined;
+  const time = formatDicomTimeShort(row.studyTime);
+  return (
+    <time
+      dateTime={iso && (isoTime ? `${iso}T${isoTime}` : iso)}
+      title={[isoDate, fullTime].filter(Boolean).join(' ')}
+      className="block whitespace-nowrap tabular-nums"
+    >
+      <span className="block text-fg">{date}</span>{' '}
+      {time && <span className="mt-0.5 block text-xs text-fg-faint">{time}</span>}
+    </time>
+  );
+}
 
 function SortHeader({
   column,
@@ -140,7 +161,6 @@ export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisable
             </tr>
           ) : (
             rows.map((row) => {
-              const date = [formatDicomDate(row.studyDate), formatDicomTime(row.studyTime)].filter(Boolean).join(' ');
               return (
                 <tr
                   key={row.key}
@@ -154,7 +174,9 @@ export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisable
                     <span className="font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
                   </Cell>
                   <Cell>{row.patientID ?? <Missing />}</Cell>
-                  <Cell>{date ? <span className="tabular-nums">{date}</span> : <Missing />}</Cell>
+                  <Cell>
+                    <StudyDate row={row} />
+                  </Cell>
                   <Cell>
                     {row.modalities.length > 0 ? (
                       <span className="flex flex-wrap gap-1">

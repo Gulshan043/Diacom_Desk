@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatDicomDate,
   formatDicomTime,
+  formatDicomTimeShort,
   formatNumber,
   formatNumberList,
   formatDicomDateShort,
@@ -53,6 +54,13 @@ describe('formatDicomTime', () => {
     ['14:23:05', '14:23:05'],
   ])('formats %j as %j', (input, expected) => {
     expect(formatDicomTime(input)).toBe(expected);
+  });
+
+  it('drops the seconds in the short form', () => {
+    expect(formatDicomTimeShort('154255.123')).toBe('15:42');
+    expect(formatDicomTimeShort('1542')).toBe('15:42');
+    expect(formatDicomTimeShort('late')).toBe('late');
+    expect(formatDicomTimeShort(null)).toBeNull();
   });
 });
 

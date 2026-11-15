@@ -45,6 +45,12 @@ export function formatDicomTime(value: string | null): string | null {
   return [hours, minutes ?? '00', seconds].filter(Boolean).join(':');
 }
 
+/** Time (TM) as `HH:MM`, for lists where seconds are noise. Unrecognised values are kept as stored. */
+export function formatDicomTimeShort(value: string | null): string | null {
+  const time = formatDicomTime(value);
+  return time && /^\d{2}:\d{2}(:\d{2})?$/.test(time) ? time.slice(0, 5) : time;
+}
+
 /** Patient Sex (CS) code to a readable label. */
 export function formatPatientSex(value: string | null): string | null {
   if (!value) return null;
