@@ -9,6 +9,9 @@
  * - A failed attempt is forgotten so the caller can retry.
  */
 
+// Type-only Cornerstone import inside: safe to load statically.
+import { outlineToolCursors } from './cursors';
+
 export interface CornerstoneEnvironment {
   /** 'cpu' when WebGL is unavailable and Cornerstone fell back to CPU rendering. */
   backend: 'gpu' | 'cpu';
@@ -72,6 +75,8 @@ async function initialise(): Promise<CornerstoneEnvironment> {
 
   // Tools: global input and annotation event listeners.
   tools.init();
+  // White cursors with a dark outline, visible on dark and bright anatomy alike.
+  outlineToolCursors(tools.cursors);
 
   let capabilities: ReturnType<typeof core.getRenderingCapabilities> | null = null;
   try {
