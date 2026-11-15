@@ -25,6 +25,11 @@ export function imageIdForFile(fileId: string): string {
   return imageId;
 }
 
+/** The image id of a file already handed to the loader, without registering it. */
+export function registeredImageId(fileId: string): string | undefined {
+  return imageIdByFileId.get(fileId);
+}
+
 /** The file behind a `dicomfile:` image id registered by imageIdForFile. */
 export function fileIdForImageId(imageId: string): string | undefined {
   for (const [fileId, id] of imageIdByFileId) {

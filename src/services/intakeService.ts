@@ -1,4 +1,5 @@
 import { releaseAllImages } from '@/lib/cornerstone/imageIds';
+import { clearImageLoadFailures } from '@/lib/cornerstone/loadProgress';
 import { clearThumbnails } from '@/lib/cornerstone/thumbnails';
 import { fileRegistry } from '@/lib/intake/fileRegistry';
 import { pickFiles } from '@/lib/intake/pickFiles';
@@ -79,5 +80,6 @@ export function clearDataset(): void {
   useViewerStore.getState().resetDataset();
   clearThumbnails();
   releaseAllImages();
+  clearImageLoadFailures();
   fileRegistry.clear();
 }

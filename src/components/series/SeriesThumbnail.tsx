@@ -7,7 +7,7 @@ import { useViewerStore } from '@/store/viewerStore';
 import type { DicomSeries } from '@/types/dicom';
 
 /** Rendered size in CSS pixels; the preview scales to its box. */
-const SIZE = 128;
+const SIZE = 224;
 
 type ThumbnailState = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error' };
 
@@ -34,7 +34,7 @@ export function SeriesThumbnail({ series }: { series: DicomSeries }) {
   }, [engineReady, fileId]);
 
   return (
-    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-black">
+    <div className="relative flex aspect-[5/4] w-full items-center justify-center overflow-hidden rounded bg-black">
       {state.status === 'ready' && (
         // A data URL rendered in the browser; next/image adds nothing here.
         // eslint-disable-next-line @next/next/no-img-element

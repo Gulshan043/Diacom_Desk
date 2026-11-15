@@ -48,7 +48,8 @@ const dotTone = {
   pending: 'bg-fg-faint',
 } as const;
 
-export function EngineStatusBadge() {
+/** `compact` drops the "Renderer" label, for narrow columns. */
+export function EngineStatusBadge({ compact = false }: { compact?: boolean }) {
   const engine = useViewerStore((s) => s.engine);
   const view = describe(engine);
   const isFailed = engine.status === 'failed';
@@ -72,7 +73,7 @@ export function EngineStatusBadge() {
       ) : (
         <span aria-hidden className={cn('size-1.5 rounded-full', dotTone[view.tone])} />
       )}
-      <span className="max-sm:hidden">Renderer</span>
+      <span className={cn('max-sm:hidden', compact && 'hidden')}>Renderer</span>
       <span className="text-fg">{view.label}</span>
     </button>
   );

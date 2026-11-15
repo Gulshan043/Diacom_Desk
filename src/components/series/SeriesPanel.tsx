@@ -1,106 +1,136 @@
 'use client';
 
-import { PanelLeftClose } from 'lucide-react';
+import { Layers, PanelLeftClose, Ruler } from 'lucide-react';
 import { memo, useCallback } from 'react';
 import { EngineStatusBadge } from '@/components/app/EngineStatusBadge';
 import { Logo } from '@/components/app/Logo';
 import { IconButton } from '@/components/ui/Button';
+import { useSeriesLoadProgress } from '@/hooks/useSeriesLoadProgress';
 import { cn } from '@/lib/cn';
-import { formatDicomDate, formatDicomTime, formatPatientAge, formatPatientSex, formatPersonName } from '@/lib/dicom/format';
+import { formatDicomDateShort } from '@/lib/dicom/format';
 import { plural } from '@/lib/path';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 import type { DicomSeries, DicomStudy } from '@/types/dicom';
 import { SeriesThumbnail } from './SeriesThumbnail';
 
-const SeriesItem = memo(function SeriesItem({
+/** Accessible name of a series card; the browser tests find series by it. */
+export function seriesCardLabel(series: DicomSeries): string {
+  return [
+    series.seriesDescription ?? 'Untitled series',
+    series.seriesNumber !== null && `series ${series.seriesNumber}`,
+    series.modality,
+    plural(series.instanceIds.length, 'image'),
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** Images of the displayed series still being decoded in the background. */
+function LoadingBar({ settled, total }: { settled: number; total: number }) {
+  return (
+    <div className="absolute inset-x-1.5 bottom-1.5 flex flex-col gap-1">
+      <span className="flex w-fit items-center gap-1 rounded-full bg-black/70 px-1.5 py-px text-[10px] text-fg">
+        <span aria-hidden className="size-1.5 animate-pulse rounded-full bg-accent" />
+        Loading
+      </span>
+      <span className="h-1 overflow-hidden rounded-full bg-white/15">
+        <span className="block h-full rounded-full bg-accent" style={{ width: `${(settled / total) * 100}%` }} />
+      </span>
+    </div>
+  );
+}
+
+const SeriesCard = memo(function SeriesCard({
   series,
   selected,
+  measurementCount,
   onSelect,
 }: {
   series: DicomSeries;
   selected: boolean;
+  measurementCount: number;
   onSelect: (seriesInstanceUID: string) => void;
 }) {
-  const meta = [series.seriesNumber !== null && `#${series.seriesNumber}`, series.modality].filter(Boolean).join(' · ');
+  const progress = useSeriesLoadProgress(series);
+  const settled = progress.loaded + progress.failed;
+  // Only the displayed series is prefetched, so only it is ever "loading".
+  const isLoading = selected && settled < progress.total;
+
   return (
     <li>
       <button
         type="button"
         aria-pressed={selected}
+        aria-label={seriesCardLabel(series)}
+        title={series.seriesDescription ?? undefined}
         onClick={() => onSelect(series.seriesInstanceUID)}
         className={cn(
-          'group flex w-full flex-col overflow-hidden rounded-md border text-left transition-colors',
+          'flex w-full flex-col gap-1.5 rounded-md border-2 p-1.5 text-left transition-colors',
           'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent',
-          selected ? 'border-accent bg-accent-soft' : 'border-line bg-sunken hover:border-line-strong',
+          selected ? 'border-accent bg-raised' : 'border-line bg-raised/50 hover:border-line-strong hover:bg-raised',
         )}
       >
-        <SeriesThumbnail series={series} />
-        <span className="block min-w-0 border-t border-line px-2 py-1.5">
-          <span
-            className={cn('line-clamp-2 text-xs leading-4 break-words', selected ? 'text-fg' : 'text-fg/90')}
-            title={series.seriesDescription ?? undefined}
-          >
+        <span className="px-0.5">
+          <span className="block truncate text-[13px] leading-5 font-semibold text-fg">
             {series.seriesDescription ?? 'Untitled series'}
           </span>
-          <span className="mt-0.5 flex items-center justify-between gap-1 text-[11px] text-fg-muted tabular-nums">
-            {meta && <span className="truncate">{meta}</span>}
-            <span className="shrink-0 text-fg-faint">{plural(series.instanceIds.length, 'image')}</span>
+          <span className="flex items-center gap-2 text-[11px] text-fg-muted tabular-nums">
+            {series.modality && <span className="text-xs font-semibold text-accent">{series.modality}</span>}
+            {series.seriesNumber !== null && <span>S:{series.seriesNumber}</span>}
+            <span className="flex items-center gap-0.5" title="Images loaded / images in the series">
+              <Layers aria-hidden className="size-3" strokeWidth={1.75} />
+              {progress.loaded}/{progress.total}
+            </span>
+            {measurementCount > 0 && (
+              <span className="flex items-center gap-0.5" title="Measurements in this series">
+                <Ruler aria-hidden className="size-3" strokeWidth={1.75} />
+                {measurementCount}
+              </span>
+            )}
           </span>
+        </span>
+        <span className="relative block">
+          <SeriesThumbnail series={series} />
+          {isLoading && <LoadingBar settled={settled} total={progress.total} />}
         </span>
       </button>
     </li>
   );
 });
 
-function StudySummary({ study }: { study: DicomStudy }) {
-  // Sex and age are per instance; the study's first image speaks for it.
-  const first = useViewerStore((s) => {
-    const id = study.series[0]?.instanceIds[0];
-    return id ? s.instances[id]?.metadata : undefined;
-  });
-  const demographics = [formatPatientSex(first?.patientSex ?? null), formatPatientAge(first?.patientAge ?? null)]
-    .filter(Boolean)
-    .join(', ');
-  const when = [formatDicomDate(study.studyDate), formatDicomTime(study.studyTime)].filter(Boolean).join(' ');
-
+function StudyHeader({ study }: { study: DicomStudy }) {
+  const imageCount = study.series.reduce((n, s) => n + s.instanceIds.length, 0);
   return (
-    <div className="border-b border-line px-4 py-3">
-      <p className="truncate text-sm font-semibold text-fg">{formatPersonName(study.patientName) ?? 'Unknown patient'}</p>
-      <div className="mt-1 space-y-0.5 text-[11px] leading-4 text-fg-muted">
-        {study.patientID && (
-          <p className="truncate">
-            <span className="text-fg-faint">ID</span> {study.patientID}
-          </p>
-        )}
-        {demographics && <p className="truncate">{demographics}</p>}
-        {when && <p className="truncate">{when}</p>}
-      </div>
-      <p className="mt-1.5 truncate text-xs text-fg/90">{study.studyDescription ?? 'No study description'}</p>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {study.modalities.map((modality) => (
-          <span key={modality} className="rounded bg-raised px-1.5 py-px text-[10px] font-semibold tracking-wide text-fg-muted">
-            {modality}
-          </span>
-        ))}
-        <span className="text-[11px] text-fg-faint">{plural(study.series.length, 'series', 'series')}</span>
-      </div>
+    <div className="border-b border-line px-3 py-2.5">
+      <p className="truncate text-sm leading-5 font-semibold text-fg" title={study.studyDescription ?? undefined}>
+        {study.studyDescription ?? 'Untitled study'}
+      </p>
+      <p className="mt-0.5 flex items-center gap-2 text-[11px] text-fg-muted tabular-nums">
+        <span className="text-xs font-semibold text-accent">{study.modalities.join('/') || '—'}</span>
+        {study.studyDate && <span>{formatDicomDateShort(study.studyDate)}</span>}
+        <span title={plural(imageCount, 'image')}>{imageCount}</span>
+      </p>
     </div>
   );
 }
 
 /**
- * Left column of the viewer: the logo, a summary of the open study and its
- * series as image previews. Other loaded studies are opened from the study list.
+ * Left column of the viewer: the logo, the open study, its measurement count
+ * and its series as cards with previews and live loading progress. Other
+ * loaded studies are opened from the study list.
  */
 export function SeriesPanel() {
   const study = useViewerStore((s) => {
     const series = selectSelectedSeries(s);
     return series ? s.studies.find((st) => st.studyInstanceUID === series.studyInstanceUID) : undefined;
   });
+  const measurements = useViewerStore((s) => s.measurements);
+  const instances = useViewerStore((s) => s.instances);
   const otherStudies = useViewerStore((s) => s.studies.length - 1);
   const selectedSeriesUID = useViewerStore((s) => s.selectedSeriesUID);
   const selectSeries = useViewerStore((s) => s.selectSeries);
   const setOpen = useViewerStore((s) => s.setSeriesPanelOpen);
+  const setMetadataPanelOpen = useViewerStore((s) => s.setMetadataPanelOpen);
   const showStudyList = useViewerStore((s) => s.showStudyList);
 
   // On small screens the panel overlays the image: close it once a series is chosen.
@@ -112,27 +142,40 @@ export function SeriesPanel() {
     [selectSeries, setOpen],
   );
 
+  const countBySeries = new Map<string, number>();
+  for (const measurement of measurements) {
+    const seriesUID = measurement.instanceId ? instances[measurement.instanceId]?.metadata.seriesInstanceUID : undefined;
+    if (seriesUID) countBySeries.set(seriesUID, (countBySeries.get(seriesUID) ?? 0) + 1);
+  }
+  const studyMeasurements = study?.series.reduce((n, s) => n + (countBySeries.get(s.seriesInstanceUID) ?? 0), 0) ?? 0;
+
   return (
     <aside
       aria-label="Studies and series"
-      className="flex w-72 shrink-0 flex-col border-r border-line bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl max-lg:shadow-black/60"
+      className="flex w-48 shrink-0 flex-col border-r border-line bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl max-lg:shadow-black/60"
     >
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pr-2 pl-4">
+      <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pr-2 pl-3">
         <Logo />
         <IconButton icon={PanelLeftClose} label="Hide series panel" onClick={() => setOpen(false)} />
       </div>
-      {study && <StudySummary study={study} />}
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-3">
-        <h2 className="mb-2 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">
-          Series <span className="pl-1 text-fg-faint tabular-nums">{study?.series.length ?? 0}</span>
-        </h2>
+      {study && <StudyHeader study={study} />}
+      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+        <button
+          type="button"
+          onClick={() => setMetadataPanelOpen(true)}
+          aria-label={`Measurements in this study: ${studyMeasurements}. Show the metadata panel`}
+          className="mb-2 flex w-full items-center rounded-md border border-accent/40 px-2.5 py-2 text-left text-[13px] text-fg hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          Measurements: <span className="pl-1 tabular-nums">{studyMeasurements}</span>
+        </button>
         {study && (
-          <ul className="grid grid-cols-2 gap-2">
+          <ul aria-label="Series" className="space-y-2">
             {study.series.map((series) => (
-              <SeriesItem
+              <SeriesCard
                 key={series.seriesInstanceUID}
                 series={series}
                 selected={series.seriesInstanceUID === selectedSeriesUID}
+                measurementCount={countBySeries.get(series.seriesInstanceUID) ?? 0}
                 onSelect={onSelect}
               />
             ))}
@@ -146,12 +189,12 @@ export function SeriesPanel() {
             onClick={showStudyList}
             className="truncate rounded text-[11px] text-fg-muted underline-offset-2 hover:text-fg hover:underline focus-visible:outline-2 focus-visible:outline-accent"
           >
-            {plural(otherStudies, 'other study', 'other studies')} loaded
+            {plural(otherStudies, 'more study', 'more studies')}
           </button>
         ) : (
           <span />
         )}
-        <EngineStatusBadge />
+        <EngineStatusBadge compact />
       </div>
     </aside>
   );

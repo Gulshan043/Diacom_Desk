@@ -10,15 +10,12 @@ import {
   overlay,
   sliceSlider,
   sampleFiles,
+  seriesButton,
   studyRow,
   viewport,
   viewportPoint,
   windowLevel,
 } from './helpers';
-
-/** A series button: its accessible name is the description, then "#<series number>". */
-const seriesButton = (description: string) =>
-  new RegExp(`^${description.replace(/[.()]/g, (c) => `\\${c}`)}\\s*#`);
 
 test.describe('DICOM Desk main workflow', () => {
   // Collected for every test: the CSP must not block anything the app needs.
@@ -64,10 +61,14 @@ test.describe('DICOM Desk main workflow', () => {
     // The series column shows the open study; the others are a click away.
     await expect(sidebar.getByRole('button', { name: seriesButton('Decode fallback') })).toBeVisible();
     await expect(sidebar.getByRole('button', { name: seriesButton('Axial 2.5 mm') })).toHaveCount(0);
-    await expect(sidebar.getByRole('button', { name: '2 other studies loaded' })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: '2 more studies' })).toBeVisible();
     // Its first image cannot be decoded, so image 2 is shown.
     await expectSeriesShown(page, 'Decode fallback');
     await expect(overlay(page)).toContainText('Im 2 / 3');
+    // The undecodable image settles as failed: loading finishes at 2 of 3.
+    const fallbackCard = sidebar.getByRole('button', { name: seriesButton('Decode fallback') });
+    await expect(fallbackCard).toContainText('2/3');
+    await expect(fallbackCard.getByText('Loading')).toHaveCount(0);
     await expect(page.getByText('1 image could not be decoded and was skipped.')).toBeVisible();
 
     await page.getByRole('button', { name: /^Import report/ }).click();
@@ -101,6 +102,11 @@ test.describe('DICOM Desk main workflow', () => {
     await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
     await expectSeriesShown(page, 'Axial 2.5 mm');
     await expect(counter(page)).toHaveText(/1 \/ 48/);
+
+    // The displayed series loads completely in the background; its card counts cached images.
+    const card = page.getByRole('button', { name: seriesButton('Axial 2.5 mm') });
+    await expect(card).toContainText('48/48');
+    await expect(card.getByText('Loading')).toHaveCount(0);
 
     const centre = await viewport(page).boundingBox();
     await page.mouse.move(centre!.x + centre!.width / 2, centre!.y + centre!.height / 2);
@@ -211,6 +217,7 @@ test.describe('DICOM Desk main workflow', () => {
     // Centre of the ellipse first, then drag outwards.
     await dragOnViewport(page, { dx: -110, dy: -15 }, { dx: -75, dy: 20 });
     await expect(list.getByText(/^Mean -8\d\d\.\d HU$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Measurements in this study: 3\./ })).toBeVisible();
     await expect(measurements).toHaveText(/Measurements\s*3/);
 
     // Measurements stay with their image.

@@ -42,7 +42,7 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 ### Studies, series and the viewport
 
 - Images are grouped by Study and Series Instance UID. Each series is ordered **by slice position along its normal**, following the scanner's instance numbering for direction. If positions are missing or the slices are not parallel, ordering falls back to instance number, then file name.
-- **Layout:** the viewer has an icon toolbar across the top of the image. The left column holds the logo, a summary of the open study (patient, ID, sex and age, date and time, description, modalities) and its series as image previews of the middle slice, with series number, modality and image count. Other loaded studies are opened from the study list.
+- **Layout:** the viewer has an icon toolbar across the top of the image. The left column holds the logo; the open study (description, modalities, date and image count); a **Measurements** count for the study, which opens the metadata panel; and the series as cards with a preview of the middle slice, modality, series number, images loaded out of the total, and measurement count. Other loaded studies are opened from the study list.
 - Opening a study shows its first series in a Cornerstone3D **stack viewport**, and the series column switches between series. If the first image cannot be decoded, the next ones are tried, so the **first valid image** is shown, with a notice saying how many were skipped.
 - **Overlays:**
   - Patient details (name, ID, sex and age) and study date.
@@ -53,7 +53,7 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 - **Decoding:** uncompressed images (Implicit/Explicit VR, little and big endian) and compressed ones (JPEG, JPEG-LS, JPEG 2000, HTJ2K, RLE, JPEG XL) are decoded in web workers, using Cornerstone's WASM codecs where needed. JPEG 2000 and JPEG-LS decoding is verified pixel for pixel in the browser tests.
 - A **slice scrollbar** on the right edge of the viewport shows the position in the stack: drag its thumb or click the track to jump, or use its arrows.
 - Loading and error states are shown in the viewport. The badge at the bottom of the series column shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
-- **Prefetch:** neighbouring slices load in the background (more in the scroll direction). The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
+- **Prefetch:** the whole displayed series loads in the background, nearest images first, and its card in the series column shows a live *Loading* bar. The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
 
 ### Tools
 
@@ -137,7 +137,7 @@ Use **Upload folder** on `sample-data/synthetic` (or on a folder of your own stu
 
 ## Testing
 
-**Unit tests (Vitest, 153 tests)** cover the pure logic:
+**Unit tests (Vitest, 154 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
@@ -149,7 +149,8 @@ Use **Upload folder** on `sample-data/synthetic` (or on a folder of your own stu
 
 - The empty study list with its upload options, and the security policy.
 - Uploading the whole synthetic folder: 3 studies in the list (with every series counted), 148 images, and the 9 rejected files with their reasons.
-- Slice navigation with the wheel, keyboard, slice scrollbar and the Stack Scroll tool.
+- Slice navigation with the wheel, keyboard, slice scrollbar and the Stack Scroll tool, and the series card reaching 48/48 images loaded.
+- An undecodable image counted as settled, so its series finishes loading at 2 of 3.
 - Window/level, zoom, invert and reset.
 - Opening the metadata panel from the toolbar, then length, angle and ROI measurements: listing, persistence across slices, and deletion.
 - JPEG 2000 and JPEG-LS decoding.

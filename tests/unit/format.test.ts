@@ -5,6 +5,7 @@ import {
   formatDicomTime,
   formatNumber,
   formatNumberList,
+  formatDicomDateShort,
   formatPatientAge,
   formatPatientSex,
   formatPersonName,
@@ -74,6 +75,13 @@ describe('number and size formatting', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB');
     expect(formatBytes(250 * 1024 * 1024)).toBe('250 MB');
+  });
+
+  it('formats dates with a month name', () => {
+    expect(formatDicomDateShort('20240315')).toBe('15-Mar-2024');
+    expect(formatDicomDateShort('2026.11.01')).toBe('01-Nov-2026');
+    expect(formatDicomDateShort('20241315')).toBe('20241315');
+    expect(formatDicomDateShort(null)).toBeNull();
   });
 
   it('reads patient age strings', () => {

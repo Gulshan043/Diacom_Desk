@@ -177,9 +177,9 @@ export class StackViewportController {
       await this.viewport.setStack(imageIds, index);
     });
     if (result) {
-      // Load neighbouring slices in the background (more in the scroll
-      // direction) so scrolling does not wait on decoding. Idempotent.
-      requireCornerstone().tools.utilities.stackContextPrefetch.enable(this.element);
+      // Load the whole series in the background, nearest images first, so
+      // scrolling does not wait on decoding. Idempotent.
+      requireCornerstone().tools.utilities.stackPrefetch.enable(this.element);
     }
     return result;
   }
@@ -244,7 +244,7 @@ export class StackViewportController {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    requireCornerstone().tools.utilities.stackContextPrefetch.disable(this.element);
+    requireCornerstone().tools.utilities.stackPrefetch.disable(this.element);
     this.engine.destroy();
   }
 }

@@ -24,6 +24,10 @@ export async function chooseFiles(page: Page, paths: string | string[], { folder
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 }
 
+/** A series card's accessible name: "<description>, series <n>, <modality>, <n> images". */
+export const seriesButton = (description: string): RegExp =>
+  new RegExp(`^${description.replace(/[.()]/g, (c) => `\\${c}`)},`);
+
 /** A study list row, matched by its patient name. */
 export const studyRow = (page: Page, patient: string): Locator =>
   page.getByRole('row', { name: new RegExp(`^Open study: ${patient}`) });

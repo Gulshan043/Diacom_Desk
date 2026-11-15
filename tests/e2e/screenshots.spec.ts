@@ -7,6 +7,7 @@ import {
   openApp,
   openStudyRow,
   overlay,
+  seriesButton,
   viewportPoint,
 } from './helpers';
 
@@ -46,7 +47,7 @@ test('study list after uploading a folder', async ({ page }) => {
 test('viewer with measurements', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
-  await openSeries(page, 'PHANTOM, ALPHA', /^Axial 2\.5 mm\s*#/);
+  await openSeries(page, 'PHANTOM, ALPHA', seriesButton('Axial 2.5 mm'));
   await expectSeriesShown(page, 'Axial 2.5 mm');
   for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
   await expect(overlay(page)).toContainText('Loc 60 mm');
@@ -71,7 +72,7 @@ test('viewer with measurements', async ({ page }) => {
 test('window/level, zoom and the MR phantom', async ({ page }) => {
   await openApp(page);
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
-  await openSeries(page, 'PHANTOM, BETA', /^T1 axial\s*#/);
+  await openSeries(page, 'PHANTOM, BETA', seriesButton('T1 axial'));
   await expectSeriesShown(page, 'T1 axial');
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
   await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 60 }, 'right');
@@ -96,7 +97,7 @@ test('small screen', async ({ page }) => {
   await chooseFiles(page, SAMPLE_DATA, { folder: true });
   await openStudyRow(page, 'PHANTOM, ALPHA');
   await page.getByRole('button', { name: 'Show series panel' }).click();
-  await page.getByRole('button', { name: /^Axial 2\.5 mm\s*#/ }).click();
+  await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
   await expectSeriesShown(page, 'Axial 2.5 mm');
   for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
   await settle(page);

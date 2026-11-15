@@ -51,6 +51,17 @@ export function formatPatientSex(value: string | null): string | null {
   return ({ M: 'Male', F: 'Female', O: 'Other' } as Record<string, string>)[value] ?? value;
 }
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** DICOM date (DA) as "15-Mar-2024", unambiguous in every locale. Invalid dates are kept as stored. */
+export function formatDicomDateShort(value: string | null): string | null {
+  if (!value) return null;
+  const match = /^(\d{4})\.?(\d{2})\.?(\d{2})$/.exec(value.trim());
+  const month = match ? MONTHS[Number(match[2]) - 1] : undefined;
+  if (!match || !month || Number(match[3]) < 1 || Number(match[3]) > 31) return value;
+  return `${match[3]}-${month}-${match[1]}`;
+}
+
 const AGE_UNITS: Record<string, string> = { D: 'day', W: 'week', M: 'month', Y: 'year' };
 
 /** Patient's Age (AS, "045Y") to a readable label ("45 years"). Other values are kept as stored. */
