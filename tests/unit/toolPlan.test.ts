@@ -18,7 +18,7 @@ describe('planToolBindings', () => {
 
   it.each(PRIMARY_TOOLS)('keeps the fixed bindings when %s is selected', (primary) => {
     const plan = planToolBindings(primary);
-    expect(plan.StackScroll).toEqual(['Wheel']);
+    expect(plan.StackScroll).toEqual(primary === 'StackScroll' ? ['Primary', 'Wheel'] : ['Wheel']);
     expect(plan.Zoom).toContain('Secondary');
     expect(plan.Pan).toContain('Auxiliary');
   });
@@ -47,10 +47,17 @@ describe('planToolBindings', () => {
     expect(plan.Pan).toEqual(['Auxiliary']);
   });
 
+  it('lets Stack Scroll take the left button and keep the wheel', () => {
+    const plan = planToolBindings('StackScroll');
+    expect(plan.StackScroll).toEqual(['Primary', 'Wheel']);
+    expect(plan.WindowLevel).toEqual([]);
+  });
+
   it('recognises primary and measurement tools', () => {
     expect(isPrimaryTool('Pan')).toBe(true);
     expect(isPrimaryTool('Length')).toBe(true);
-    expect(isPrimaryTool('StackScroll')).toBe(false);
+    expect(isPrimaryTool('StackScroll')).toBe(true);
+    expect(isPrimaryTool('Probe')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
@@ -61,6 +68,7 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'w' })).toEqual({ type: 'tool', tool: 'WindowLevel' });
     expect(commandForKey({ key: 'Z' })).toEqual({ type: 'tool', tool: 'Zoom' });
     expect(commandForKey({ key: 'p' })).toEqual({ type: 'tool', tool: 'Pan' });
+    expect(commandForKey({ key: 's' })).toEqual({ type: 'tool', tool: 'StackScroll' });
     expect(commandForKey({ key: 'l' })).toEqual({ type: 'tool', tool: 'Length' });
     expect(commandForKey({ key: 'a' })).toEqual({ type: 'tool', tool: 'Angle' });
     expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });

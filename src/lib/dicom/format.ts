@@ -51,6 +51,18 @@ export function formatPatientSex(value: string | null): string | null {
   return ({ M: 'Male', F: 'Female', O: 'Other' } as Record<string, string>)[value] ?? value;
 }
 
+const AGE_UNITS: Record<string, string> = { D: 'day', W: 'week', M: 'month', Y: 'year' };
+
+/** Patient's Age (AS, "045Y") to a readable label ("45 years"). Other values are kept as stored. */
+export function formatPatientAge(value: string | null): string | null {
+  const trimmed = value?.trim();
+  if (!trimmed) return null;
+  const match = /^(\d{3})([DWMY])$/i.exec(trimmed);
+  if (!match) return trimmed;
+  const count = Number(match[1]);
+  return `${count} ${AGE_UNITS[match[2]!.toUpperCase()]}${count === 1 ? '' : 's'}`;
+}
+
 /** Numbers without trailing float noise: 0.48828125 -> "0.488", 512 -> "512". */
 export function formatNumber(value: number | null, maxFractionDigits = 3): string | null {
   if (value === null || !Number.isFinite(value)) return null;

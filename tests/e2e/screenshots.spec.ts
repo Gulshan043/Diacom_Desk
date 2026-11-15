@@ -28,9 +28,9 @@ async function openSeries(page: Page, patient: string, series: RegExp) {
 
 test.use({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 
-test('study list with the built-in sample', async ({ page }) => {
+test('empty study list with the upload options', async ({ page }) => {
   await openApp(page);
-  await expect(page.getByRole('row', { name: /^Open study: PHANTOM, ALPHA/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
   await settle(page);
   await page.screenshot({ path: `${OUT}/study-list-start.png` });
 });
@@ -51,6 +51,8 @@ test('viewer with measurements', async ({ page }) => {
   for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
   await expect(overlay(page)).toContainText('Loc 60 mm');
 
+  // Show the measurements list too.
+  await page.getByRole('button', { name: 'Show metadata panel' }).click();
   await page.keyboard.press('l');
   await dragOnViewport(page, { dx: -150, dy: -175 }, { dx: 150, dy: -175 });
   await page.keyboard.press('a');

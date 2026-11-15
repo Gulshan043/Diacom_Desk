@@ -1,6 +1,6 @@
 # DICOM Desk
 
-A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. Open a folder of CT or MR images and DICOM Desk lists the studies it found, sorts each into series, displays them in a stack viewport, and provides window/level, zoom, pan, invert, length, angle and elliptical ROI tools. A synthetic chest CT is built in, so there is something to open straight away.
+A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. Open a folder of CT or MR images and DICOM Desk lists the studies it found, sorts each into series, displays them in a stack viewport, and provides window/level, zoom, pan, invert, length, angle and elliptical ROI tools.
 
 > **Educational portfolio project. Not a medical device.** DICOM Desk has not been clinically validated and must not be used for diagnosis, treatment or any other clinical decision.
 
@@ -25,9 +25,8 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 ### Study list
 
 - The home screen lists every study: patient, patient ID, study date, modalities, description, accession, and series and image counts. Sort by any column (newest first by default), and search by patient, ID, description, accession or modality.
-- A **built-in sample study**, the synthetic chest CT phantom, is listed with a "Sample" badge. Opening it fetches its files from the app's own origin and imports them like any other files, so the security policy is unchanged and nothing is uploaded.
-- Below the list, **Upload DICOM** and **Upload folder** add more studies. Imported studies appear in the list, and a notice links to the import report when files could not be loaded.
-- Click a study (or press Enter) to open it in the viewer. **Study list** in the viewer header returns here, and reopening a study returns to the series you were looking at.
+- Studies come only from your own files. Below the list, **Upload DICOM** and **Upload folder** add more studies. Imported studies appear in the list, and a notice links to the import report when files could not be loaded.
+- Click a study (or press Enter) to open it in the viewer. **Studies** in the viewer toolbar returns here, and reopening a study returns to the series you were looking at.
 
 ### Opening files
 
@@ -43,33 +42,36 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 ### Studies, series and the viewport
 
 - Images are grouped by Study and Series Instance UID. Each series is ordered **by slice position along its normal**, following the scanner's instance numbering for direction. If positions are missing or the slices are not parallel, ordering falls back to instance number, then file name.
-- The left sidebar shows each study (patient, ID, date, description, modalities) and its series, with a thumbnail of the middle image and an image count.
-- Opening a study shows its first series in a Cornerstone3D **stack viewport**, and the sidebar switches between series. If the first image cannot be decoded, the next ones are tried, so the **first valid image** is shown, with a notice saying how many were skipped.
+- **Layout:** the viewer has an icon toolbar across the top of the image. The left column holds the logo, a summary of the open study (patient, ID, sex and age, date and time, description, modalities) and its series as image previews of the middle slice, with series number, modality and image count. Other loaded studies are opened from the study list.
+- Opening a study shows its first series in a Cornerstone3D **stack viewport**, and the series column switches between series. If the first image cannot be decoded, the next ones are tried, so the **first valid image** is shown, with a notice saying how many were skipped.
 - **Overlays:**
-  - Patient and study details.
-  - The series.
-  - Image *n* of *N*, with slice location and thickness.
+  - Patient details (name, ID, sex and age) and study date.
+  - The series, study description and protocol.
+  - Image *n* of *N*, with slice location, thickness and kVp.
   - Live window/level, zoom, matrix size and pixel spacing.
   - Orientation markers (radiological convention) derived from Image Orientation (Patient).
 - **Decoding:** uncompressed images (Implicit/Explicit VR, little and big endian) and compressed ones (JPEG, JPEG-LS, JPEG 2000, HTJ2K, RLE, JPEG XL) are decoded in web workers, using Cornerstone's WASM codecs where needed. JPEG 2000 and JPEG-LS decoding is verified pixel for pixel in the browser tests.
-- Loading and error states are shown in the viewport. The header shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
+- A **slice scrollbar** on the right edge of the viewport shows the position in the stack: drag its thumb or click the track to jump, or use its arrows.
+- Loading and error states are shown in the viewport. The badge at the bottom of the series column shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
 - **Prefetch:** neighbouring slices load in the background (more in the scroll direction). The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
 
 ### Tools
 
 | Tool | Toolbar | Key | Notes |
 | --- | --- | --- | --- |
-| Window/Level | W/L | W | Drag horizontally for width, vertically for level |
+| Window/Level | Window Level | W | Drag horizontally for width, vertically for level |
 | Zoom | Zoom | Z | Also on right-drag, whatever tool is selected |
 | Pan | Pan | P | Also on middle-drag, whatever tool is selected |
+| Stack Scroll | Stack Scroll | S | Drag up or down to move through the slices |
 | Length | Length | L | Press at one end, drag to the other |
 | Angle | Angle | A | Drag along the first arm to the vertex, then click the second arm's end |
 | Elliptical ROI | Ellipse | E | Press at the **centre**, drag outwards to set the radii |
 | Invert | Invert | I | Persists while scrolling |
-| Reset | Reset | R | Restores default window/level, inversion, zoom and pan |
-| Slices | ‹ › and counter | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
+| Reset | Reset View | R | Restores default window/level, inversion, zoom and pan |
+| Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
 
+- The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload DICOM**, **Upload Folder**, **Report** (the import report) and **Close** (close all images).
 - Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
 - Measurements are in millimetres when the image has Pixel Spacing, otherwise in pixels. ROI statistics (mean, SD, range, area) are in modality units: Hounsfield units for CT.
 - Measurements stay on the image they were drawn on, and reappear when you scroll back. Their handles can be dragged at any time, even with another tool selected.
@@ -77,13 +79,13 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 
 ### Metadata panel
 
-The right panel follows the displayed image:
+Closed by default so the image gets the full width; **Metadata** in the toolbar opens it. It follows the displayed image:
 
 - **Measurements on this image:** values and statistics. Click one to select it (it highlights in the viewport), delete it individually or all at once, and see a count of measurements on other images of the series.
-- **Patient:** name, ID, birth date, sex.
+- **Patient:** name, ID, birth date, sex, age.
 - **Study:** date and time, description, accession, Study Instance UID.
-- **Series:** modality, description, number, body part, Series Instance UID.
-- **Image:** instance number, dimensions, pixel spacing, slice thickness, window center and width, photometric interpretation, bits stored.
+- **Series:** modality, description, number, body part, protocol, Series Instance UID.
+- **Image:** instance number, dimensions, pixel spacing, slice thickness, kVp, window center and width, photometric interpretation, bits stored.
 - **File:** name and path, size, transfer syntax, SOP Instance UID.
 
 Missing attributes show as "—". UIDs can be copied. Both side panels collapse to give the image the full width, and on small screens they open as overlays.
@@ -94,8 +96,8 @@ All screenshots use the generated phantoms and contain no patient data. They are
 
 | | |
 | --- | --- |
-| ![Study list with the built-in sample and the upload options](docs/screenshots/study-list-start.png) | ![Study list after uploading the sample folder](docs/screenshots/study-list.png) |
-| Home: the built-in sample, with the upload options below | The study list after uploading a folder |
+| ![Empty study list with the upload options](docs/screenshots/study-list-start.png) | ![Study list after uploading the synthetic sample folder](docs/screenshots/study-list.png) |
+| Home: the study list, with the upload options below | The study list after uploading a folder |
 | ![MR phantom, zoomed with adjusted window/level](docs/screenshots/viewer-mr.png) | |
 | MR phantom, zoomed, with adjusted window/level | |
 | ![Import report listing files that were not loaded](docs/screenshots/import-report.png) | ![Small-screen layout](docs/screenshots/small-screen.png) |
@@ -107,11 +109,11 @@ Requirements: **Node.js 22.18 or later** (the sample generator runs TypeScript d
 
 ```bash
 npm install
-npm run samples   # writes synthetic phantom DICOM files to ./sample-data
+npm run samples   # writes synthetic phantom DICOM files to ./sample-data/synthetic
 npm run dev       # http://localhost:3000
 ```
 
-Open the built-in sample from the study list, or add your own: use **Upload folder** on `sample-data`, or drag it onto the page. (`npm run dev` and `npm run build` generate the sample data first if it is missing.)
+Use **Upload folder** on `sample-data/synthetic` (or on a folder of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
 | Script | Purpose |
 | --- | --- |
@@ -122,36 +124,34 @@ Open the built-in sample from the study list, or add your own: use **Upload fold
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Production build, then browser workflow tests (Playwright) |
 | `npm run screenshots` | Production build, then recapture `docs/screenshots` |
-| `npm run samples` | Regenerate the synthetic sample data and the built-in sample (`public/samples`) |
+| `npm run samples` | Regenerate the synthetic sample data in `sample-data/synthetic` |
 
 ### Sample data
 
-`npm run samples` writes computer-generated phantoms with no patient information:
+`npm run samples` writes computer-generated phantoms with no patient information to `sample-data/synthetic/`. It only ever replaces that one folder, so you can keep your own studies elsewhere in `sample-data`, which is git-ignored and never committed. Keep real patient data out of `docs/` and anywhere else that is committed.
 
 - `phantom-ct/`: a 48-slice axial chest CT phantom with lungs (-840 HU), heart (45 HU), spine, a lung nodule and calibration rods. File names deliberately do not follow slice order. There is also a one-image scout series.
 - `phantom-mr/`: a 24-slice MR head phantom stored as Implicit VR Little Endian, with instance numbers running opposite to slice position.
 - `phantom-compressed/`: the MR phantom as **JPEG-LS lossless** and the CT phantom as **JPEG 2000 lossless**. They are encoded with the same Cornerstone WASM codecs the browser decodes with, and each frame is decoded again during generation to prove the round trip is lossless.
-- `public/samples/chest-ct/` and `public/samples/manifest.json`: a copy of the CT phantom that the app serves as its built-in sample study. The manifest describes it for the study list before it is loaded.
 - `edge-cases/`: one file for each intake error path (truncated, multi-frame, structured report, MPEG-2 video, deflated, missing UIDs, DICOMDIR, a duplicate, a text file and a `.DS_Store`). It also holds a three-image "Decode fallback" series whose first image passes intake but cannot be decoded.
 
 ## Testing
 
-**Unit tests (Vitest, 150 tests)** cover the pure logic:
+**Unit tests (Vitest, 153 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
 - Invalid, truncated, unsupported and duplicate files.
 - Study and series grouping, slice ordering (including oblique stacks and fallbacks), and orientation labels.
-- Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (merging samples with loaded studies, search, sorting, manifest validation).
+- Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (rows, search and sorting).
 
-**Browser tests (Playwright, 8 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+**Browser tests (Playwright, 7 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
 
-- The study list on start (the sample, the upload options) and the security policy.
-- Opening the built-in sample, then returning to the study list.
-- Uploading the whole sample folder: 3 studies in the list, 148 images, and the 9 rejected files with their reasons.
-- Slice navigation with the wheel, keyboard and buttons.
+- The empty study list with its upload options, and the security policy.
+- Uploading the whole synthetic folder: 3 studies in the list (with every series counted), 148 images, and the 9 rejected files with their reasons.
+- Slice navigation with the wheel, keyboard, slice scrollbar and the Stack Scroll tool.
 - Window/level, zoom, invert and reset.
-- Length, angle and ROI measurements: listing, persistence across slices, and deletion.
+- Opening the metadata panel from the toolbar, then length, angle and ROI measurements: listing, persistence across slices, and deletion.
 - JPEG 2000 and JPEG-LS decoding.
 - Close all.
 
@@ -182,19 +182,19 @@ This checks the software against synthetic data; it is not clinical validation.
 src/
   app/                     Next.js App Router entry: layout, page, error page, global styles
   components/              React UI only: no DICOM parsing or Cornerstone calls
-    app/                   Shell, header, engine status, error banner
+    app/                   Shell, study-list header, logo, engine status, error banner
     studies/               Study list: sortable, searchable table and the upload options
     intake/                Empty state, drop overlay, progress, import report dialog
     metadata/              Metadata panel and its Measurements section
     series/                Study/series sidebar and thumbnails
-    viewer/                Stack viewport host, toolbar, overlays, loading/error states
+    viewer/                Stack viewport host, toolbar, slice scrollbar, overlays, loading/error states
     ui/                    Buttons and other primitives
   hooks/                   Window-wide file drop, viewer keyboard shortcuts
   lib/
     dicom/                 Pure DICOM logic: header parsing, metadata extraction, validation,
                            grouping, slice sorting, orientation labels, character sets,
                            transfer syntaxes, formatting
-    studyList.ts           Study list rows: merging samples, search, sorting, manifest parsing
+    studyList.ts           Study list rows: building, search and sorting
     intake/                File collection (inputs, drag and drop, folders), the file
                            registry, and the concurrent intake pipeline
     cornerstone/           Cornerstone3D services: initialisation, file-to-imageId mapping
@@ -202,7 +202,7 @@ src/
                            plans, measurement summaries, thumbnails
     shims/                 Build-time module replacements (see Bundler configuration)
   services/                Application services connecting lib/ to the store: intake,
-                           engine start-up, sample studies, viewer commands and measurement sync
+                           engine start-up, viewer commands and measurement sync
   store/                   Zustand application state (metadata and UI state only)
   types/                   Domain models: DicomInstance, DicomSeries, DicomStudy, intake types
 tests/
@@ -227,7 +227,7 @@ scripts/                   Synthetic sample-data generator
         │                                         transfer syntax? frames? truncated?)
         ▼
  DicomInstance (metadata only) ──► Zustand store ──► groupInstances ──► studies/series
-                                       │              ──► study list (with samples)
+                                       │              ──► study list
  File ──► fileRegistry                 │ open study, selected series, image index, tool
                                        ▼
  components/viewer/StackViewer ──► StackViewportController ──► Cornerstone RenderingEngine
@@ -241,7 +241,6 @@ scripts/                   Synthetic sample-data generator
 
 - **Headers are parsed with dicom-parser, the parser Cornerstone's own image loader is built on.** In Cornerstone 5, `@cornerstonejs/metadata` naturalises the *entire* instance, pixel data included, when an image is loaded. That suits display, but it is too heavy for scanning hundreds of files just to sort them into series. A parse that stops at the Pixel Data tag is cheap, needs no WebGL, and runs in Node for unit tests. The Cornerstone loader reads each file through its `dicomfile:` scheme only when the image is displayed.
 - **Imports land on the study list.** After files are read you see what was found (and what was not) and choose which study to open, rather than being taken straight to whichever series happened to sort first.
-- **The sample is served, not bundled into code.** The CT phantom is generated into `public/samples` (git-ignored, created by `predev`/`prebuild`), described by a small manifest, and opened through the same import pipeline as user files. The app has a single code path for loading images, and the sample is real DICOM rather than a special case.
 - **No binary data in state.** Zustand holds plain, serialisable metadata. `File` handles live in a module-level registry keyed by `fileId`.
 - **Cornerstone initialises once, in the browser only.** It is imported with dynamic `import()`, so it is never server-rendered and is split out of the initial page bundle. The init promise is memoised, because the image loader's `init()` purges the image cache on every call, so React Strict Mode double effects can't re-initialise it.
 - **The rendering engine lives outside React.** `StackViewportController` owns one `RenderingEngine` with one stack viewport. React creates it in a ref callback and destroys it on unmount. Changing series reuses the engine, and requests are versioned, so a slow load never overwrites a newer selection.
@@ -292,7 +291,7 @@ All Cornerstone packages are pinned to the same exact version, because the image
 - **Deflated Explicit VR Little Endian is reported as unsupported.** The decoder lists it, but in Cornerstone 5 local files are parsed by dcmjs (through `@cornerstonejs/metadata`), which does not inflate the data set, so no pixel data is found. This was verified in the browser.
 - **Compression coverage:** JPEG 2000 and JPEG-LS are verified in the browser tests. The other compressed syntaxes the decoder lists (JPEG baseline/lossless, HTJ2K, RLE, JPEG XL) have not been tested with real files. An undecodable image is skipped, with a notice.
 - **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
-- **Touch:** gestures are not configured. On touch screens, use the toolbar buttons to navigate and the tools by touch-drag.
+- **Touch:** gestures are not configured. On touch screens, use the slice scrollbar to navigate and the tools by touch-drag.
 - **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.
 - **Console noise:** for files that cannot be decoded, Cornerstone logs "Uncaught (in promise)" errors from its own internal promise chains. They are harmless, and the app shows its own message.
 - **Turbopack:** not supported (see [Bundler configuration](#bundler-configuration)).

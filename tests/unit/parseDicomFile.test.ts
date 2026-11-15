@@ -145,6 +145,18 @@ describe('parseDicomFile: missing metadata', () => {
     expect(m.imageType).toEqual([]);
   });
 
+  it('reads age, protocol and kVp when present', async () => {
+    const file = dicomFile({
+      extra: [
+        { tag: 0x00101010, vr: 'AS', value: '045Y' },
+        { tag: 0x00180060, vr: 'DS', value: '120' },
+        { tag: 0x00181030, vr: 'LO', value: 'Chest routine' },
+      ],
+    });
+    expect(expectOk(await parseDicomFile(file))).toMatchObject({ patientAge: '045Y', kvp: 120, protocolName: 'Chest routine' });
+    expect(expectOk(await parseDicomFile(dicomFile()))).toMatchObject({ patientAge: null, kvp: null, protocolName: null });
+  });
+
   it('ignores malformed numeric and vector values', async () => {
     const file = dicomFile({
       extra: [

@@ -2,7 +2,8 @@ import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, type Locator, type Page } from '@playwright/test';
 
-export const SAMPLE_DATA = resolve('sample-data');
+/** Generated phantoms only (npm run samples); never the user's own studies in sample-data. */
+export const SAMPLE_DATA = resolve('sample-data', 'synthetic');
 
 export function sampleFiles(folder: string): string[] {
   const dir = join(SAMPLE_DATA, folder);
@@ -40,7 +41,11 @@ export const viewport = (page: Page): Locator => page.getByTestId('stack-viewpor
 /** The text overlay drawn over the viewport. */
 export const overlay = (page: Page): Locator => page.getByTestId('viewport-overlay');
 
-export const counter = (page: Page): Locator => page.getByRole('toolbar', { name: 'Image tools' }).locator('[aria-live]');
+/** The slice scrollbar's announced position, "4 / 48". */
+export const counter = (page: Page): Locator => page.getByTestId('slice-counter');
+
+/** The slice scrollbar's track. */
+export const sliceSlider = (page: Page): Locator => page.getByRole('slider', { name: 'Image in series' });
 
 /** Waits until the viewport shows an image of the named series. */
 export async function expectSeriesShown(page: Page, description: string): Promise<void> {

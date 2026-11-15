@@ -8,10 +8,10 @@ import { MetadataPanel } from '@/components/metadata/MetadataPanel';
 import { SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
 import { ViewerArea } from '@/components/viewer/ViewerArea';
+import { ViewerToolbar } from '@/components/viewer/ViewerToolbar';
 import { useWindowFileDrop } from '@/hooks/useWindowFileDrop';
 import { startEngine } from '@/services/engineService';
 import { importFiles } from '@/services/intakeService';
-import { loadSampleCatalog } from '@/services/sampleService';
 import { useViewerStore } from '@/store/viewerStore';
 import { AppHeader } from './AppHeader';
 import { ErrorBanner } from './ErrorBanner';
@@ -20,19 +20,52 @@ import { ErrorBanner } from './ErrorBanner';
 const selectIsViewing = (s: ReturnType<typeof useViewerStore.getState>) =>
   s.view === 'viewer' && s.selectedSeriesUID !== null;
 
-function MainContent() {
-  const isViewing = useViewerStore(selectIsViewing);
+function ImportingOverlay() {
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
+  if (!isImporting) return null;
+  // An overlay, so the viewer (and its rendering engine) stays mounted while files are read.
+  return (
+    <div className="absolute inset-0 z-30 flex bg-canvas/75 backdrop-blur-[1px]">
+      <IntakeProgressView />
+    </div>
+  );
+}
+
+/**
+ * Viewer layout: the series column runs the full height on the left, with the
+ * logo at its top; the toolbar spans the image and the metadata panel.
+ */
+function ViewerLayout() {
+  const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
+  const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
 
   return (
-    <>
-      {isViewing ? <ViewerArea /> : <StudyListView />}
-      {isImporting && (
-        // An overlay, so the viewer (and its rendering engine) stays mounted while files are read.
-        <div className="absolute inset-0 z-30 flex bg-canvas/75 backdrop-blur-[1px]">
-          <IntakeProgressView />
+    <div className="relative flex min-h-0 flex-1">
+      {isSeriesPanelOpen && <SeriesPanel />}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ViewerToolbar />
+        <div className="relative flex min-h-0 flex-1">
+          <main className="relative flex min-w-0 flex-1 flex-col">
+            <ErrorBanner />
+            <ViewerArea />
+            <ImportingOverlay />
+          </main>
+          {isMetadataPanelOpen && <MetadataPanel />}
         </div>
-      )}
+      </div>
+    </div>
+  );
+}
+
+function StudyListLayout() {
+  return (
+    <>
+      <AppHeader />
+      <main className="relative flex min-h-0 flex-1 flex-col">
+        <ErrorBanner />
+        <StudyListView />
+        <ImportingOverlay />
+      </main>
     </>
   );
 }
@@ -40,36 +73,23 @@ function MainContent() {
 export function DicomDeskApp() {
   const isViewing = useViewerStore(selectIsViewing);
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
-  const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
-  const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
 
   const isDragging = useWindowFileDrop((files) => void importFiles(files), !isImporting);
 
   useEffect(() => {
     startEngine();
-    void loadSampleCatalog();
   }, []);
 
   useEffect(() => {
-    // Start with the side panels closed where they would cover the image.
+    // Start with the series column closed where it would cover the image.
     if (window.matchMedia('(max-width: 1023px)').matches) {
-      const { setSeriesPanelOpen, setMetadataPanelOpen } = useViewerStore.getState();
-      setSeriesPanelOpen(false);
-      setMetadataPanelOpen(false);
+      useViewerStore.getState().setSeriesPanelOpen(false);
     }
   }, []);
 
   return (
     <div className="flex h-dvh flex-col">
-      <AppHeader />
-      <div className="relative flex min-h-0 flex-1">
-        {isViewing && isSeriesPanelOpen && <SeriesPanel />}
-        <main className="relative flex min-w-0 flex-1 flex-col">
-          <ErrorBanner />
-          <MainContent />
-        </main>
-        {isViewing && isMetadataPanelOpen && <MetadataPanel />}
-      </div>
+      {isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
       {isDragging && <DropOverlay />}
     </div>

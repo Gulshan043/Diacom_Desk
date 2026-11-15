@@ -5,7 +5,6 @@ import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPl
 import { groupInstances } from '@/lib/dicom/groupInstances';
 import type { DicomInstance, DicomSeries, DicomStudy } from '@/types/dicom';
 import type { IntakeBatchResult, IntakeIssue } from '@/types/intake';
-import type { SampleStudy } from '@/types/samples';
 
 export type EngineState =
   | { status: 'idle' }
@@ -68,8 +67,6 @@ interface ViewerState {
   measurements: ImageMeasurement[];
 
   view: AppView;
-  /** Sample studies the app ships with (public/samples/manifest.json). */
-  sampleCatalog: SampleStudy[];
 
   isSeriesPanelOpen: boolean;
   isMetadataPanelOpen: boolean;
@@ -87,7 +84,6 @@ interface ViewerActions {
   /** Opens a loaded study in the viewer (its first series, unless one of its series is already shown). */
   openStudy: (studyInstanceUID: string) => void;
   showStudyList: () => void;
-  setSampleCatalog: (samples: SampleStudy[]) => void;
   selectSeries: (seriesInstanceUID: string) => void;
   /** Shows a specific instance: selects its series and moves to it. */
   showInstance: (instanceId: string) => void;
@@ -147,9 +143,9 @@ export const selectSelectedSeries = (s: ViewerState) => findSeries(s.studies, s.
 export const useViewerStore = create<ViewerStore>()((set) => ({
   ...emptyDataset,
   intake: idleIntake,
-  sampleCatalog: [],
   isSeriesPanelOpen: true,
-  isMetadataPanelOpen: true,
+  // Closed by default so the image gets the width; the toolbar opens it.
+  isMetadataPanelOpen: false,
   activeTool: DEFAULT_PRIMARY_TOOL,
   engine: { status: 'idle' },
   error: null,
@@ -200,8 +196,6 @@ export const useViewerStore = create<ViewerStore>()((set) => ({
     }),
 
   showStudyList: () => set({ view: 'studies', isImportReportOpen: false }),
-
-  setSampleCatalog: (samples) => set({ sampleCatalog: samples }),
 
   abortIntake: () => set({ intake: idleIntake }),
 

@@ -28,10 +28,13 @@ export const Tag = {
   PatientID: 'x00100020',
   PatientBirthDate: 'x00100030',
   PatientSex: 'x00100040',
+  PatientAge: 'x00101010',
 
   // Acquisition / equipment
   BodyPartExamined: 'x00180015',
   SliceThickness: 'x00180050',
+  KVP: 'x00180060',
+  ProtocolName: 'x00181030',
 
   // Relationship
   StudyInstanceUID: 'x0020000d',

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronRight, LoaderCircle } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight } from 'lucide-react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import { formatDicomDate, formatDicomTime } from '@/lib/dicom/format';
@@ -63,11 +63,10 @@ interface StudyTableProps {
   sort: StudySort;
   onSort: (key: StudySortKey) => void;
   onOpen: (row: StudyRow) => void;
-  openingKey: string | null;
   emptyMessage: ReactNode;
 }
 
-export function StudyTable({ rows, sort, onSort, onOpen, openingKey, emptyMessage }: StudyTableProps) {
+export function StudyTable({ rows, sort, onSort, onOpen, emptyMessage }: StudyTableProps) {
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: StudyRow) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -84,8 +83,8 @@ export function StudyTable({ rows, sort, onSort, onOpen, openingKey, emptyMessag
             {COLUMNS.map((column) => (
               <SortHeader key={column.key} column={column} sort={sort} onSort={onSort} />
             ))}
-            <th scope="col" className="w-24 px-3">
-              <span className="sr-only">Status</span>
+            <th scope="col" className="w-10 px-3">
+              <span className="sr-only">Open</span>
             </th>
           </tr>
         </thead>
@@ -98,14 +97,12 @@ export function StudyTable({ rows, sort, onSort, onOpen, openingKey, emptyMessag
             </tr>
           ) : (
             rows.map((row) => {
-              const opening = openingKey === row.key;
               const date = [formatDicomDate(row.studyDate), formatDicomTime(row.studyTime)].filter(Boolean).join(' ');
               return (
                 <tr
                   key={row.key}
                   tabIndex={0}
                   aria-label={`Open study: ${row.patientName ?? 'unknown patient'}, ${row.studyDescription ?? 'no description'}`}
-                  aria-busy={opening}
                   onClick={() => onOpen(row)}
                   onKeyDown={(event) => onKeyDown(event, row)}
                   className="group cursor-pointer border-b border-line/60 text-fg-muted outline-none last:border-b-0 hover:bg-raised focus-visible:bg-raised focus-visible:shadow-[inset_2px_0_0_var(--color-accent)]"
@@ -133,21 +130,10 @@ export function StudyTable({ rows, sort, onSort, onOpen, openingKey, emptyMessag
                   <Cell numeric>{row.seriesCount}</Cell>
                   <Cell numeric>{row.imageCount}</Cell>
                   <Cell>
-                    <span className="flex items-center justify-end gap-2">
-                      {row.kind === 'sample' && (
-                        <span className="rounded-full border border-accent/40 bg-accent-soft px-2 py-px text-[11px] font-medium text-accent">
-                          Sample
-                        </span>
-                      )}
-                      {opening ? (
-                        <LoaderCircle aria-label="Opening" className="size-4 animate-spin text-accent" />
-                      ) : (
-                        <ChevronRight
-                          aria-hidden
-                          className="size-4 text-fg-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg"
-                        />
-                      )}
-                    </span>
+                    <ChevronRight
+                      aria-hidden
+                      className="ml-auto size-4 text-fg-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg"
+                    />
                   </Cell>
                 </tr>
               );

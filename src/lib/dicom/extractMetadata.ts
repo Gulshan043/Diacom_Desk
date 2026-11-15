@@ -54,6 +54,7 @@ export function extractMetadata(dataSet: DataSet): ExtractedMetadata {
     patientID: r.text(Tag.PatientID),
     patientBirthDate: r.string(Tag.PatientBirthDate),
     patientSex: r.string(Tag.PatientSex),
+    patientAge: r.string(Tag.PatientAge),
 
     studyDate: r.string(Tag.StudyDate),
     studyTime: r.string(Tag.StudyTime),
@@ -67,6 +68,7 @@ export function extractMetadata(dataSet: DataSet): ExtractedMetadata {
     seriesDate: r.string(Tag.SeriesDate),
     seriesTime: r.string(Tag.SeriesTime),
     bodyPartExamined: r.string(Tag.BodyPartExamined),
+    protocolName: r.text(Tag.ProtocolName),
     manufacturer: r.text(Tag.Manufacturer),
 
     instanceNumber: r.int(Tag.InstanceNumber),
@@ -82,6 +84,7 @@ export function extractMetadata(dataSet: DataSet): ExtractedMetadata {
     pixelRepresentation: r.uint16(Tag.PixelRepresentation),
     pixelSpacing: pixelSpacing && pixelSpacing[0] > 0 && pixelSpacing[1] > 0 ? pixelSpacing : null,
     sliceThickness: r.float(Tag.SliceThickness),
+    kvp: r.float(Tag.KVP),
     sliceLocation: r.float(Tag.SliceLocation),
     imagePositionPatient: toVec3(r.floats(Tag.ImagePositionPatient)),
     imageOrientationPatient: toOrientation(r.floats(Tag.ImageOrientationPatient)),

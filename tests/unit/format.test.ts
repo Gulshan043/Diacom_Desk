@@ -5,6 +5,7 @@ import {
   formatDicomTime,
   formatNumber,
   formatNumberList,
+  formatPatientAge,
   formatPatientSex,
   formatPersonName,
 } from '@/lib/dicom/format';
@@ -73,6 +74,15 @@ describe('number and size formatting', () => {
     expect(formatBytes(1536)).toBe('1.5 KB');
     expect(formatBytes(5 * 1024 * 1024)).toBe('5.0 MB');
     expect(formatBytes(250 * 1024 * 1024)).toBe('250 MB');
+  });
+
+  it('reads patient age strings', () => {
+    expect(formatPatientAge('045Y')).toBe('45 years');
+    expect(formatPatientAge('001Y')).toBe('1 year');
+    expect(formatPatientAge('006m')).toBe('6 months');
+    expect(formatPatientAge('010D')).toBe('10 days');
+    expect(formatPatientAge('45')).toBe('45');
+    expect(formatPatientAge(null)).toBeNull();
   });
 
   it('labels patient sex codes', () => {

@@ -32,6 +32,8 @@ export interface ExtractedMetadata {
   patientID: string | null;
   patientBirthDate: string | null;
   patientSex: string | null;
+  /** Patient's Age as stored, e.g. "045Y". */
+  patientAge: string | null;
 
   // Study
   studyDate: string | null;
@@ -47,6 +49,7 @@ export interface ExtractedMetadata {
   seriesDate: string | null;
   seriesTime: string | null;
   bodyPartExamined: string | null;
+  protocolName: string | null;
   manufacturer: string | null;
 
   // Image
@@ -64,6 +67,8 @@ export interface ExtractedMetadata {
   /** [row spacing, column spacing] in mm (DICOM PixelSpacing order). */
   pixelSpacing: readonly [number, number] | null;
   sliceThickness: number | null;
+  /** Peak kilovoltage (CT, X-ray). */
+  kvp: number | null;
   sliceLocation: number | null;
   imagePositionPatient: Vec3 | null;
   imageOrientationPatient: Orientation | null;

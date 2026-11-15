@@ -78,27 +78,10 @@ describe('viewer store: study list and opening studies', () => {
     expect(state()).toMatchObject({ view: 'viewer', currentImageIndex: 1 });
   });
 
-  it('returns to the study list and keeps the sample catalog on Close all', () => {
-    state().setSampleCatalog([
-      {
-        id: 's',
-        studyInstanceUID: 'x',
-        patientName: null,
-        patientID: null,
-        studyDate: null,
-        studyTime: null,
-        studyDescription: null,
-        accessionNumber: null,
-        modalities: [],
-        seriesCount: 1,
-        imageCount: 1,
-        files: ['s/1'],
-      },
-    ]);
+  it('returns to an empty study list on Close all', () => {
     loadSeries(2);
     state().resetDataset();
-    expect(state().view).toBe('studies');
-    expect(state().sampleCatalog).toHaveLength(1);
+    expect(state()).toMatchObject({ view: 'studies', studies: [], selectedSeriesUID: null });
   });
 });
 

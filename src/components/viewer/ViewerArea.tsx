@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/Button';
 import { useViewerShortcuts } from '@/hooks/useViewerShortcuts';
 import { startEngine } from '@/services/engineService';
 import { useViewerStore } from '@/store/viewerStore';
-import { ViewerToolbar } from './ViewerToolbar';
 
 function ViewerMessage({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
@@ -53,10 +52,5 @@ export function ViewerArea() {
 
 function ReadyViewer() {
   useViewerShortcuts();
-  return (
-    <>
-      <ViewerToolbar />
-      <StackViewer />
-    </>
-  );
+  return <StackViewer />;
 }

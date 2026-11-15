@@ -9,12 +9,10 @@ import {
   buildStudyRows,
   filterStudyRows,
   sortStudyRows,
-  type StudyRow,
   type StudySort,
   type StudySortKey,
 } from '@/lib/studyList';
 import { chooseAndImport } from '@/services/intakeService';
-import { openSample } from '@/services/sampleService';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
@@ -46,18 +44,16 @@ function AddStudies() {
   );
 }
 
-/** Home screen: every loaded study plus the built-in samples, and ways to add more. */
+/** Home screen: every study the user has loaded, and ways to add more. */
 export function StudyListView() {
   const studies = useViewerStore((s) => s.studies);
-  const samples = useViewerStore((s) => s.sampleCatalog);
   const issueCount = useViewerStore((s) => s.issues.length);
   const openStudy = useViewerStore((s) => s.openStudy);
   const setImportReportOpen = useViewerStore((s) => s.setImportReportOpen);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<StudySort>(DEFAULT_STUDY_SORT);
-  const [openingKey, setOpeningKey] = useState<string | null>(null);
 
-  const allRows = useMemo(() => buildStudyRows(studies, samples), [studies, samples]);
+  const allRows = useMemo(() => buildStudyRows(studies), [studies]);
   const rows = useMemo(() => sortStudyRows(filterStudyRows(allRows, query), sort), [allRows, query, sort]);
 
   const onSort = (key: StudySortKey) =>
@@ -67,18 +63,6 @@ export function StudyListView() {
         : { key, direction: key === 'studyDate' ? 'desc' : 'asc' },
     );
 
-  const onOpen = (row: StudyRow) => {
-    if (openingKey) return;
-    if (row.kind === 'loaded') {
-      openStudy(row.studyInstanceUID);
-      return;
-    }
-    const sample = samples.find((s) => s.id === row.sampleId);
-    if (!sample) return;
-    setOpeningKey(row.key);
-    void openSample(sample).finally(() => setOpeningKey(null));
-  };
-
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
@@ -86,8 +70,7 @@ export function StudyListView() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Study list</h1>
             <p className="mt-0.5 text-[13px] text-fg-muted">
-              {plural(allRows.length, 'study', 'studies')}
-              {samples.length > 0 && studies.length === 0 && ' · open the sample, or add your own below'}
+              {allRows.length > 0 ? plural(allRows.length, 'study', 'studies') : 'No studies loaded yet'}
             </p>
           </div>
           <label className="relative block w-full sm:w-72">
@@ -121,11 +104,10 @@ export function StudyListView() {
           rows={rows}
           sort={sort}
           onSort={onSort}
-          onOpen={onOpen}
-          openingKey={openingKey}
+          onOpen={(row) => openStudy(row.studyInstanceUID)}
           emptyMessage={
             allRows.length === 0
-              ? 'No studies yet. Add DICOM files or a folder below.'
+              ? 'No studies yet. Use Upload DICOM or Upload folder below to open your files.'
               : `No studies match "${query}".`
           }
         />

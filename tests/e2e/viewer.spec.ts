@@ -8,6 +8,7 @@ import {
   openApp,
   openStudyRow,
   overlay,
+  sliceSlider,
   sampleFiles,
   studyRow,
   viewport,
@@ -32,7 +33,7 @@ test.describe('DICOM Desk main workflow', () => {
     expect(cspViolations).toEqual([]);
   });
 
-  test('starts on the study list with the sample, upload options and a privacy-preserving policy', async ({ page }) => {
+  test('starts on an empty study list with the upload options and a privacy-preserving policy', async ({ page }) => {
     const response = await page.goto('/');
     const csp = response?.headers()['content-security-policy'] ?? '';
     expect(csp).toContain("connect-src 'self'");
@@ -40,50 +41,30 @@ test.describe('DICOM Desk main workflow', () => {
 
     await openApp(page);
     await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
-    const sample = studyRow(page, 'PHANTOM, ALPHA');
-    await expect(sample).toContainText('Sample');
-    await expect(sample).toContainText('Synthetic chest phantom');
+    await expect(page.getByText('No studies yet. Use Upload DICOM or Upload folder below to open your files.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Upload DICOM', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Upload folder', exact: true })).toBeVisible();
     await expect(page.getByText('Files are read locally in your browser and are never uploaded to a server.')).toBeVisible();
-  });
-
-  test('opens the built-in sample study and returns to the study list', async ({ page }) => {
-    await openApp(page);
-    await studyRow(page, 'PHANTOM, ALPHA').click();
-    await expect(viewport(page)).toBeVisible();
-    await expect(overlay(page)).toContainText('PHANTOM, ALPHA');
-    const sidebar = page.getByRole('complementary', { name: 'Studies and series' });
-    await sidebar.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
-    await expectSeriesShown(page, 'Axial 2.5 mm');
-    await expect(counter(page)).toHaveText(/1 \/ 48/);
-
-    await page.getByRole('button', { name: 'Back to the study list' }).click();
-    await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
-    // Now a loaded study: no sample badge, and reopening returns to the same series.
-    await expect(studyRow(page, 'PHANTOM, ALPHA')).not.toContainText('Sample');
-    await studyRow(page, 'PHANTOM, ALPHA').click();
-    await expectSeriesShown(page, 'Axial 2.5 mm');
   });
 
   test('opens a whole folder, lists its studies and explains rejected files', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, SAMPLE_DATA, { folder: true });
 
-    // The folder's CT study is the sample's study, so it replaces the sample row.
     for (const patient of ['PHANTOM, ALPHA', 'PHANTOM, BETA', 'PHANTOM, EDGE']) {
       await expect(studyRow(page, patient)).toBeVisible();
     }
     await expect(page.getByText('3 studies')).toBeVisible();
-    await expect(studyRow(page, 'PHANTOM, ALPHA')).not.toContainText('Sample');
+    // All series of a study are listed: the CT study has a scout, an axial and a JPEG 2000 axial series.
+    await expect(studyRow(page, 'PHANTOM, ALPHA')).toContainText('97');
     await expect(page.getByText('9 files could not be loaded.')).toBeVisible();
 
     await openStudyRow(page, 'PHANTOM, EDGE');
     const sidebar = page.getByRole('complementary', { name: 'Studies and series' });
-    await expect(sidebar.getByRole('heading', { name: /Studies 3/ })).toBeVisible();
-    for (const series of ['Axial 2.5 mm', 'Axial 2.5 mm (JPEG 2000)', 'Scout', 'T1 axial', 'T1 axial (JPEG-LS)', 'Decode fallback']) {
-      await expect(sidebar.getByRole('button', { name: seriesButton(series) })).toBeVisible();
-    }
+    // The series column shows the open study; the others are a click away.
+    await expect(sidebar.getByRole('button', { name: seriesButton('Decode fallback') })).toBeVisible();
+    await expect(sidebar.getByRole('button', { name: seriesButton('Axial 2.5 mm') })).toHaveCount(0);
+    await expect(sidebar.getByRole('button', { name: '2 other studies loaded' })).toBeVisible();
     // Its first image cannot be decoded, so image 2 is shown.
     await expectSeriesShown(page, 'Decode fallback');
     await expect(overlay(page)).toContainText('Im 2 / 3');
@@ -108,12 +89,12 @@ test.describe('DICOM Desk main workflow', () => {
       await expect(report.getByText(reason, { exact: false }).first()).toBeVisible();
     }
     // Folder-relative paths are kept.
-    await expect(report.getByText('sample-data/edge-cases').first()).toBeVisible();
+    await expect(report.getByText('synthetic/edge-cases').first()).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(report).toBeHidden();
   });
 
-  test('navigates slices with the wheel, keyboard and buttons', async ({ page }) => {
+  test('navigates slices with the wheel, keyboard, scrollbar and Stack Scroll tool', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-ct'));
     await openStudyRow(page, 'PHANTOM, ALPHA');
@@ -139,6 +120,27 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(counter(page)).toHaveText(/47 \/ 48/);
     await page.keyboard.press('Home');
     await expect(counter(page)).toHaveText(/1 \/ 48/);
+
+    // The scrollbar: clicking the bottom of the track jumps to the last image; dragging moves along the stack.
+    const track = (await sliceSlider(page).boundingBox())!;
+    const trackX = track.x + track.width / 2;
+    await page.mouse.click(trackX, track.y + track.height - 2);
+    await expect(counter(page)).toHaveText(/48 \/ 48/);
+    await expect(sliceSlider(page)).toHaveAttribute('aria-valuenow', '48');
+    await page.mouse.move(trackX, track.y + track.height - 2);
+    await page.mouse.down();
+    await page.mouse.move(trackX, track.y + track.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await expect(counter(page)).toHaveText(/2[3-6] \/ 48/);
+
+    // Stack Scroll on the left button: dragging down moves forward through the stack.
+    await page.keyboard.press('Home');
+    await expect(counter(page)).toHaveText(/1 \/ 48/);
+    const tools = page.getByRole('toolbar', { name: 'Image tools' });
+    await tools.getByRole('button', { name: 'Stack scroll (S)' }).click();
+    await expect(tools.getByRole('button', { name: 'Stack scroll (S)' })).toHaveAttribute('aria-pressed', 'true');
+    await dragOnViewport(page, { dx: 0, dy: -100 }, { dx: 0, dy: 150 });
+    await expect.poll(async () => Number((await counter(page).innerText()).split(' ')[0])).toBeGreaterThan(1);
   });
 
   test('applies window/level, zoom, invert and reset', async ({ page }) => {
@@ -150,6 +152,14 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(overlay(page)).toContainText('W 1500 L -600');
 
     const tools = page.getByRole('toolbar', { name: 'Image tools' });
+    // With the series column open, every toolbar button fits on common laptop widths without scrolling.
+    for (const width of [1440, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => tools.evaluate((el) => el.scrollWidth - el.clientWidth), { message: `toolbar overflows at ${width}px` })
+        .toBeLessThanOrEqual(0);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
     await expect(tools.getByRole('button', { name: 'Window/Level (W)' })).toHaveAttribute('aria-pressed', 'true');
     await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 80, dy: 40 });
     await expect.poll(() => windowLevel(page)).not.toBe('W 1500 L -600');
@@ -179,7 +189,10 @@ test.describe('DICOM Desk main workflow', () => {
     for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
     await expect(overlay(page)).toContainText('Loc 60 mm');
 
+    // The metadata panel is closed by default; the toolbar opens it.
     const panel = page.getByRole('complementary', { name: 'DICOM metadata' });
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: 'Show metadata panel' }).click();
     const measurements = panel.getByRole('heading', { name: /Measurements/ });
     await expect(measurements).toHaveText(/Measurements\s*0/);
 
@@ -217,8 +230,13 @@ test.describe('DICOM Desk main workflow', () => {
   test('decodes JPEG 2000 and JPEG-LS images with the WASM codecs', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-compressed'));
-    await openStudyRow(page, 'PHANTOM, ALPHA');
-    for (const series of ['Axial 2.5 mm (JPEG 2000)', 'T1 axial (JPEG-LS)']) {
+    for (const [patient, series] of [
+      ['PHANTOM, ALPHA', 'Axial 2.5 mm (JPEG 2000)'],
+      ['PHANTOM, BETA', 'T1 axial (JPEG-LS)'],
+    ] as const) {
+      // Each series is in its own study; the toolbar's Studies button returns to the list.
+      if (patient !== 'PHANTOM, ALPHA') await page.getByRole('button', { name: 'Back to the study list' }).click();
+      await openStudyRow(page, patient);
       await page.getByRole('button', { name: seriesButton(series) }).click();
       await expectSeriesShown(page, series);
       await page.keyboard.press('PageDown');
@@ -235,7 +253,6 @@ test.describe('DICOM Desk main workflow', () => {
     await page.getByRole('button', { name: 'Close all images' }).click();
     await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
     await expect(studyRow(page, 'PHANTOM, BETA')).toHaveCount(0);
-    await expect(studyRow(page, 'PHANTOM, ALPHA')).toContainText('Sample');
     await expect(page.getByRole('complementary', { name: 'Studies and series' })).toHaveCount(0);
   });
 });

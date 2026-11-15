@@ -1,15 +1,21 @@
 'use client';
 
 import {
-  ChevronLeft,
-  ChevronRight,
   Circle,
   Contrast,
   DraftingCompass,
+  FileText,
+  FolderOpen,
   Hand,
+  Info,
+  Layers,
+  LayoutList,
+  PanelLeft,
   RotateCcw,
   Ruler,
   SunMedium,
+  Upload,
+  X,
   ZoomIn,
   type LucideIcon,
 } from 'lucide-react';
@@ -17,26 +23,30 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
-import { resetView, selectTool, stepImage, toggleInvert } from '@/services/viewerService';
-import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { chooseAndImport, clearDataset } from '@/services/intakeService';
+import { resetView, selectTool, toggleInvert } from '@/services/viewerService';
+import { useViewerStore } from '@/store/viewerStore';
 
 interface ToolDefinition {
   tool: PrimaryTool;
+  /** Accessible name and tooltip. */
   label: string;
-  short: string;
+  /** Text under the icon. */
+  text: string;
   icon: LucideIcon;
 }
 
 const MANIPULATION: ToolDefinition[] = [
-  { tool: 'WindowLevel', label: 'Window/Level', short: 'W/L', icon: SunMedium },
-  { tool: 'Zoom', label: 'Zoom', short: 'Zoom', icon: ZoomIn },
-  { tool: 'Pan', label: 'Pan', short: 'Pan', icon: Hand },
+  { tool: 'WindowLevel', label: 'Window/Level', text: 'Window Level', icon: SunMedium },
+  { tool: 'Pan', label: 'Pan', text: 'Pan', icon: Hand },
+  { tool: 'StackScroll', label: 'Stack scroll', text: 'Stack Scroll', icon: Layers },
+  { tool: 'Zoom', label: 'Zoom', text: 'Zoom', icon: ZoomIn },
 ];
 
 const MEASUREMENT: ToolDefinition[] = [
-  { tool: 'Length', label: 'Length measurement', short: 'Length', icon: Ruler },
-  { tool: 'Angle', label: 'Angle measurement', short: 'Angle', icon: DraftingCompass },
-  { tool: 'EllipticalROI', label: 'Elliptical ROI', short: 'Ellipse', icon: Circle },
+  { tool: 'Length', label: 'Length measurement', text: 'Length', icon: Ruler },
+  { tool: 'Angle', label: 'Angle measurement', text: 'Angle', icon: DraftingCompass },
+  { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: Circle },
 ];
 
 function ToolbarButton({
@@ -46,14 +56,18 @@ function ToolbarButton({
   shortcut,
   pressed,
   disabled,
+  badge,
+  tone = 'default',
   onClick,
 }: {
   icon: LucideIcon;
   label: string;
-  text?: string;
+  text: string;
   shortcut?: string;
   pressed?: boolean;
   disabled?: boolean;
+  badge?: ReactNode;
+  tone?: 'default' | 'primary';
   onClick: () => void;
 }) {
   const title = shortcut ? `${label} (${shortcut})` : label;
@@ -66,56 +80,112 @@ function ToolbarButton({
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition-colors @max-md:px-1.5',
-        'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-40',
+        'relative flex h-full min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-1.5 transition-colors',
+        'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
+        'disabled:pointer-events-none disabled:opacity-40 @max-[68rem]:min-w-0 @max-[68rem]:px-1 @max-[58rem]:min-w-10',
         pressed
           ? 'bg-accent-soft text-accent ring-1 ring-accent/40 ring-inset'
-          : 'text-fg-muted hover:bg-raised hover:text-fg',
+          : tone === 'primary'
+            ? 'text-accent hover:bg-accent-soft'
+            : 'text-fg-muted hover:bg-raised hover:text-fg',
       )}
     >
-      <Icon aria-hidden className="size-4" strokeWidth={1.75} />
+      <Icon aria-hidden className="size-5" strokeWidth={1.6} />
       {/* Labels depend on the toolbar's own width (side panels may be open). */}
-      {text && <span className="hidden @3xl:inline">{text}</span>}
+      <span
+        aria-hidden
+        className="text-[11px] leading-none font-medium whitespace-nowrap @max-[68rem]:text-[10px] @max-[58rem]:hidden"
+      >
+        {text}
+      </span>
+      {badge}
     </button>
   );
 }
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex items-center gap-0.5">
+    <div role="group" aria-label={label} className="flex h-full items-center gap-0.5">
       {children}
     </div>
   );
 }
 
-const Divider = () => <span aria-hidden className="mx-1.5 h-5 w-px shrink-0 bg-line @max-md:mx-0.5" />;
+const Divider = () => <span aria-hidden className="mx-1 h-8 w-px shrink-0 bg-line @max-[68rem]:mx-0.5" />;
 
-/** Viewer toolbar: the left-button tool, view actions and slice navigation. */
+function ImportReportButton() {
+  const issueCount = useViewerStore((s) => s.issues.length);
+  const hasErrors = useViewerStore((s) => s.issues.some((issue) => issue.severity === 'error'));
+  const setOpen = useViewerStore((s) => s.setImportReportOpen);
+
+  return (
+    <ToolbarButton
+      icon={FileText}
+      label={issueCount > 0 ? `Import report (${issueCount} files not loaded)` : 'Import report'}
+      text="Report"
+      onClick={() => setOpen(true)}
+      badge={
+        issueCount > 0 && (
+          <span
+            aria-hidden
+            className={cn(
+              'pointer-events-none absolute top-1 right-1.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold text-black tabular-nums',
+              hasErrors ? 'bg-danger' : 'bg-warn',
+            )}
+          >
+            {issueCount > 99 ? '99+' : issueCount}
+          </span>
+        )
+      }
+    />
+  );
+}
+
+/**
+ * The viewer's toolbar across the top of the image: study navigation, the
+ * left-button tool, view actions, loading files and the side panels. Every
+ * button acts on the viewer; nothing here is decorative.
+ */
 export function ViewerToolbar() {
   const activeTool = useViewerStore((s) => s.activeTool);
   const isReady = useViewerStore((s) => s.viewport.status === 'ready');
   const inverted = useViewerStore((s) => s.viewport.status === 'ready' && s.viewport.view.inverted);
-  const index = useViewerStore((s) => s.currentImageIndex);
-  const total = useViewerStore((s) => selectSelectedSeries(s)?.instanceIds.length ?? 0);
+  const isImporting = useViewerStore((s) => s.intake.status === 'running');
+  const showStudyList = useViewerStore((s) => s.showStudyList);
+  const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
+  const toggleSeriesPanel = useViewerStore((s) => s.toggleSeriesPanel);
+  const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
+  const toggleMetadataPanel = useViewerStore((s) => s.toggleMetadataPanel);
 
   return (
     <div
       role="toolbar"
       aria-label="Image tools"
-      className="@container flex h-11 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-2"
+      className="@container flex h-16 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1.5"
     >
+      <Group label="Navigation">
+        <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
+        <ToolbarButton
+          icon={PanelLeft}
+          label={isSeriesPanelOpen ? 'Hide series panel' : 'Show series panel'}
+          text="Series"
+          pressed={isSeriesPanelOpen}
+          onClick={toggleSeriesPanel}
+        />
+      </Group>
+      <Divider />
       {[
-        { label: 'Image tools', tools: MANIPULATION },
+        { label: 'Manipulation tools', tools: MANIPULATION },
         { label: 'Measurement tools', tools: MEASUREMENT },
       ].map((group) => (
-        <div key={group.label} className="flex items-center">
+        <div key={group.label} className="flex h-full items-center">
           <Group label={group.label}>
-            {group.tools.map(({ tool, label, short, icon }) => (
+            {group.tools.map(({ tool, label, text, icon }) => (
               <ToolbarButton
                 key={tool}
                 icon={icon}
                 label={label}
-                text={short}
+                text={text}
                 shortcut={SHORTCUT_LABELS[tool]}
                 pressed={activeTool === tool}
                 onClick={() => selectTool(tool)}
@@ -138,34 +208,41 @@ export function ViewerToolbar() {
         <ToolbarButton
           icon={RotateCcw}
           label="Reset view"
-          text="Reset"
+          text="Reset View"
           shortcut={SHORTCUT_LABELS.reset}
           disabled={!isReady}
           onClick={resetView}
         />
       </Group>
 
-      <div className="ml-auto flex items-center gap-1 pl-3 @max-md:gap-0 @max-md:pl-1">
+      <div className="ml-auto flex h-full items-center pl-2 @max-[68rem]:pl-0.5">
+        <Divider />
+        <Group label="Files">
+          <ToolbarButton
+            icon={Upload}
+            label="Upload DICOM"
+            text="Upload DICOM"
+            tone="primary"
+            disabled={isImporting}
+            onClick={() => void chooseAndImport()}
+          />
+          <ToolbarButton
+            icon={FolderOpen}
+            label="Upload folder"
+            text="Upload Folder"
+            disabled={isImporting}
+            onClick={() => void chooseAndImport({ directory: true })}
+          />
+          <ImportReportButton />
+          <ToolbarButton icon={X} label="Close all images" text="Close" disabled={isImporting} onClick={clearDataset} />
+        </Group>
+        <Divider />
         <ToolbarButton
-          icon={ChevronLeft}
-          label="Previous image"
-          shortcut="↑"
-          disabled={!isReady || index <= 0}
-          onClick={() => stepImage(-1)}
-        />
-        <span
-          className="min-w-[4.5rem] text-center text-[13px] text-fg tabular-nums @max-md:min-w-0 @max-md:px-0.5 @max-md:text-xs"
-          aria-live="polite"
-        >
-          {total > 0 ? `${index + 1} / ${total}` : '–'}
-          <span className="sr-only"> images</span>
-        </span>
-        <ToolbarButton
-          icon={ChevronRight}
-          label="Next image"
-          shortcut="↓"
-          disabled={!isReady || index >= total - 1}
-          onClick={() => stepImage(1)}
+          icon={Info}
+          label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
+          text="Metadata"
+          pressed={isMetadataPanelOpen}
+          onClick={toggleMetadataPanel}
         />
       </div>
     </div>

@@ -7,6 +7,7 @@ import { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { plural } from '@/lib/path';
 import { attachViewer } from '@/services/viewerService';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { SliceScrollbar } from './SliceScrollbar';
 import { ViewportOverlay } from './ViewportOverlay';
 import { ViewportStatus } from './ViewportStatus';
 
@@ -106,20 +107,26 @@ export default function StackViewer() {
   }, [controller, stackKey, currentImageIndex]);
 
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-black">
-      {/* Cornerstone owns this element's children; React renders nothing inside it. */}
-      <div
-        ref={attachElement}
-        className="absolute inset-0"
-        data-testid="stack-viewport"
-        onContextMenu={(event) => event.preventDefault()}
-        // Middle-drag pans; stop the browser's autoscroll from taking it.
-        onMouseDown={(event) => {
-          if (event.button === 1) event.preventDefault();
-        }}
-      />
-      <ViewportOverlay />
-      <ViewportStatus />
+    <div className="flex min-h-0 flex-1 bg-sunken p-1 max-sm:p-0">
+      {/* The accent frame marks the active viewport. */}
+      <div className="flex min-w-0 flex-1 overflow-hidden rounded-sm border border-accent/55 bg-black max-sm:rounded-none">
+        <div className="relative min-w-0 flex-1 overflow-hidden">
+          {/* Cornerstone owns this element's children; React renders nothing inside it. */}
+          <div
+            ref={attachElement}
+            className="absolute inset-0"
+            data-testid="stack-viewport"
+            onContextMenu={(event) => event.preventDefault()}
+            // Middle-drag pans; stop the browser's autoscroll from taking it.
+            onMouseDown={(event) => {
+              if (event.button === 1) event.preventDefault();
+            }}
+          />
+          <ViewportOverlay />
+          <ViewportStatus />
+        </div>
+        <SliceScrollbar />
+      </div>
     </div>
   );
 }

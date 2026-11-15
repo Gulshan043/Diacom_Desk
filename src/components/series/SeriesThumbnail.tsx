@@ -6,7 +6,8 @@ import { getThumbnail } from '@/lib/cornerstone/thumbnails';
 import { useViewerStore } from '@/store/viewerStore';
 import type { DicomSeries } from '@/types/dicom';
 
-const SIZE = 56;
+/** Rendered size in CSS pixels; the preview scales to its box. */
+const SIZE = 128;
 
 type ThumbnailState = { status: 'loading' } | { status: 'ready'; url: string } | { status: 'error' };
 
@@ -33,18 +34,15 @@ export function SeriesThumbnail({ series }: { series: DicomSeries }) {
   }, [engineReady, fileId]);
 
   return (
-    <div
-      className="relative flex shrink-0 items-center justify-center overflow-hidden rounded border border-line bg-black"
-      style={{ width: SIZE, height: SIZE }}
-    >
+    <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-black">
       {state.status === 'ready' && (
         // A data URL rendered in the browser; next/image adds nothing here.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={state.url} alt="" width={SIZE} height={SIZE} className="size-full" />
+        <img src={state.url} alt="" width={SIZE} height={SIZE} className="size-full object-contain" />
       )}
       {state.status === 'loading' && <span className="absolute inset-0 animate-pulse bg-raised" />}
       {state.status === 'error' && (
-        <ImageOff aria-label="Preview unavailable" className="size-4 text-fg-faint" strokeWidth={1.75} />
+        <ImageOff aria-label="Preview unavailable" className="size-5 text-fg-faint" strokeWidth={1.75} />
       )}
     </div>
   );

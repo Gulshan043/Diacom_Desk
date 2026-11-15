@@ -2,11 +2,19 @@
 
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import { formatDicomDate, formatDicomTime, formatNumber, formatPersonName } from '@/lib/dicom/format';
+import {
+  formatDicomDate,
+  formatDicomTime,
+  formatNumber,
+  formatPatientAge,
+  formatPatientSex,
+  formatPersonName,
+} from '@/lib/dicom/format';
 import { orientationLabels } from '@/lib/dicom/orientation';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 
-const text = 'font-mono text-[11px] leading-[1.35rem] text-white/85 [text-shadow:0_1px_2px_rgb(0_0_0/0.9)]';
+const text =
+  'font-mono text-[12px] leading-[1.4rem] text-white/90 [text-shadow:0_1px_2px_rgb(0_0_0/0.9)] max-sm:text-[10px] max-sm:leading-[1.1rem]';
 
 function Corner({ className, children }: { className: string; children: ReactNode }) {
   return <div className={cn('absolute flex max-w-[45%] flex-col', text, className)}>{children}</div>;
@@ -28,6 +36,7 @@ export function ViewportOverlay() {
   const labels = orientationLabels(m.imageOrientationPatient);
   const studyDateTime = [formatDicomDate(m.studyDate), formatDicomTime(m.studyTime)].filter(Boolean).join(' ');
   const location = m.sliceLocation ?? null;
+  const demographics = [formatPatientSex(m.patientSex), formatPatientAge(m.patientAge)].filter(Boolean).join(' · ');
   const { windowLevel: wl, zoom, inverted } = viewport.view;
 
   return (
@@ -35,6 +44,7 @@ export function ViewportOverlay() {
       <Corner className="top-2 left-3">
         <Line>{formatPersonName(m.patientName) ?? 'Unknown patient'}</Line>
         {m.patientID && <Line>ID {m.patientID}</Line>}
+        {demographics && <Line>{demographics}</Line>}
         {studyDateTime && <Line>{studyDateTime}</Line>}
       </Corner>
 
@@ -44,6 +54,7 @@ export function ViewportOverlay() {
           {[series.modality, series.seriesNumber !== null && `Se ${series.seriesNumber}`].filter(Boolean).join(' · ')}
         </Line>
         {m.studyDescription && <Line>{m.studyDescription}</Line>}
+        {m.protocolName && m.protocolName !== m.studyDescription && <Line>{m.protocolName}</Line>}
       </Corner>
 
       <Corner className="bottom-2 left-3">
@@ -53,6 +64,7 @@ export function ViewportOverlay() {
         </Line>
         {location !== null && <Line>Loc {formatNumber(location, 2)} mm</Line>}
         {m.sliceThickness !== null && <Line>Thk {formatNumber(m.sliceThickness, 2)} mm</Line>}
+        {m.kvp !== null && <Line>{formatNumber(m.kvp, 1)} kVp</Line>}
       </Corner>
 
       <Corner className="right-3 bottom-2 items-end text-right">

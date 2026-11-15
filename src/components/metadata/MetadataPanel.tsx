@@ -9,6 +9,7 @@ import {
   formatDicomTime,
   formatNumber,
   formatNumberList,
+  formatPatientAge,
   formatPatientSex,
   formatPersonName,
 } from '@/lib/dicom/format';
@@ -85,6 +86,7 @@ function InstanceMetadata({ instance }: { instance: DicomInstance }) {
         <Field label="Patient ID" value={m.patientID} />
         <Field label="Birth date" value={formatDicomDate(m.patientBirthDate)} />
         <Field label="Sex" value={formatPatientSex(m.patientSex)} />
+        <Field label="Age" value={formatPatientAge(m.patientAge)} />
       </Section>
       <Section title="Study">
         <Field label="Date" value={studyDateTime} />
@@ -97,6 +99,7 @@ function InstanceMetadata({ instance }: { instance: DicomInstance }) {
         <Field label="Description" value={m.seriesDescription} />
         <Field label="Number" value={m.seriesNumber} />
         <Field label="Body part" value={m.bodyPartExamined} />
+        <Field label="Protocol" value={m.protocolName} />
         <UidField label="Series UID" value={m.seriesInstanceUID} />
       </Section>
       <Section title="Image">
@@ -104,6 +107,7 @@ function InstanceMetadata({ instance }: { instance: DicomInstance }) {
         <Field label="Dimensions" value={`${m.columns} × ${m.rows} px`} />
         <Field label="Pixel spacing" value={spacing} />
         <Field label="Slice thickness" value={m.sliceThickness !== null ? `${formatNumber(m.sliceThickness)} mm` : null} />
+        <Field label="kVp" value={formatNumber(m.kvp)} />
         <Field label="Window center" value={formatNumberList(m.windowCenter)} />
         <Field label="Window width" value={formatNumberList(m.windowWidth)} />
         <Field label="Photometric" value={m.photometricInterpretation} />

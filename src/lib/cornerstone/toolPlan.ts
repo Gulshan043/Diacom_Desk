@@ -5,27 +5,28 @@
  * The left (primary) button belongs to the tool chosen in the toolbar, and
  * exactly one tool holds it. The other inputs follow the usual radiology
  * workstation conventions and do not change with the toolbar:
- * wheel scrolls slices, middle-drag pans, right-drag zooms.
+ * wheel scrolls slices, middle-drag pans, right-drag zooms. Stack Scroll can
+ * also take the left button, so dragging up or down moves through the slices.
  *
  * Measurement tools without a binding stay passive, not disabled: their
  * annotations keep rendering and their handles can still be dragged.
  */
 
-export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan';
+export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
 export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI';
 
 /** Tools that can own the left mouse button. */
 export type PrimaryTool = ManipulationTool | MeasurementTool;
 
 /** Every Cornerstone tool registered on the viewport. */
-export type ViewportToolName = PrimaryTool | 'StackScroll';
+export type ViewportToolName = PrimaryTool;
 
 export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel';
 
-export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Zoom', 'Pan'];
+export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
 export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI'];
 export const PRIMARY_TOOLS: readonly PrimaryTool[] = [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS];
-export const VIEWPORT_TOOLS: readonly ViewportToolName[] = [...PRIMARY_TOOLS, 'StackScroll'];
+export const VIEWPORT_TOOLS: readonly ViewportToolName[] = PRIMARY_TOOLS;
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
 
 const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {

@@ -8,9 +8,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "predev": "node scripts/generate-sample-data.ts --if-missing",
     "dev": "next dev --webpack",
-    "prebuild": "node scripts/generate-sample-data.ts --if-missing",
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint .",
