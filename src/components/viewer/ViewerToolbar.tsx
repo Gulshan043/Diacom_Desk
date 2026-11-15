@@ -5,6 +5,7 @@ import {
   Contrast,
   Crosshair,
   DraftingCompass,
+  Eraser,
   FileText,
   Hand,
   Info,
@@ -46,6 +47,7 @@ const MEASUREMENT: ToolDefinition[] = [
   { tool: 'Angle', label: 'Angle measurement', text: 'Angle', icon: DraftingCompass },
   { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: Circle },
   { tool: 'Probe', label: 'Pointer HU (pixel value)', text: 'Pointer HU', icon: Crosshair },
+  { tool: 'Eraser', label: 'Erase measurement', text: 'Erase', icon: Eraser },
 ];
 
 function ToolbarButton({

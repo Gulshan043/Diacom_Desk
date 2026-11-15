@@ -28,6 +28,7 @@ const KEYS: Record<string, ViewerCommand> = {
   a: { type: 'tool', tool: 'Angle' },
   e: { type: 'tool', tool: 'EllipticalROI' },
   h: { type: 'tool', tool: 'Probe' },
+  x: { type: 'tool', tool: 'Eraser' },
   i: { type: 'invert' },
   r: { type: 'reset' },
   Delete: { type: 'deleteSelected' },
@@ -60,6 +61,7 @@ export const SHORTCUT_LABELS: Record<PrimaryTool | 'invert' | 'reset', string> =
   Angle: 'A',
   EllipticalROI: 'E',
   Probe: 'H',
+  Eraser: 'X',
   invert: 'I',
   reset: 'R',
 };

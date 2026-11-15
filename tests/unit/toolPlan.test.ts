@@ -54,6 +54,14 @@ describe('planToolBindings', () => {
     expect(plan.WindowLevel).toEqual([]);
   });
 
+  it('gives the Eraser the left button only', () => {
+    const plan = planToolBindings('Eraser');
+    expect(plan.Eraser).toEqual(['Primary']);
+    expect(plan.WindowLevel).toEqual([]);
+    expect(planToolBindings('Length').Eraser).toEqual([]);
+    expect(nextPrimaryTool('Eraser', 'Eraser')).toBe('WindowLevel');
+  });
+
   it('toggles a tool off on a second click, back to Window/Level', () => {
     expect(nextPrimaryTool('WindowLevel', 'Zoom')).toBe('Zoom');
     expect(nextPrimaryTool('Zoom', 'Zoom')).toBe('WindowLevel');
@@ -67,6 +75,8 @@ describe('planToolBindings', () => {
     expect(isPrimaryTool('Length')).toBe(true);
     expect(isPrimaryTool('StackScroll')).toBe(true);
     expect(isPrimaryTool('Probe')).toBe(true);
+    expect(isPrimaryTool('Eraser')).toBe(true);
+    expect(isMeasurementTool('Eraser')).toBe(false);
     expect(isPrimaryTool('Crosshairs')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
     expect(isMeasurementTool('Zoom')).toBe(false);
@@ -83,6 +93,7 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'a' })).toEqual({ type: 'tool', tool: 'Angle' });
     expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });
     expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
+    expect(commandForKey({ key: 'x' })).toEqual({ type: 'tool', tool: 'Eraser' });
     expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'i' })).toEqual({ type: 'invert' });
@@ -98,7 +109,7 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'r', ctrlKey: true })).toBeNull();
     expect(commandForKey({ key: 'w', metaKey: true })).toBeNull();
     expect(commandForKey({ key: 'i', altKey: true })).toBeNull();
-    expect(commandForKey({ key: 'x' })).toBeNull();
+    expect(commandForKey({ key: 'q' })).toBeNull();
     expect(commandForKey({ key: 'Enter' })).toBeNull();
   });
 });

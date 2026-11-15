@@ -10,13 +10,17 @@
  *
  * Measurement tools without a binding stay passive, not disabled: their
  * annotations keep rendering and their handles can still be dragged.
+ * The Eraser only acts on the left button: a click deletes the measurements
+ * under the pointer.
  */
 
 export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
 export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe';
+/** Tools that change measurements rather than draw them. */
+export type EditTool = 'Eraser';
 
 /** Tools that can own the left mouse button. */
-export type PrimaryTool = ManipulationTool | MeasurementTool;
+export type PrimaryTool = ManipulationTool | MeasurementTool | EditTool;
 
 /** Every Cornerstone tool registered on the viewport. */
 export type ViewportToolName = PrimaryTool;
@@ -25,7 +29,8 @@ export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
 export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe'];
-export const PRIMARY_TOOLS: readonly PrimaryTool[] = [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS];
+export const EDIT_TOOLS: readonly EditTool[] = ['Eraser'];
+export const PRIMARY_TOOLS: readonly PrimaryTool[] = [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS];
 export const VIEWPORT_TOOLS: readonly ViewportToolName[] = PRIMARY_TOOLS;
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
 
@@ -38,6 +43,7 @@ const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
   EllipticalROI: [],
   Probe: [],
   StackScroll: ['Wheel'],
+  Eraser: [],
 };
 
 export function isPrimaryTool(value: string): value is PrimaryTool {

@@ -29,6 +29,7 @@ export default function StackViewer() {
   const series = useViewerStore(selectSelectedSeries);
   const currentImageIndex = useViewerStore((s) => s.currentImageIndex);
   const showLoupe = useViewerStore((s) => s.activeTool === 'Probe' && s.viewport.status === 'ready');
+  const erasing = useViewerStore((s) => s.activeTool === 'Eraser');
 
   // Changes when the series or its set of images changes, not on every regroup.
   const stackKey = series ? `${series.seriesInstanceUID}|${series.instanceIds.length}` : null;
@@ -121,6 +122,8 @@ export default function StackViewer() {
             ref={attachElement}
             className="absolute inset-0"
             data-testid="stack-viewport"
+            // Erase shows its own cursor (globals.css) instead of Cornerstone's small tool icon.
+            data-eraser={erasing || undefined}
             onContextMenu={(event) => event.preventDefault()}
             // Middle-drag pans; stop the browser's autoscroll from taking it.
             onMouseDown={(event) => {

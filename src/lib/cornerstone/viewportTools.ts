@@ -68,6 +68,8 @@ function registerTools(): void {
     tools.AngleTool,
     tools.EllipticalROITool,
     pointerTool(),
+    // Registered as "Eraser": a click deletes the measurements near the pointer.
+    tools.EraserTool,
   ]) {
     tools.addTool(ToolClass);
   }

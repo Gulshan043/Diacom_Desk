@@ -320,6 +320,26 @@ test.describe('DICOM Desk main workflow', () => {
     await panel.getByRole('button', { name: /Angle\s*90\.0°/ }).click();
     await page.keyboard.press('Delete');
     await expect(measurements).toHaveText(/Measurements\s*3/);
+
+    // Erase: clicking on a measurement deletes it; clicking empty image does nothing.
+    const erase = page.getByRole('button', { name: 'Erase measurement (X)' });
+    await erase.click();
+    await expect(erase).toHaveAttribute('aria-pressed', 'true');
+    // Its own eraser cursor, on the image canvas too, in place of Cornerstone's tool cursor.
+    const canvasCursor = () => viewport(page).locator('canvas').first().evaluate((el) => getComputedStyle(el).cursor);
+    await expect.poll(canvasCursor).toContain('data:image/svg+xml');
+    const empty = await viewportPoint(page, 150, -60);
+    await page.mouse.click(empty.x, empty.y);
+    await expect(measurements).toHaveText(/Measurements\s*3/);
+    // On the length line, drawn from (-120, -150) to (120, -150).
+    const onLine = await viewportPoint(page, 0, -150);
+    await page.mouse.click(onLine.x, onLine.y);
+    await expect(measurements).toHaveText(/Measurements\s*2/);
+    await expect(list.getByText(/^\d+\.\d mm$/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Measurements in this study: 2\./ })).toBeVisible();
+    await page.keyboard.press('x');
+    await expect(erase).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(canvasCursor).not.toContain('data:image/svg+xml');
     await panel.getByRole('button', { name: 'Delete all measurements on this image' }).click();
     await expect(measurements).toHaveText(/Measurements\s*0/);
   });

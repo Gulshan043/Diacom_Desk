@@ -70,6 +70,7 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 | Invert | Invert | I | Persists while scrolling |
 | Reset | Reset View | R | Restores default window/level, inversion, zoom and pan |
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
+| Erase | Erase | X | Click a measurement to delete it; clicks elsewhere do nothing |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
 
 - The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the import report) and **Close** (close all images).
@@ -138,7 +139,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 
 ## Testing
 
-**Unit tests (Vitest, 161 tests)** cover the pure logic:
+**Unit tests (Vitest, 172 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
