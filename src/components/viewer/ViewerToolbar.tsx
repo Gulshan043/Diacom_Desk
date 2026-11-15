@@ -14,7 +14,6 @@ import {
   Ruler,
   SunMedium,
   Upload,
-  X,
   ZoomIn,
   type LucideIcon,
 } from 'lucide-react';
@@ -22,7 +21,6 @@ import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
-import { clearDataset } from '@/services/intakeService';
 import { resetView, selectTool, toggleInvert } from '@/services/viewerService';
 import { useViewerStore } from '@/store/viewerStore';
 
@@ -227,7 +225,6 @@ export function ViewerToolbar() {
             onClick={() => setUploadDialogOpen(true)}
           />
           <ImportReportButton />
-          <ToolbarButton icon={X} label="Close all images" text="Close" disabled={isImporting} onClick={clearDataset} />
         </Group>
         <Divider />
         <ToolbarButton
