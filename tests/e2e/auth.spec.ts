@@ -17,15 +17,15 @@ test.describe('accounts', () => {
     await expect(rememberSwitch(page)).toHaveCount(0);
 
     await header(page).getByRole('button', { name: 'Create account' }).click();
-    const register = dialog(page, 'Create account');
+    const register = dialog(page, 'Create your account');
     await register.getByLabel('Name').fill(account.name);
     await register.getByLabel('Email').fill(account.email);
-    await register.getByLabel('Password').fill('short');
+    await register.getByLabel('Password', { exact: true }).fill('short');
     await register.getByRole('button', { name: 'Create account' }).click();
-    await expect(register.getByLabel('Password')).toHaveAttribute('aria-invalid', 'true');
+    await expect(register.getByLabel('Password', { exact: true })).toHaveAttribute('aria-invalid', 'true');
     await expect(register).toContainText('Use at least 8 characters.');
 
-    await register.getByLabel('Password').fill(account.password);
+    await register.getByLabel('Password', { exact: true }).fill(account.password);
     await register.getByRole('button', { name: 'Create account' }).click();
     await expect(register).toBeHidden();
     await expect(header(page).getByRole('button', { name: 'Account: Ada Lovelace' })).toBeVisible();
@@ -45,12 +45,12 @@ test.describe('accounts', () => {
 
     // A wrong password, then the right one.
     await header(page).getByRole('button', { name: 'Sign in', exact: true }).click();
-    const signIn = dialog(page, 'Sign in');
+    const signIn = dialog(page, 'Welcome back');
     await signIn.getByLabel('Email').fill(account.email.toUpperCase());
-    await signIn.getByLabel('Password').fill('not the password');
+    await signIn.getByLabel('Password', { exact: true }).fill('not the password');
     await signIn.getByRole('button', { name: 'Sign in' }).click();
     await expect(signIn.getByRole('alert')).toHaveText('The email or password is incorrect.');
-    await signIn.getByLabel('Password').fill(account.password);
+    await signIn.getByLabel('Password', { exact: true }).fill(account.password);
     await signIn.getByRole('button', { name: 'Sign in' }).click();
     await expect(signIn).toBeHidden();
     await expect(header(page).getByRole('button', { name: 'Account: Ada Lovelace' })).toBeVisible();
@@ -62,17 +62,24 @@ test.describe('accounts', () => {
     await openApp(page);
 
     await header(page).getByRole('button', { name: 'Create account' }).click();
-    const register = dialog(page, 'Create account');
+    const register = dialog(page, 'Create your account');
     await register.getByLabel('Name').fill('Second Owner');
     await register.getByLabel('Email').fill(account.email);
-    await register.getByLabel('Password').fill('another good password');
+    await register.getByLabel('Password', { exact: true }).fill('another good password');
     await register.getByRole('button', { name: 'Create account' }).click();
     await expect(register).toContainText('An account with this email already exists.');
     await expect(register.getByLabel('Email')).toHaveAttribute('aria-invalid', 'true');
 
-    // From here, switching to Sign in keeps the dialog open.
-    await register.getByRole('button', { name: 'Sign in' }).click();
-    await expect(dialog(page, 'Sign in')).toBeVisible();
+    // The tabs switch between the two forms inside the same dialog.
+    await register.getByRole('tab', { name: 'Sign in' }).click();
+    const signIn = dialog(page, 'Welcome back');
+    await expect(signIn.getByRole('tab', { name: 'Sign in' })).toHaveAttribute('aria-selected', 'true');
+    await expect(signIn.getByLabel('Name')).toHaveCount(0);
+
+    // Show password reveals what was typed.
+    await signIn.getByLabel('Password', { exact: true }).fill('visible now');
+    await signIn.getByRole('button', { name: 'Show password' }).click();
+    await expect(signIn.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
   });
 
   test('rejects account requests from other sites', async ({ page }) => {

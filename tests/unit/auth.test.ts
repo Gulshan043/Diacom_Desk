@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   hasErrors,
   normalizeEmail,
+  passwordStrength,
   stringField,
   validateRegistration,
   validateSignIn,
@@ -38,6 +39,17 @@ describe('account validation', () => {
     expect(stringField({ email: 'a@b.co' }, 'email')).toBe('a@b.co');
     expect(stringField({ email: 42 }, 'email')).toBe('');
     expect(stringField(null, 'email')).toBe('');
+  });
+});
+
+describe('password strength', () => {
+  it('grades by length first, then the mix of characters', () => {
+    expect(passwordStrength('short')).toEqual({ score: 0, label: 'Too short' });
+    expect(passwordStrength('abcdefgh')).toEqual({ score: 1, label: 'Weak' });
+    expect(passwordStrength('abcdefghijkl')).toEqual({ score: 2, label: 'Fair' });
+    expect(passwordStrength('Abcdefghijk1')).toEqual({ score: 3, label: 'Good' });
+    expect(passwordStrength('Abcdefghijk1!')).toEqual({ score: 4, label: 'Strong' });
+    expect(passwordStrength('correct horse battery')).toEqual({ score: 3, label: 'Good' });
   });
 });
 

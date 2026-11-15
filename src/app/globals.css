@@ -75,6 +75,12 @@
   }
 }
 
+/* Edge's own reveal and clear buttons: the password field has its own Show password button. */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
 /*
  * Erase tool cursor: an eraser whose rubber tip (bottom left) is the click point.
  * Outranks the cursor Cornerstone sets inline on the viewport and its children.

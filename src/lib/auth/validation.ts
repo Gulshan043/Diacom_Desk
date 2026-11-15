@@ -65,6 +65,29 @@ export function validateSignIn(input: SignInInput): FieldErrors<SignInInput> {
 
 export const hasErrors = (errors: object): boolean => Object.keys(errors).length > 0;
 
+export interface PasswordStrength {
+  /** 0: too short to use; 1 to 4: weak to strong. */
+  score: 0 | 1 | 2 | 3 | 4;
+  label: 'Too short' | 'Weak' | 'Fair' | 'Good' | 'Strong';
+}
+
+/**
+ * A rough guide shown while choosing a password: length counts most, then
+ * the mix of lower case, upper case, digits and symbols. Advice only; the
+ * one rule enforced is the minimum length.
+ */
+export function passwordStrength(password: string): PasswordStrength {
+  if (password.length < PASSWORD_MIN_LENGTH) return { score: 0, label: 'Too short' };
+  const kinds = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((pattern) => pattern.test(password)).length;
+  let score = 1;
+  if (password.length >= 12) score += 1;
+  if (kinds >= 3) score += 1;
+  if (password.length >= 16 || (password.length >= 12 && kinds === 4)) score += 1;
+  const labels = { 1: 'Weak', 2: 'Fair', 3: 'Good', 4: 'Strong' } as const;
+  const clamped = Math.min(score, 4) as keyof typeof labels;
+  return { score: clamped, label: labels[clamped] };
+}
+
 /** Reads a JSON body field as a string; anything else counts as empty. */
 export const stringField = (body: unknown, key: string): string => {
   const value = typeof body === 'object' && body !== null ? (body as Record<string, unknown>)[key] : undefined;
