@@ -3,6 +3,7 @@
 import {
   Circle,
   Contrast,
+  Crosshair,
   DraftingCompass,
   FileText,
   Hand,
@@ -44,6 +45,7 @@ const MEASUREMENT: ToolDefinition[] = [
   { tool: 'Length', label: 'Length measurement', text: 'Length', icon: Ruler },
   { tool: 'Angle', label: 'Angle measurement', text: 'Angle', icon: DraftingCompass },
   { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: Circle },
+  { tool: 'Probe', label: 'Pointer HU (pixel value)', text: 'Pointer HU', icon: Crosshair },
 ];
 
 function ToolbarButton({

@@ -11,6 +11,51 @@ import {
 
 let toolGroupSequence = 0;
 
+interface ProbeStats {
+  index?: number[];
+  value?: unknown;
+  modalityUnit?: unknown;
+}
+
+interface TargetImage {
+  dimensions?: number[];
+  voxelManager?: { getAtIJK: (i: number, j: number, k: number) => unknown };
+}
+
+let pointerToolClass: typeof import('@cornerstonejs/tools').ProbeTool | null = null;
+
+/**
+ * Cornerstone's ProbeTool (registered under the same name, "Probe") with a
+ * fix for stacks: it replaces k with the image's position in the stack and
+ * then reads that slice from the single 2D image, so every image but the
+ * first has no value. Here the value is read from the displayed image.
+ */
+function pointerTool(): typeof import('@cornerstonejs/tools').ProbeTool {
+  if (pointerToolClass) return pointerToolClass;
+  const { ProbeTool } = requireCornerstone().tools;
+  class PointerTool extends ProbeTool {
+    override _calculateCachedStats(...args: Parameters<InstanceType<typeof ProbeTool>['_calculateCachedStats']>) {
+      const stats = super._calculateCachedStats(...args) as Record<string, ProbeStats | undefined>;
+      for (const [targetId, entry] of Object.entries(stats)) {
+        // Points outside the image have no unit and no value; leave them be.
+        const [i, j] = entry?.index ?? [];
+        if (!entry || i === undefined || j === undefined || entry.value !== undefined || !('modalityUnit' in entry)) {
+          continue;
+        }
+        const image = (this as unknown as { getTargetImageData(id: string): TargetImage | null }).getTargetImageData(
+          targetId,
+        );
+        if (image?.voxelManager && (image.dimensions?.[2] ?? 1) === 1) {
+          entry.value = image.voxelManager.getAtIJK(i, j, 0);
+        }
+      }
+      return stats;
+    }
+  }
+  pointerToolClass = PointerTool;
+  return PointerTool;
+}
+
 /** Registers the tool classes with Cornerstone. addTool is idempotent. */
 function registerTools(): void {
   const { tools } = requireCornerstone();
@@ -22,6 +67,7 @@ function registerTools(): void {
     tools.LengthTool,
     tools.AngleTool,
     tools.EllipticalROITool,
+    pointerTool(),
   ]) {
     tools.addTool(ToolClass);
   }

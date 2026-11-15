@@ -7,6 +7,7 @@ import { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { plural } from '@/lib/path';
 import { attachViewer } from '@/services/viewerService';
 import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import { ProbeLoupe } from './ProbeLoupe';
 import { SliceScrollbar } from './SliceScrollbar';
 import { ViewportOverlay } from './ViewportOverlay';
 import { ViewportStatus } from './ViewportStatus';
@@ -24,8 +25,10 @@ function skippedNotice(skipped: number): string | null {
  */
 export default function StackViewer() {
   const [controller, setController] = useState<StackViewportController | null>(null);
+  const [element, setElement] = useState<HTMLDivElement | null>(null);
   const series = useViewerStore(selectSelectedSeries);
   const currentImageIndex = useViewerStore((s) => s.currentImageIndex);
+  const showLoupe = useViewerStore((s) => s.activeTool === 'Probe' && s.viewport.status === 'ready');
 
   // Changes when the series or its set of images changes, not on every regroup.
   const stackKey = series ? `${series.seriesInstanceUID}|${series.instanceIds.length}` : null;
@@ -37,6 +40,7 @@ export default function StackViewer() {
     const tools = ViewportTools.create(instance.renderingEngineId, instance.viewportId);
     const detach = attachViewer(instance, tools);
     setController(instance);
+    setElement(element);
 
     let frame = 0;
     const observer = new ResizeObserver(() => {
@@ -52,6 +56,7 @@ export default function StackViewer() {
       tools.destroy();
       instance.destroy();
       setController(null);
+      setElement(null);
     };
   }, []);
 
@@ -123,6 +128,7 @@ export default function StackViewer() {
             }}
           />
           <ViewportOverlay />
+          {showLoupe && element && <ProbeLoupe element={element} />}
           <ViewportStatus />
         </div>
         <SliceScrollbar />

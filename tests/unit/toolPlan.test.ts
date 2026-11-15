@@ -57,7 +57,8 @@ describe('planToolBindings', () => {
     expect(isPrimaryTool('Pan')).toBe(true);
     expect(isPrimaryTool('Length')).toBe(true);
     expect(isPrimaryTool('StackScroll')).toBe(true);
-    expect(isPrimaryTool('Probe')).toBe(false);
+    expect(isPrimaryTool('Probe')).toBe(true);
+    expect(isPrimaryTool('Crosshairs')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
@@ -72,6 +73,7 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'l' })).toEqual({ type: 'tool', tool: 'Length' });
     expect(commandForKey({ key: 'a' })).toEqual({ type: 'tool', tool: 'Angle' });
     expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });
+    expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
     expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'i' })).toEqual({ type: 'invert' });

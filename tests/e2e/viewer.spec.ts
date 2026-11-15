@@ -256,7 +256,7 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(overlay(page)).not.toContainText('INV');
   });
 
-  test('measures length, angle and an ROI, lists and deletes measurements', async ({ page }) => {
+  test('measures length, angle, an ROI and a pointer HU value, lists and deletes measurements', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-ct'));
     await openStudyRow(page, 'PHANTOM, ALPHA');
@@ -287,19 +287,34 @@ test.describe('DICOM Desk main workflow', () => {
     // Centre of the ellipse first, then drag outwards.
     await dragOnViewport(page, { dx: -110, dy: -15 }, { dx: -75, dy: 20 });
     await expect(list.getByText(/^Mean -8\d\d\.\d HU$/)).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Measurements in this study: 3\./ })).toBeVisible();
-    await expect(measurements).toHaveText(/Measurements\s*3/);
+
+    // Pointer HU: a click reads one pixel; the loupe magnifies around the mouse.
+    const loupe = page.getByTestId('probe-loupe');
+    await expect(loupe).toHaveCount(0);
+    await page.keyboard.press('h');
+    await expect(page.getByRole('button', { name: 'Pointer HU (pixel value) (H)' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(loupe).toBeVisible();
+    // Clear of the other measurements and their labels.
+    const probe = await viewportPoint(page, 0, 100);
+    await page.mouse.click(probe.x, probe.y);
+    await expect(list.getByText(/^-?\d+\.\d HU$/)).toBeVisible();
+    await expect(list.getByText(/^Pixel \(\d+, \d+\)$/)).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Measurements in this study: 4\./ })).toBeVisible();
+    await expect(measurements).toHaveText(/Measurements\s*4/);
 
     // Measurements stay with their image.
     await page.keyboard.press('ArrowDown');
     await expect(measurements).toHaveText(/Measurements\s*0/);
-    await expect(panel.getByText('3 more measurements on other images in this series.')).toBeVisible();
+    await expect(panel.getByText('4 more measurements on other images in this series.')).toBeVisible();
     await page.keyboard.press('ArrowUp');
-    await expect(measurements).toHaveText(/Measurements\s*3/);
+    await expect(measurements).toHaveText(/Measurements\s*4/);
 
     await panel.getByRole('button', { name: /Angle\s*90\.0°/ }).click();
     await page.keyboard.press('Delete');
-    await expect(measurements).toHaveText(/Measurements\s*2/);
+    await expect(measurements).toHaveText(/Measurements\s*3/);
     await panel.getByRole('button', { name: 'Delete all measurements on this image' }).click();
     await expect(measurements).toHaveText(/Measurements\s*0/);
   });
@@ -327,6 +342,9 @@ test.describe('DICOM Desk main workflow', () => {
     await chooseFiles(page, sampleFiles('phantom-mr'));
     await openStudyRow(page, 'PHANTOM, BETA');
     await expectSeriesShown(page, 'T1 axial');
+    // Closing lives on the study list; the viewer toolbar has no Close button.
+    await expect(page.getByRole('button', { name: 'Close all images' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to the study list' }).click();
     await page.getByRole('button', { name: 'Close all images' }).click();
     await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
     await expect(studyRow(page, 'PHANTOM, BETA')).toHaveCount(0);

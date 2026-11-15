@@ -23,6 +23,7 @@ export const MEASUREMENT_LABELS: Record<MeasurementTool, string> = {
   Length: 'Length',
   Angle: 'Angle',
   EllipticalROI: 'Ellipse ROI',
+  Probe: 'Pointer HU',
 };
 
 const asNumber = (value: unknown): number | null =>
@@ -65,6 +66,16 @@ export function summarizeAnnotation(annotation: AnnotationLike, selected = false
     // Cornerstone reports no angle until all three points are placed.
     const angle = asNumber(stats.angle);
     value = angle !== null ? `${decimal(angle)}°` : 'Incomplete';
+  } else if (tool === 'Probe') {
+    // Colour images report one value per channel; show the first.
+    const raw = Array.isArray(stats.value) ? stats.value[0] : stats.value;
+    const unit = Array.isArray(stats.modalityUnit) ? stats.modalityUnit[0] : stats.modalityUnit;
+    const pixelValue = asNumber(raw);
+    if (pixelValue !== null) value = withUnit(pixelValue, asText(unit));
+    const index = Array.isArray(stats.index) ? stats.index.map(asNumber) : [];
+    if (index.length >= 2 && index[0] !== null && index[1] !== null) {
+      detail = `Pixel (${index[0]}, ${index[1]})`;
+    }
   } else {
     const area = asNumber(stats.area);
     const mean = asNumber(stats.mean);

@@ -67,4 +67,16 @@ describe('summarizeAnnotation', () => {
     expect(summarizeAnnotation({ annotationUID: 'x', metadata: { toolName: 'Length' } })).toBeNull();
     expect(summarizeAnnotation({ metadata: { toolName: 'Length', referencedImageId: 'i' } })).toBeNull();
   });
+
+  it('reports a pointer HU value with its pixel position', () => {
+    const m = summarizeAnnotation(annotation('Probe', { index: [303, 238, 0], value: -45, modalityUnit: 'HU' }));
+    expect(m?.value).toBe('-45.0 HU');
+    expect(m?.detail).toBe('Pixel (303, 238)');
+  });
+
+  it('shows the first channel for colour pointer values and waits for pending ones', () => {
+    const rgb = summarizeAnnotation(annotation('Probe', { index: [1, 2, 0], value: [12, 40, 9], modalityUnit: ['R', 'G', 'B'] }));
+    expect(rgb?.value).toBe('12.0 R');
+    expect(summarizeAnnotation(annotation('Probe', { index: null, value: null }))?.value).toBe('…');
+  });
 });

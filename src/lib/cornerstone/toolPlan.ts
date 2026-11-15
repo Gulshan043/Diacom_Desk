@@ -13,7 +13,7 @@
  */
 
 export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
-export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI';
+export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe';
 
 /** Tools that can own the left mouse button. */
 export type PrimaryTool = ManipulationTool | MeasurementTool;
@@ -24,7 +24,7 @@ export type ViewportToolName = PrimaryTool;
 export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
-export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI'];
+export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe'];
 export const PRIMARY_TOOLS: readonly PrimaryTool[] = [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS];
 export const VIEWPORT_TOOLS: readonly ViewportToolName[] = PRIMARY_TOOLS;
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
@@ -36,6 +36,7 @@ const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
   Length: [],
   Angle: [],
   EllipticalROI: [],
+  Probe: [],
   StackScroll: ['Wheel'],
 };
 

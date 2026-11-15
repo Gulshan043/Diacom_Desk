@@ -1,6 +1,6 @@
 'use client';
 
-import { Circle, DraftingCompass, Ruler, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Circle, Crosshair, DraftingCompass, Ruler, Trash2, X, type LucideIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -14,6 +14,7 @@ const ICONS: Record<MeasurementTool, LucideIcon> = {
   Length: Ruler,
   Angle: DraftingCompass,
   EllipticalROI: Circle,
+  Probe: Crosshair,
 };
 
 /** Measurements drawn on the displayed image, mirrored from Cornerstone. */
