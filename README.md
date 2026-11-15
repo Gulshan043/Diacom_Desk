@@ -48,7 +48,7 @@ With **Remember studies on this device** ticked (the default, under Add studies)
   - **Reconnect:** after a restart the browser may need permission again. The image area shows **Reconnect**; one click allows it.
   - **Relink:** if the folder or archive was moved, renamed or deleted, the study stays listed and the image area offers **Relink** to locate it. A file whose size changed is refused as changed; one with only a new date (a copied folder) is accepted after checking that its header holds the same SOP Instance UID.
 - **Firefox and Safari** cannot reopen files after a reload. Their studies come back listed, and opening one offers **Choose files again**: importing the same images again relinks them (instead of reporting duplicates).
-- **Remove study** and **Close all** also remove the studies from the library. Unticking **Remember studies** forgets the saved list; the open studies stay open until the reload.
+- **Remove study** and **Close all** also remove the studies from the library. Turning **Remember studies** off forgets the saved list; the open studies stay open until the reload.
 
 ### Studies, series and the viewport
 

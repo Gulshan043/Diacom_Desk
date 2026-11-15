@@ -1,6 +1,6 @@
 'use client';
 
-import { Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { HardDrive, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { FileChoosers } from '@/components/intake/FileChoosers';
 import { plural } from '@/lib/path';
@@ -56,27 +56,41 @@ function RememberStudies() {
   // Browser capabilities are unknown while prerendering: render on the client only.
   const isClient = useSyncExternalStore(noSubscribe, () => true, () => false);
   if (!isClient || !isLibrarySupported()) return null;
+  const description = remember
+    ? supportsFileSystemAccess()
+      ? 'The study list, patient names included, stays in this browser. After a reload, images are read from your original files; nothing is copied.'
+      : 'The study list, patient names included, stays in this browser. After a reload, you will be asked to choose the files again.'
+    : 'Nothing is kept: the study list is cleared when the page reloads.';
+
   return (
-    <div className="mx-auto mt-3 max-w-lg text-left">
-      <label className="flex cursor-pointer items-start justify-center gap-2 text-xs text-fg-muted">
+    <label className="group mx-auto mt-4 flex max-w-xl cursor-pointer items-center gap-3 rounded-lg border border-line bg-raised/50 px-4 py-3 text-left transition-colors hover:border-line-strong hover:bg-raised">
+      <span
+        aria-hidden
+        className="grid size-9 shrink-0 place-items-center rounded-md bg-hover text-fg-faint transition-colors group-has-[input:checked]:bg-accent-soft group-has-[input:checked]:text-accent max-sm:hidden"
+      >
+        <HardDrive className="size-4.5" strokeWidth={1.75} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-medium text-fg">Remember studies on this device</span>
+        <span className="mt-0.5 block text-xs leading-relaxed text-fg-muted">{description}</span>
+      </span>
+      {/* The checkbox lies, invisible, over the switch it draws: it carries state, focus, keyboard and clicks. */}
+      <span className="relative inline-flex shrink-0">
         <input
           type="checkbox"
+          role="switch"
           checked={remember}
           onChange={(event) => void setRememberStudies(event.currentTarget.checked)}
-          className="mt-0.5 size-3.5 cursor-pointer accent-[var(--color-accent)]"
+          className="peer absolute inset-0 z-10 m-0 size-full cursor-pointer opacity-0"
         />
-        <span>
-          <span className="font-medium text-fg">Remember studies on this device</span>
-          <span className="block leading-relaxed">
-            {remember
-              ? supportsFileSystemAccess()
-                ? 'The study list, including patient names, is kept in this browser. Images are read again from your original files after a reload; nothing is copied. Untick to forget it.'
-                : 'The study list, including patient names, is kept in this browser. This browser cannot reopen your files after a reload, so you will be asked to choose them again. Untick to forget it.'
-              : 'Nothing is kept: the study list is cleared when the page reloads.'}
-          </span>
+        <span
+          aria-hidden
+          className="relative h-5 w-9 rounded-full bg-line-strong transition-colors peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+        >
+          <span className="absolute top-0.5 left-0.5 size-4 rounded-full bg-fg-muted shadow-sm transition-[translate,background-color] group-has-[input:checked]:translate-x-4 group-has-[input:checked]:bg-white" />
         </span>
-      </label>
-    </div>
+      </span>
+    </label>
   );
 }
 

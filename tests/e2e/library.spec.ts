@@ -80,7 +80,7 @@ test.describe('saved library', () => {
     await openApp(page, { fileSystemAccess: true });
     await writeToOpfs(page, 'picked/MR', mrFiles());
     await importPickedFolder(page);
-    await expect(page.getByRole('checkbox', { name: /Remember studies on this device/ })).toBeChecked();
+    await expect(page.getByRole('switch', { name: /Remember studies on this device/ })).toBeChecked();
 
     await reload(page);
     // Listed straight from the library: nothing was read or decoded yet.
@@ -176,12 +176,12 @@ test.describe('saved library', () => {
     await expect(page.getByText('No studies loaded yet')).toBeVisible();
 
     await importPickedFolder(page);
-    await page.getByRole('checkbox', { name: /Remember studies on this device/ }).uncheck();
+    await page.getByRole('switch', { name: /Remember studies on this device/ }).uncheck();
     await expect(page.getByText('Nothing is kept')).toBeVisible();
     // The open studies stay open until the reload.
     await expect(studyRow(page, PATIENT)).toBeVisible();
     await reload(page);
     await expect(page.getByText('No studies loaded yet')).toBeVisible();
-    await expect(page.getByRole('checkbox', { name: /Remember studies on this device/ })).not.toBeChecked();
+    await expect(page.getByRole('switch', { name: /Remember studies on this device/ })).not.toBeChecked();
   });
 });
