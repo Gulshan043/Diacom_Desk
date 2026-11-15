@@ -30,6 +30,35 @@ export async function openApp(page: Page, { fileSystemAccess = false } = {}): Pr
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }
 
+export interface TestAccount {
+  name: string;
+  email: string;
+  password: string;
+}
+
+let accountSequence = 0;
+
+/** A new, unused account's details. */
+export function newAccount(name = 'Test User'): TestAccount {
+  return { name, email: `user-${Date.now()}-${++accountSequence}@example.test`, password: 'correct horse battery' };
+}
+
+/**
+ * Creates an account through the API and signs it in: the session cookie lands
+ * in the page's browser context. Call before openApp, which then sees it.
+ */
+export async function signUp(page: Page, account: TestAccount = newAccount()): Promise<TestAccount> {
+  const response = await page.request.post('/api/auth/register', { data: account });
+  expect(response.status(), await response.text()).toBe(201);
+  return account;
+}
+
+/** Signs in through the API (the session cookie lands in the page's browser context). */
+export async function signInWith(page: Page, account: TestAccount): Promise<void> {
+  const response = await page.request.post('/api/auth/login', { data: account });
+  expect(response.status(), await response.text()).toBe(200);
+}
+
 /** Opens the upload dialog from the viewer toolbar's Upload button. */
 export async function openUploadDialog(page: Page): Promise<Locator> {
   await page.getByRole('button', { name: 'Upload', exact: true }).click();

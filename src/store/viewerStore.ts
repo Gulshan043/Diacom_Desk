@@ -144,7 +144,7 @@ interface ViewerState {
 
   view: AppView;
 
-  /** Save the study list in this browser (IndexedDB) so it survives a reload. */
+  /** Save the study list in this browser (IndexedDB) so it survives a reload. Signed-in users only. */
   rememberStudies: boolean;
   /**
    * Changes when files that could not be read may be readable now (access
@@ -325,7 +325,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     activeTool: DEFAULT_PRIMARY_TOOL,
     engine: { status: 'idle' },
     error: null,
-    rememberStudies: true,
+    rememberStudies: false,
     fileAccessRevision: 0,
 
     beginIntake: (total) => set({ intake: { status: 'running', phase: 'reading', processed: 0, total }, error: null }),

@@ -127,14 +127,20 @@ export function cancelImport(): void {
 /**
  * Closes all loaded images: forgets their files, unmounts the viewport (which
  * destroys its rendering engine) and releases Cornerstone's cached images.
+ * The saved study list is kept (signing out).
  */
-export function clearDataset(): void {
+export function closeDataset(): void {
   cancelImport();
   useViewerStore.getState().resetDataset();
   clearThumbnails();
   releaseAllImages();
   clearImageLoadFailures();
   fileSources.clear();
+}
+
+/** Close all: closes every image and empties the saved study list too. */
+export function clearDataset(): void {
+  closeDataset();
   void clearSavedLibrary();
 }
 

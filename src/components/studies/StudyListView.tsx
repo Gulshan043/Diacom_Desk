@@ -16,6 +16,7 @@ import { isLibrarySupported } from '@/lib/library/libraryDb';
 import { supportsFileSystemAccess } from '@/lib/sources/fsAccess';
 import { importFiles, removeStudy } from '@/services/intakeService';
 import { setRememberStudies } from '@/services/libraryService';
+import { useAuthStore } from '@/store/authStore';
 import { useViewerStore } from '@/store/viewerStore';
 import { StudyTable } from './StudyTable';
 
@@ -46,16 +47,19 @@ function AddStudies() {
 
 /**
  * "Remember studies on this device": keeps the study list (metadata and where
- * the files are, never the images) in this browser across reloads. Turning it
- * off forgets what was saved; the open studies stay open.
+ * the files are, never the images) in this browser across reloads. Shown to
+ * signed-in users only. Turning it off forgets what was saved; the open
+ * studies stay open.
  */
 const noSubscribe = () => () => undefined;
 
 function RememberStudies() {
   const remember = useViewerStore((s) => s.rememberStudies);
+  const signedIn = useAuthStore((s) => s.status === 'signedIn');
   // Browser capabilities are unknown while prerendering: render on the client only.
   const isClient = useSyncExternalStore(noSubscribe, () => true, () => false);
-  if (!isClient || !isLibrarySupported()) return null;
+  // Remembering is for signed-in users: each keeps their own list.
+  if (!isClient || !signedIn || !isLibrarySupported()) return null;
   const description = remember
     ? supportsFileSystemAccess()
       ? 'The study list, patient names included, stays in this browser. After a reload, images are read from your original files; nothing is copied.'

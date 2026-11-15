@@ -40,9 +40,18 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
   - **Skipped:** duplicates (same SOP Instance UID, within a selection or across imports) and DICOMDIR index files.
 - Operating-system files such as `.DS_Store` and `Thumbs.db` are ignored silently.
 
+### Accounts
+
+**Sign in** and **Create account** sit in the study list header. An account is optional: opening and viewing studies works the same without one. What it adds is the saved study list below, kept per user.
+
+- Accounts are stored in **MongoDB** (`users` and `sessions` collections): name, email, a **scrypt** password hash and sessions. **No DICOM data, study list or file ever goes to the server**; the saved list stays in the browser.
+- The session is a random token in an **httpOnly, SameSite=Lax** cookie (Secure over HTTPS), valid for 30 days. The database keeps only its SHA-256, and MongoDB deletes expired sessions itself.
+- Sign-in and registration are limited to 20 attempts per address every ten minutes, account requests from other sites are refused, and a wrong email and a wrong password get the same answer.
+- **Sign out** closes the open studies, so the next person at the browser does not see them; the user's saved list stays for their next sign-in.
+
 ### Saved study list (survives a reload)
 
-With **Remember studies on this device** ticked (the default, under Add studies), every import is saved to a local library in this browser (IndexedDB), and the study list comes back after a reload or a browser restart. No image is read or decoded until a study is opened. Nothing is uploaded, and **no DICOM file is copied**: the library holds metadata (patient names and IDs included) and the way back to each file.
+For **signed-in users only**: with **Remember studies on this device** on (the default, under Add studies), every import is saved to a local library in this browser (IndexedDB), and the study list comes back after a reload or a browser restart. Each user has their own library (`medlens-library-<user id>`); a list saved before accounts existed moves to the first user who signs in on that browser. Signed out, the switch is hidden and nothing is kept. No image is read or decoded until a study is opened. Nothing is uploaded, and **no DICOM file is copied**: the library holds metadata (patient names and IDs included) and the way back to each file.
 
 - **Chrome and Edge (File System Access API):** Select files, Select folder, Select ZIP and drops give the app *handles* to the original files and folders. They are stored with the library, and an opened study is read again in place: from the folder, the file, or the entry inside the ZIP archive (extracted one at a time).
   - **Reconnect:** after a restart the browser may need permission again. The image area shows **Reconnect**; one click allows it.
@@ -135,9 +144,12 @@ Requirements: **Node.js 22.18 or later** (the sample generator runs TypeScript d
 
 ```bash
 npm install
+cp .env.example .env.local   # then set MONGODB_URI (accounts only)
 npm run samples   # writes synthetic phantom DICOM files to ./sample-data/synthetic
 npm run dev       # http://localhost:3000
 ```
+
+`.env.local` holds the MongoDB connection string (`MONGODB_URI`) and database name (`MONGODB_DB`, default `medlens`). It is git-ignored: never commit it. Without it the viewer works, but signing in and registering report that accounts are unavailable.
 
 Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
@@ -148,7 +160,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 | `npm run typecheck` | TypeScript, strict mode |
 | `npm run lint` | ESLint (Next.js core-web-vitals and TypeScript rules) |
 | `npm test` | Unit tests (Vitest) |
-| `npm run test:e2e` | Production build, then browser workflow tests (Playwright) |
+| `npm run test:e2e` | Production build, then browser workflow tests (Playwright) against a throwaway in-memory MongoDB, never the real one |
 | `npm run screenshots` | Production build, then recapture `docs/screenshots` |
 | `npm run samples` | Regenerate the synthetic sample data in `sample-data/synthetic` |
 

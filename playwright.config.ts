@@ -31,7 +31,8 @@ export default defineConfig({
     { name: 'screenshots', testMatch: /screenshots\.spec\.ts/ },
   ],
   webServer: {
-    command: `npm run start -- --port ${PORT}`,
+    // The production build with a throwaway in-memory MongoDB for accounts (never the real one).
+    command: `node scripts/e2e-server.ts ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: false,
     timeout: 120_000,

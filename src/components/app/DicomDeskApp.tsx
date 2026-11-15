@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { AuthDialog } from '@/components/auth/AuthDialog';
 import { DropOverlay } from '@/components/intake/DropOverlay';
 import { ImportReportDialog } from '@/components/intake/ImportReportDialog';
 import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
@@ -13,7 +14,7 @@ import { ViewerToolbar } from '@/components/viewer/ViewerToolbar';
 import { useWindowFileDrop } from '@/hooks/useWindowFileDrop';
 import { startEngine } from '@/services/engineService';
 import { importFiles } from '@/services/intakeService';
-import { restoreLibrary } from '@/services/libraryService';
+import { initAuth } from '@/services/authService';
 import { useViewerStore } from '@/store/viewerStore';
 import { AppHeader } from './AppHeader';
 import { ErrorBanner } from './ErrorBanner';
@@ -85,8 +86,8 @@ export function DicomDeskApp() {
 
   useEffect(() => {
     startEngine();
-    // The saved study list comes back without reading any image.
-    void restoreLibrary();
+    // Who is signed in; their saved study list then comes back without reading any image.
+    void initAuth();
   }, []);
 
   useEffect(() => {
@@ -101,6 +102,7 @@ export function DicomDeskApp() {
       {isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
       <UploadDialog />
+      <AuthDialog />
       {isDragging && <DropOverlay />}
     </div>
   );

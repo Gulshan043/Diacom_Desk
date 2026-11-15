@@ -2,8 +2,9 @@ import type { DicomInstance } from '@/types/dicom';
 import type { FileOrigin } from '@/types/intake';
 
 /**
- * The local library: what was imported, kept in IndexedDB in this browser
- * profile so the study list survives a reload. It holds metadata and the way
+ * The local library: what a signed-in user imported, kept in IndexedDB in
+ * this browser profile (one database per user) so the study list survives a
+ * reload. It holds metadata and the way
  * back to each file (a File System Access handle plus a path, or nothing for
  * files the browser cannot reopen), never DICOM pixel data.
  *
@@ -14,8 +15,33 @@ import type { FileOrigin } from '@/types/intake';
  *   series UIDs (indexed). Studies and series are rebuilt from these on load.
  */
 
-const DB_NAME = 'medlens-library';
+/** Before accounts there was one library per browser; now each user has `medlens-library-<user id>`. */
+const LEGACY_DB_NAME = 'medlens-library';
 const DB_VERSION = 1;
+
+/** The signed-in user whose library is open; null when nobody is signed in. */
+let owner: string | null = null;
+
+function dbName(): string {
+  if (!owner) throw new DOMException('Nobody is signed in, so there is no study library.', 'InvalidStateError');
+  return `${LEGACY_DB_NAME}-${owner}`;
+}
+
+/**
+ * Switches the library to another user's (or to none). Closes the current
+ * connection; the next call opens the new owner's database.
+ */
+export function setLibraryOwner(userId: string | null): void {
+  if (userId === owner) return;
+  const previous = connection;
+  connection = null;
+  owner = userId;
+  void previous?.then((db) => db.close()).catch(() => undefined);
+}
+
+export function libraryOwner(): string | null {
+  return owner;
+}
 
 export interface SourceRecord {
   id: string;
@@ -61,9 +87,9 @@ function completion(tx: IDBTransaction): Promise<void> {
   });
 }
 
-function open(): Promise<IDBDatabase> {
-  connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, DB_VERSION);
+function openDatabase(name: string): Promise<IDBDatabase> {
+  return new Promise<IDBDatabase>((resolve, reject) => {
+    const req = indexedDB.open(name, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
       db.createObjectStore('sources', { keyPath: 'id' });
@@ -72,22 +98,62 @@ function open(): Promise<IDBDatabase> {
       instances.createIndex('byStudy', 'studyInstanceUID');
       instances.createIndex('bySeries', 'seriesInstanceUID');
     };
-    req.onsuccess = () => {
-      const db = req.result;
-      // Another tab upgrading the schema: step aside rather than block it.
-      db.onversionchange = () => {
-        db.close();
-        connection = null;
-      };
-      resolve(db);
-    };
+    req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
     req.onblocked = () => reject(new DOMException('The library is open in an older tab.', 'InvalidStateError'));
-  }).catch((error: unknown) => {
-    connection = null;
+  });
+}
+
+function open(): Promise<IDBDatabase> {
+  if (connection) return connection;
+  const current = openDatabase(dbName()).then((db) => {
+    // Another tab upgrading the schema: step aside rather than block it.
+    db.onversionchange = () => {
+      db.close();
+      if (connection === current) connection = null;
+    };
+    return db;
+  });
+  connection = current.catch((error: unknown) => {
+    if (connection === current) connection = null;
     throw error;
   });
   return connection;
+}
+
+/**
+ * Moves the study list saved before accounts existed (one per browser) into
+ * the signed-in user's library, then deletes it, so it is neither lost nor
+ * left behind unowned. The first user to sign in on this browser gets it.
+ */
+export async function adoptLegacyLibrary(): Promise<boolean> {
+  if (!owner || typeof indexedDB.databases !== 'function') return false;
+  const existing = await indexedDB.databases();
+  if (!existing.some((info) => info.name === LEGACY_DB_NAME)) return false;
+
+  const legacy = await openDatabase(LEGACY_DB_NAME);
+  let contents: LibraryContents;
+  try {
+    const tx = legacy.transaction(['sources', 'instances'], 'readonly');
+    const done = completion(tx);
+    const [sources, instances] = await Promise.all([
+      request(tx.objectStore('sources').getAll() as IDBRequest<SourceRecord[]>),
+      request(tx.objectStore('instances').getAll() as IDBRequest<InstanceRecord[]>),
+    ]);
+    await done;
+    contents = { sources, instances };
+  } finally {
+    legacy.close();
+  }
+  for (const source of contents.sources) {
+    await saveImport(
+      source,
+      contents.instances.filter((instance) => instance.sourceId === source.id),
+    );
+  }
+  // Not awaited: an old tab still holding it open would delay the delete, not the restore.
+  indexedDB.deleteDatabase(LEGACY_DB_NAME);
+  return contents.instances.length > 0;
 }
 
 /** Closes the connection (tests, and before deleting the database). */

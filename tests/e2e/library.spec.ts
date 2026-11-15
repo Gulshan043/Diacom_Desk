@@ -2,11 +2,22 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { writeZip } from '../support/zipWriter';
-import { chooseFiles, expectSeriesShown, openApp, openStudyRow, sampleFiles, studyRow } from './helpers';
+import {
+  chooseFiles,
+  expectSeriesShown,
+  newAccount,
+  openApp,
+  openStudyRow,
+  sampleFiles,
+  signInWith,
+  signUp,
+  studyRow,
+} from './helpers';
 
 /**
- * The saved library: studies survive a reload, and their images are read
- * again from the original files.
+ * The saved library: a signed-in user's studies survive a reload, and their
+ * images are read again from the original files. Each test signs up a new
+ * user first (remembering is for signed-in users).
  *
  * The browser's native pickers cannot be operated from Playwright, so these
  * tests stand in pickers that return real File System Access handles from
@@ -76,6 +87,7 @@ test.describe('saved library', () => {
   test('keeps a folder picked with File System Access across reloads and reads the original files again', async ({
     page,
   }) => {
+    await signUp(page);
     await standInPickers(page);
     await openApp(page, { fileSystemAccess: true });
     await writeToOpfs(page, 'picked/MR', mrFiles());
@@ -93,6 +105,7 @@ test.describe('saved library', () => {
   });
 
   test('asks to reconnect when the browser needs permission again', async ({ page }) => {
+    await signUp(page);
     await standInPickers(page);
     await openApp(page, { fileSystemAccess: true });
     await writeToOpfs(page, 'picked/MR', mrFiles());
@@ -107,6 +120,7 @@ test.describe('saved library', () => {
   });
 
   test('offers Relink when the folder was moved, and remembers the new place', async ({ page }) => {
+    await signUp(page);
     await standInPickers(page);
     await openApp(page, { fileSystemAccess: true });
     await writeToOpfs(page, 'picked/MR', mrFiles());
@@ -130,6 +144,7 @@ test.describe('saved library', () => {
   });
 
   test('keeps a ZIP archive picked with File System Access, reading its entries in place', async ({ page }) => {
+    await signUp(page);
     await standInPickers(page);
     await openApp(page, { fileSystemAccess: true });
     const zip = writeZip(mrFiles().map(({ name, data }) => ({ path: `MR/${name}`, data })));
@@ -147,6 +162,7 @@ test.describe('saved library', () => {
   });
 
   test('lists studies opened from a file input after a reload, and relinks them when chosen again', async ({ page }) => {
+    await signUp(page);
     await openApp(page);
     await chooseFiles(page, MR);
     await expect(studyRow(page, PATIENT)).toContainText('24');
@@ -165,6 +181,7 @@ test.describe('saved library', () => {
   });
 
   test('forgets the library when Remember studies is turned off, and on Remove study', async ({ page }) => {
+    await signUp(page);
     await standInPickers(page);
     await openApp(page, { fileSystemAccess: true });
     await writeToOpfs(page, 'picked/MR', mrFiles());
@@ -183,5 +200,39 @@ test.describe('saved library', () => {
     await reload(page);
     await expect(page.getByText('No studies loaded yet')).toBeVisible();
     await expect(page.getByRole('switch', { name: /Remember studies on this device/ })).not.toBeChecked();
+  });
+
+  test("keeps nothing for signed-out users, and keeps each user's list apart", async ({ page }) => {
+    await standInPickers(page);
+    // Signed out: no Remember option, and nothing survives a reload.
+    await openApp(page, { fileSystemAccess: true });
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+    await writeToOpfs(page, 'picked/MR', mrFiles());
+    await importPickedFolder(page);
+    await expect(page.getByRole('switch', { name: /Remember studies on this device/ })).toHaveCount(0);
+    await reload(page);
+    await expect(page.getByText('No studies loaded yet')).toBeVisible();
+
+    // Alice keeps her list.
+    const alice = await signUp(page, newAccount('Alice Example'));
+    await reload(page);
+    await importPickedFolder(page);
+    await reload(page);
+    await expect(studyRow(page, PATIENT)).toBeVisible();
+
+    // Signing out closes her studies; Bob does not see them.
+    await page.getByRole('button', { name: 'Account: Alice Example' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page.getByText('No studies loaded yet')).toBeVisible();
+    await signUp(page, newAccount('Bob Example'));
+    await reload(page);
+    await expect(page.getByRole('button', { name: 'Account: Bob Example' })).toBeVisible();
+    await expect(page.getByText('No studies loaded yet')).toBeVisible();
+
+    // Alice signs in again: her list is back.
+    await signInWith(page, alice);
+    await reload(page);
+    await expect(page.getByRole('button', { name: 'Account: Alice Example' })).toBeVisible();
+    await expect(studyRow(page, PATIENT)).toContainText('24');
   });
 });

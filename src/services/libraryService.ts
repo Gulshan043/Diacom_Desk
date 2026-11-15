@@ -1,10 +1,13 @@
 import {
+  adoptLegacyLibrary,
   clearLibrary,
   deleteInstances,
   isLibrarySupported,
+  libraryOwner,
   loadLibrary,
   saveImport,
   saveSource,
+  setLibraryOwner,
   type InstanceRecord,
   type SourceRecord,
 } from '@/lib/library/libraryDb';
@@ -16,28 +19,34 @@ import { useViewerStore, type SourceAction } from '@/store/viewerStore';
 import type { DicomInstance } from '@/types/dicom';
 
 /**
- * Keeps the study list across reloads: every import is saved to the local
- * library (IndexedDB) with the way back to its files, and restored when the
- * app starts. Nothing leaves the browser, and no DICOM data is copied: files
- * picked with the File System Access API are read again from where they are;
+ * Keeps a signed-in user's study list across reloads: every import is saved
+ * to their local library (IndexedDB, one per user) with the way back to its
+ * files, and restored when they are signed in. Signed out, nothing is saved.
+ * The list never leaves the browser (accounts live on the server, studies do
+ * not), and no DICOM data is copied: files picked with the File System
+ * Access API are read again from where they are;
  * files chosen with a plain file input cannot be reopened by the browser, so
  * their studies come back listed and are relinked by choosing them again.
  */
 
-const REMEMBER_KEY = 'medlens.rememberStudies';
+/** The preference is per user: each signed-in user decides for their own list. */
+const rememberKey = (userId: string) => `medlens.rememberStudies.${userId}`;
 
-/** The "Remember studies on this device" preference; on unless turned off. */
-export function readRememberStudies(): boolean {
+/** A signed-in user's "Remember studies on this device" preference; on unless they turned it off. */
+export function readRememberStudies(userId: string): boolean {
   try {
-    return localStorage.getItem(REMEMBER_KEY) !== 'false';
+    return localStorage.getItem(rememberKey(userId)) !== 'false';
   } catch {
     return true;
   }
 }
 
+/** Only a signed-in user's studies are saved, and only while they want them remembered. */
 function canSave(): boolean {
-  return isLibrarySupported() && useViewerStore.getState().rememberStudies;
+  return isLibrarySupported() && libraryOwner() !== null && useViewerStore.getState().rememberStudies;
 }
+
+const hasLibrary = () => isLibrarySupported() && libraryOwner() !== null;
 
 function reportSaveFailure(error: unknown): void {
   console.warn('[DICOM Desk] Could not save the study list', error);
@@ -81,7 +90,7 @@ export async function saveToLibrary(source: FileSource, instances: readonly Dico
 
 /** Removes instances from the saved library (Remove study). */
 export async function removeFromLibrary(instanceIds: readonly string[]): Promise<void> {
-  if (!isLibrarySupported()) return;
+  if (!hasLibrary()) return;
   try {
     await deleteInstances(instanceIds);
   } catch (error) {
@@ -89,9 +98,9 @@ export async function removeFromLibrary(instanceIds: readonly string[]): Promise
   }
 }
 
-/** Empties the saved library (Close all). */
+/** Empties the signed-in user's saved library (Close all). */
 export async function clearSavedLibrary(): Promise<void> {
-  if (!isLibrarySupported()) return;
+  if (!hasLibrary()) return;
   try {
     await clearLibrary();
   } catch (error) {
@@ -104,60 +113,76 @@ export async function clearSavedLibrary(): Promise<void> {
  * saved (the open studies stay open); on saves what is loaded from now on.
  */
 export async function setRememberStudies(remember: boolean): Promise<void> {
+  const owner = libraryOwner();
+  if (!owner) return;
   useViewerStore.getState().setRememberStudies(remember);
   try {
-    localStorage.setItem(REMEMBER_KEY, String(remember));
+    localStorage.setItem(rememberKey(owner), String(remember));
   } catch {
     // Storage blocked: the choice lasts for this session.
   }
   if (!remember) await clearSavedLibrary();
 }
 
-let restoring: Promise<void> | null = null;
+let opening: Promise<void> = Promise.resolve();
+/** The user whose list should be showing: changes at once, while restores run one after another. */
+let wantedOwner: string | null = null;
 
 /**
- * Restores the saved library into the store, once per page load: sources are
- * registered (handles are not touched, so no permission prompt appears) and
- * the instances are listed. No image is read or decoded here.
+ * Switches the saved library to the signed-in user (null: signed out, so
+ * nothing is saved or restored) and lists their saved studies. Sources are
+ * registered without touching their handles, so no permission prompt
+ * appears, and no image is read or decoded here.
  */
-export function restoreLibrary(): Promise<void> {
-  restoring ??= (async () => {
-    const remember = readRememberStudies();
-    useViewerStore.getState().setRememberStudies(remember);
-    if (!remember || !isLibrarySupported()) return;
-    let contents;
-    try {
-      contents = await loadLibrary();
-    } catch (error) {
-      console.warn('[DICOM Desk] Could not read the saved study list', error);
-      return;
-    }
+export function openLibraryFor(userId: string | null): Promise<void> {
+  wantedOwner = userId;
+  // Queued: signing in and out quickly must not interleave two restores.
+  opening = opening.then(() => restoreFor(userId));
+  return opening;
+}
 
-    for (const record of contents.sources) {
-      if (fileSources.get(record.id)) continue;
-      fileSources.register(
-        record.kind === 'fs-access'
-          ? new FileSystemAccessSource(record.id, record.name, record.handles)
-          : new RestoredSessionSource(record.id, record.name),
-      );
-    }
+async function restoreFor(userId: string | null): Promise<void> {
+  if (!isLibrarySupported() || wantedOwner !== userId) return;
+  setLibraryOwner(userId);
+  const remember = userId !== null && readRememberStudies(userId);
+  useViewerStore.getState().setRememberStudies(remember);
+  if (!userId || !remember) return;
+  let contents;
+  try {
+    await adoptLegacyLibrary().catch((error: unknown) =>
+      console.warn('[DICOM Desk] Could not move the earlier study list to this account', error),
+    );
+    contents = await loadLibrary();
+  } catch (error) {
+    console.warn('[DICOM Desk] Could not read the saved study list', error);
+    return;
+  }
+  // Signed out (or another user signed in) while reading: this list must not appear.
+  if (wantedOwner !== userId) return;
 
-    const instances: DicomInstance[] = [];
-    for (const record of contents.instances) {
-      const source = fileSources.get(record.sourceId);
-      if (source instanceof FileSystemAccessSource && record.origin) {
-        source.restore(record.fileId, record.origin, record.fileName, record.id);
-      } else if (source instanceof RestoredSessionSource) {
-        source.restore(record.fileId);
-      } else {
-        continue;
-      }
-      const { id, fileId, fileName, relativePath, fileSize, metadata } = record;
-      instances.push({ id, fileId, fileName, relativePath, fileSize, metadata });
+  for (const record of contents.sources) {
+    if (fileSources.get(record.id)) continue;
+    fileSources.register(
+      record.kind === 'fs-access'
+        ? new FileSystemAccessSource(record.id, record.name, record.handles)
+        : new RestoredSessionSource(record.id, record.name),
+    );
+  }
+
+  const instances: DicomInstance[] = [];
+  for (const record of contents.instances) {
+    const source = fileSources.get(record.sourceId);
+    if (source instanceof FileSystemAccessSource && record.origin) {
+      source.restore(record.fileId, record.origin, record.fileName, record.id);
+    } else if (source instanceof RestoredSessionSource) {
+      source.restore(record.fileId);
+    } else {
+      continue;
     }
-    useViewerStore.getState().restoreLibrary(instances);
-  })();
-  return restoring;
+    const { id, fileId, fileName, relativePath, fileSize, metadata } = record;
+    instances.push({ id, fileId, fileName, relativePath, fileSize, metadata });
+  }
+  useViewerStore.getState().restoreLibrary(instances);
 }
 
 /** Reconnect: asks the browser for read access to a source's folder or files again. Call from a click. */

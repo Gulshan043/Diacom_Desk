@@ -1,6 +1,7 @@
 'use client';
 
 import { FileText, X } from 'lucide-react';
+import { AccountMenu } from '@/components/auth/AccountMenu';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { clearDataset } from '@/services/intakeService';
@@ -52,6 +53,8 @@ export function AppHeader() {
             <IconButton icon={X} label="Close all images" disabled={isImporting} onClick={clearDataset} />
           </>
         )}
+        <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+        <AccountMenu />
       </div>
     </header>
   );

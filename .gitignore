@@ -21,6 +21,7 @@ next-env.d.ts
 
 # env / os / editor
 .env*
+!.env.example
 .DS_Store
 Thumbs.db
 *.log

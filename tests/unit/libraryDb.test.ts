@@ -1,12 +1,14 @@
 import 'fake-indexeddb/auto';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
+  adoptLegacyLibrary,
   clearLibrary,
   closeLibrary,
   deleteInstances,
   loadLibrary,
   saveImport,
   saveSource,
+  setLibraryOwner,
   type InstanceRecord,
   type SourceRecord,
 } from '@/lib/library/libraryDb';
@@ -29,9 +31,15 @@ function instanceRecord(sop: string, sourceId: string, study = 'ST1', series = '
   };
 }
 
+beforeEach(() => setLibraryOwner('user-a'));
+
 afterEach(async () => {
+  setLibraryOwner('user-b');
+  await clearLibrary();
+  setLibraryOwner('user-a');
   await clearLibrary();
   await closeLibrary();
+  setLibraryOwner(null);
 });
 
 describe('library (IndexedDB)', () => {
@@ -79,5 +87,43 @@ describe('library (IndexedDB)', () => {
     expect((await loadLibrary()).sources[0]?.name).toBe('New name');
     await clearLibrary();
     expect(await loadLibrary()).toEqual({ sources: [], instances: [] });
+  });
+
+  it("keeps each user's library apart, and has none when nobody is signed in", async () => {
+    await saveImport(sourceRecord('fs-a'), [instanceRecord('1.1', 'fs-a')]);
+    setLibraryOwner('user-b');
+    expect(await loadLibrary()).toEqual({ sources: [], instances: [] });
+    setLibraryOwner('user-a');
+    expect((await loadLibrary()).instances.map((i) => i.id)).toEqual(['1.1']);
+    setLibraryOwner(null);
+    await expect(loadLibrary()).rejects.toThrow(/Nobody is signed in/);
+  });
+
+  it("moves the list saved before accounts into the first signed-in user's library", async () => {
+    // A library as it was before accounts: one database per browser.
+    const legacy = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('medlens-library', 1);
+      req.onupgradeneeded = () => {
+        req.result.createObjectStore('sources', { keyPath: 'id' });
+        const instances = req.result.createObjectStore('instances', { keyPath: 'id' });
+        instances.createIndex('bySource', 'sourceId');
+        instances.createIndex('byStudy', 'studyInstanceUID');
+        instances.createIndex('bySeries', 'seriesInstanceUID');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    const tx = legacy.transaction(['sources', 'instances'], 'readwrite');
+    tx.objectStore('sources').put(sourceRecord('old'));
+    tx.objectStore('instances').put(instanceRecord('9.1', 'old'));
+    await new Promise((resolve) => (tx.oncomplete = resolve));
+    legacy.close();
+
+    expect(await adoptLegacyLibrary()).toBe(true);
+    expect((await loadLibrary()).instances.map((i) => i.id)).toEqual(['9.1']);
+    // Gone from the old place: a second user does not get it too.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    setLibraryOwner('user-b');
+    expect(await adoptLegacyLibrary()).toBe(false);
   });
 });
