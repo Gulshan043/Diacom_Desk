@@ -3,6 +3,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
+import { useViewerStore } from '@/store/viewerStore';
 
 /** A toolbar button: icon with a short label under it. */
 export function ToolbarButton({
@@ -45,7 +46,8 @@ export function ToolbarButton({
       aria-expanded={expanded}
       aria-haspopup={expanded === undefined ? undefined : 'dialog'}
       disabled={disabled && !explained}
-      onClick={explained ? undefined : onClick}
+      // Touch has no hover tooltip: a tap on an unavailable button says why.
+      onClick={explained ? () => useViewerStore.getState().showToast(hint) : onClick}
       className={cn(
         'relative flex h-full min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-1.5 transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',

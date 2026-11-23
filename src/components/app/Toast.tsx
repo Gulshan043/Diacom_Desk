@@ -1,0 +1,37 @@
+'use client';
+
+import { Info } from 'lucide-react';
+import { useEffect } from 'react';
+import { useViewerStore } from '@/store/viewerStore';
+
+/** How long a toast stays up. */
+const TOAST_MS = 3500;
+
+/**
+ * A short message near the bottom of the screen that goes away by itself,
+ * e.g. why a tapped button is unavailable (touch screens have no tooltips).
+ */
+export function Toast() {
+  const message = useViewerStore((s) => s.toast);
+  const showToast = useViewerStore((s) => s.showToast);
+
+  useEffect(() => {
+    if (!message) return;
+    const timer = window.setTimeout(() => showToast(null), TOAST_MS);
+    return () => window.clearTimeout(timer);
+  }, [message, showToast]);
+
+  if (!message) return null;
+  return (
+    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-sm:bottom-4">
+      <p
+        role="status"
+        data-testid="toast"
+        className="pointer-events-auto flex max-w-md items-start gap-2 rounded-lg border border-line-strong bg-raised px-3.5 py-2.5 text-[13px] leading-snug text-fg shadow-xl"
+      >
+        <Info aria-hidden className="mt-0.5 size-4 shrink-0 text-accent" strokeWidth={1.75} />
+        {message}
+      </p>
+    </div>
+  );
+}

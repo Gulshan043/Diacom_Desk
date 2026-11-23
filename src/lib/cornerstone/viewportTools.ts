@@ -140,11 +140,14 @@ export class ViewportTools {
    */
   setPrimaryTool(tool: PrimaryTool): PrimaryTool {
     const { MouseBindings } = requireCornerstone().tools.Enums;
-    const toMouse: Record<InputBinding, number> = {
-      Primary: MouseBindings.Primary,
-      Secondary: MouseBindings.Secondary,
-      Auxiliary: MouseBindings.Auxiliary,
-      Wheel: MouseBindings.Wheel,
+    const toBinding: Record<InputBinding, { mouseButton: number } | { numTouchPoints: number }> = {
+      Primary: { mouseButton: MouseBindings.Primary },
+      Secondary: { mouseButton: MouseBindings.Secondary },
+      Auxiliary: { mouseButton: MouseBindings.Auxiliary },
+      Wheel: { mouseButton: MouseBindings.Wheel },
+      // ZoomTool pinches with two touch points (its pinchToZoom default).
+      TwoFingers: { numTouchPoints: 2 },
+      ThreeFingers: { numTouchPoints: 3 },
     };
     const plan = planToolBindings(tool, this.mode);
     for (const name of MODE_TOOLS[this.mode]) {
@@ -153,7 +156,7 @@ export class ViewportTools {
     for (const name of MODE_TOOLS[this.mode]) {
       const bindings = plan[name] ?? [];
       if (bindings.length > 0) {
-        this.group.setToolActive(name, { bindings: bindings.map((b) => ({ mouseButton: toMouse[b] })) });
+        this.group.setToolActive(name, { bindings: bindings.map((b) => toBinding[b]) });
       }
     }
     return this.primaryTool;

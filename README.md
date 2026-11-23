@@ -71,7 +71,7 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
   - Live window/level, zoom, matrix size and pixel spacing.
   - Orientation markers (radiological convention) derived from Image Orientation (Patient).
 - **Decoding:** uncompressed images (Implicit/Explicit VR, little and big endian) and compressed ones (JPEG, JPEG-LS, JPEG 2000, HTJ2K, RLE, JPEG XL) are decoded in web workers, using Cornerstone's WASM codecs where needed. JPEG 2000 and JPEG-LS decoding is verified pixel for pixel in the browser tests.
-- A slim **slice scrollbar** inside the right edge of the image shows the position in the stack: drag its thumb or click the track to jump. The button above it inverts the image, like Invert in the toolbar.
+- A slim **slice scrollbar** inside the right edge of the image shows the position in the stack: drag its thumb or click the track to jump. The buttons above it copy the image to the clipboard (as a PNG with its measurements, without the overlay text, so no patient name is copied) and invert it, like Invert in the toolbar.
 - Loading and error states are shown in the viewport. The badge at the bottom of the series column shows whether rendering uses the GPU, a software rasteriser, or Cornerstone's CPU fallback when WebGL is unavailable.
 - **Prefetch:** the whole displayed series loads in the background, nearest images first, and its card in the series column shows a live *Loading* bar. The image cache is sized to the device: a quarter of reported memory, between 512 MiB and 3 GiB.
 
@@ -111,6 +111,27 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 - **Window/level, invert and reset** apply to all three planes at once (a Cornerstone VOI synchronizer). Pan, zoom, Stack Scroll and the wheel work per plane; the arrow, Page and Home/End keys act on the plane clicked last.
 - **Measuring is off in MPR:** Length, Angle, Ellipse, Pointer HU and Erase are disabled there, with a tooltip. Measurements on the original slices are kept.
 - Choosing another series in MPR reconstructs it if it qualifies, or else shows it in the panes. Changing the layout, opening another study or returning to the study list closes MPR.
+
+### Phones, tablets and touch
+
+Every tool works by touch, and the layout adapts to small screens.
+
+| Gesture | Does |
+| --- | --- |
+| One finger | The selected tool: Window/Level, Pan, Stack Scroll, Zoom, Length, Angle, Ellipse, Pointer HU, Erase, Crosshairs |
+| Two-finger pinch | Zoom, whatever tool is selected |
+| Three-finger drag | Pan, whatever tool is selected |
+| Drag the slice scrollbar | Move through the slices |
+
+- **Angle by touch:** drag along the first arm, then tap where the second arm ends.
+- **Pointer HU:** the magnifier shows what is under the finger.
+- **Phones:**
+  - The study list shows one card per study, with a Sort control.
+  - Both side panels open as overlays, the metadata panel full width.
+  - The toolbar scrolls sideways.
+  - MPR stacks its three planes vertically when the screen is in portrait.
+- **Disabled buttons:** a tap on one that is unavailable for a reason (for example MPR on a single image) shows the reason, since touch screens have no hover tooltips.
+- **Under the hood:** after a touch, browsers also send imitation mouse events. The image areas cancel them, because Cornerstone replays a held mouse-down later and a Pointer HU tap would leave a second point. The Angle tool's third point, which Cornerstone places only by mouse, gets a move and a click at the tapped spot instead.
 
 ### Metadata panel
 
@@ -175,7 +196,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 
 ## Testing
 
-**Unit tests (Vitest, 231 tests)** cover the pure logic:
+**Unit tests (Vitest, 243 tests)** cover the pure logic:
 
 - Header parsing and metadata extraction, against Part 10 files built by a small test writer. Its output was cross-checked with the independent dcmjs parser.
 - Character sets and missing or malformed attributes.
@@ -186,7 +207,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 - File sources: the session source, the File System Access source (reading through folder, file and ZIP handles, permission prompts and Reconnect, moved folders and Relink, changed files, copies with new dates), and the IndexedDB library (save, reload, relink, remove, clear), against in-memory handles and fake-indexeddb.
 - Formatting, the tool binding plan, keyboard shortcuts, measurement summaries, the store's navigation and study-opening rules, and the study list (rows, search and sorting).
 
-**Browser tests (Playwright, 17 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
+**Browser tests (Playwright, 26 tests)** run the main workflow in Microsoft Edge against a production build, using real mouse, wheel, keyboard and file-chooser input:
 
 - The empty study list, the upload dialog and its three choosers, and the security policy.
 - A ZIP archive dropped on the upload dialog and chosen with Select ZIP: its images load, and its text file, encrypted entry and macOS metadata are reported or skipped.
@@ -199,6 +220,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 - Viewport layouts: presets, the custom grid and dropping a series on a pane.
 - MPR of the 48-slice CT phantom: the button disabled for a single image, with its reason; 48, 256 and 256 slices in the three planes, each showing real anatomy; orientation labels; measurement tools disabled; keys on the active plane; a Crosshairs click moving the other planes; window/level shared by all three; and closing back to the panes.
 - Removing one study, and close all.
+- Phones and touch, on an emulated 390 × 844 touch screen with real touch events (one to three fingers, through the Chrome DevTools Protocol): study cards that fit the screen, opened with a tap; Window/Level, pinch zoom, three-finger pan, Stack Scroll and the scrollbar; Length, Angle, Ellipse, Pointer HU and Erase by touch, with no stray points; MPR planes stacked, a Crosshairs tap, and the reason shown when tapping a disabled button; copying the image to the clipboard.
 - The saved library, through File System Access handles backed by the origin private file system (Playwright cannot operate the native pickers, so the tests stand in pickers that return real handles): a folder and a ZIP archive read again after a reload; Reconnect after the permission is withdrawn; Relink after the folder is moved, remembered across another reload; studies from a file input listed after a reload and relinked by choosing them again; Remove study and turning Remember off.
 
 Every browser test also asserts that the Content Security Policy blocked nothing.
@@ -207,6 +229,7 @@ Every browser test also asserts that the Content Security Policy blocked nothing
 npm test
 npm run test:e2e                      # uses Microsoft Edge
 $env:PW_CHANNEL="chrome"; npx playwright test --project=e2e   # PowerShell: use Chrome instead
+$env:PW_PORT="3200"; npx playwright test                         # PowerShell: if port 3100 is in use
 ```
 
 **Measurement accuracy** was checked against the phantom's known geometry and values:
@@ -344,7 +367,7 @@ All Cornerstone packages are pinned to the same exact version, because the image
 - **Saved library:** only the study list and file locations are kept, not measurements or the import report. Firefox and Safari cannot reopen files after a reload (choose them again). Permission prompts and native pickers are covered in the browser tests by stand-ins, not by the real browser dialogs.
 - **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
 - **MPR memory:** the volume is assembled from the decoded slices in Cornerstone's image cache (a quarter of device memory, up to 3 GiB), so very large series may not fit. It is released when MPR closes.
-- **Touch:** gestures are not configured. On touch screens, use the slice scrollbar to navigate and the tools by touch-drag.
+- **Touch:** series cannot be dragged onto a pane by touch (tap a series to show it in the active pane). Pinch zoom and three-finger pan are tested with emulated touch in Chrome and Edge, not on physical devices.
 - **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.
 - **Console noise:** for files that cannot be decoded, Cornerstone logs "Uncaught (in promise)" errors from its own internal promise chains. They are harmless, and the app shows its own message.
 - **Turbopack:** not supported (see [Bundler configuration](#bundler-configuration)).

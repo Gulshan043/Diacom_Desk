@@ -159,6 +159,8 @@ interface ViewerState {
   isUploadDialogOpen: boolean;
   engine: EngineState;
   error: AppError | null;
+  /** A short message shown for a moment (e.g. why a tapped button is unavailable). */
+  toast: string | null;
 }
 
 /*
@@ -211,6 +213,7 @@ interface ViewerActions {
   setUploadDialogOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
   setError: (error: AppError | null) => void;
+  showToast: (message: string | null) => void;
   /** Removes every loaded instance and issue and returns to the study list. The layout is kept. */
   resetDataset: () => void;
   /** Removes one study's instances (and their measurements) from the session. */
@@ -325,6 +328,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     activeTool: DEFAULT_PRIMARY_TOOL,
     engine: { status: 'idle' },
     error: null,
+    toast: null,
     rememberStudies: false,
     fileAccessRevision: 0,
 
@@ -536,6 +540,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     setEngineState: (engine) => set({ engine }),
 
     setError: (error) => set({ error }),
+
+    showToast: (message) => set({ toast: message }),
 
     resetDataset: () =>
       set((state) => ({

@@ -88,9 +88,11 @@ export async function chooseFiles(
 export const seriesButton = (description: string): RegExp =>
   new RegExp(`^${description.replace(/[.()]/g, (c) => `\\${c}`)},`);
 
-/** A study list row, matched by its patient name. */
-export const studyRow = (page: Page, patient: string): Locator =>
-  page.getByRole('row', { name: new RegExp(`^Open study: ${patient}`) });
+/** A study in the list, matched by its patient name: a table row, or a card on phones. */
+export const studyRow = (page: Page, patient: string): Locator => {
+  const name = new RegExp(`^Open study: ${patient}`);
+  return page.getByRole('row', { name }).or(page.getByRole('button', { name }));
+};
 
 /** Opens a study from the study list. */
 export async function openStudyRow(page: Page, patient: string): Promise<void> {
@@ -141,4 +143,38 @@ export async function dragOnViewport(
 /** Reads "W 1500 L -600" from the overlay. */
 export async function windowLevel(page: Page): Promise<string> {
   return ((await overlay(page).innerText()).match(/W -?\d+ L -?\d+/) ?? [''])[0];
+}
+
+type Point = { x: number; y: number };
+
+/**
+ * A touch gesture with one or more fingers, as real touch events (Chrome
+ * DevTools Protocol; Playwright's touchscreen only taps). Each finger moves in
+ * a straight line from its start to its end point.
+ */
+export async function touchDrag(page: Page, from: readonly Point[], to: readonly Point[], steps = 8): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  const at = (t: number) =>
+    from.map((start, id) => {
+      const end = to[id] ?? start;
+      return { x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t, id };
+    });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: at(0) });
+  for (let i = 1; i <= steps; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(i / steps) });
+    await page.waitForTimeout(16);
+  }
+  // Fingers come to rest before they lift. Lifted while still moving, Chrome
+  // reads the gesture as a fling and spends the next tap stopping it.
+  await page.waitForTimeout(150);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: at(1) });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  // A person's next tap comes a moment later.
+  await page.waitForTimeout(250);
+}
+
+/** A one-finger tap. */
+export async function touchTap(page: Page, point: Point): Promise<void> {
+  await touchDrag(page, [point], [point], 1);
 }

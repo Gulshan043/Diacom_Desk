@@ -39,9 +39,9 @@ describe('planToolBindings', () => {
     const plan = planToolBindings('Crosshairs', 'mpr');
     expect(plan).toEqual({
       WindowLevel: [],
-      Pan: ['Auxiliary'],
+      Pan: ['Auxiliary', 'ThreeFingers'],
       StackScroll: ['Wheel'],
-      Zoom: ['Secondary'],
+      Zoom: ['Secondary', 'TwoFingers'],
       Crosshairs: ['Primary'],
     });
     // Not chosen, Crosshairs stays passive: its reference lines are still drawn.
@@ -54,6 +54,9 @@ describe('planToolBindings', () => {
     expect(plan.StackScroll).toEqual(primary === 'StackScroll' ? ['Primary', 'Wheel'] : ['Wheel']);
     expect(plan.Zoom).toContain('Secondary');
     expect(plan.Pan).toContain('Auxiliary');
+    // Touch: two fingers pinch to zoom, three drag to pan, whatever tool is chosen.
+    expect(plan.Zoom).toContain('TwoFingers');
+    expect(plan.Pan).toContain('ThreeFingers');
   });
 
   it('binds each input to exactly one tool', () => {
@@ -76,8 +79,8 @@ describe('planToolBindings', () => {
 
   it('keeps zoom and pan on the right and middle buttons while measuring', () => {
     const plan = planToolBindings('Length');
-    expect(plan.Zoom).toEqual(['Secondary']);
-    expect(plan.Pan).toEqual(['Auxiliary']);
+    expect(plan.Zoom).toEqual(['Secondary', 'TwoFingers']);
+    expect(plan.Pan).toEqual(['Auxiliary', 'ThreeFingers']);
   });
 
   it('lets Stack Scroll take the left button and keep the wheel', () => {

@@ -1,11 +1,11 @@
 'use client';
 
-import { Contrast } from 'lucide-react';
+import { Contrast, Images } from 'lucide-react';
 import { useEffect, useRef, type PointerEvent } from 'react';
 import { cn } from '@/lib/cn';
 import { MPR_PLANE_LABELS, MPR_PLANES } from '@/lib/dicom/mpr';
-import { mprGoToSlice, mprToggleInvert } from '@/services/mprService';
-import { goToImage, toggleInvert } from '@/services/viewerService';
+import { mprCopyPlane, mprGoToSlice, mprToggleInvert } from '@/services/mprService';
+import { copyPaneImage, goToImage, toggleInvert } from '@/services/viewerService';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
 /** Smallest thumb, in CSS pixels, so long series stay grabbable. */
@@ -24,6 +24,8 @@ interface ScrollbarProps {
   counterTestId: string;
   onJump: (index: number) => void;
   onInvert: () => void;
+  /** Copies the displayed image to the clipboard. */
+  onCopy: () => void;
 }
 
 /**
@@ -42,6 +44,7 @@ function Scrollbar({
   counterTestId,
   onJump,
   onInvert,
+  onCopy,
 }: ScrollbarProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const frame = useRef(0);
@@ -81,7 +84,27 @@ function Scrollbar({
   };
 
   return (
-    <div role="group" aria-label={groupLabel} className="flex w-7 shrink-0 flex-col items-center bg-black select-none">
+    // touch-none: a finger on the scrollbar scrolls slices, not the page. A
+    // touch screen gets a wider column and thumb, easier to hit with a finger.
+    <div
+      role="group"
+      aria-label={groupLabel}
+      className="flex w-7 shrink-0 touch-none flex-col items-center bg-black select-none pointer-coarse:w-9"
+    >
+      <button
+        type="button"
+        title="Copy image to clipboard"
+        aria-label="Copy image to clipboard"
+        disabled={!ready}
+        onClick={onCopy}
+        className={cn(
+          'mt-1 flex size-6 shrink-0 items-center justify-center rounded text-fg transition-colors hover:text-accent',
+          'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',
+          'pointer-coarse:size-8',
+        )}
+      >
+        <Images aria-hidden className="size-4" strokeWidth={2} />
+      </button>
       <button
         type="button"
         title="Invert (I)"
@@ -90,7 +113,7 @@ function Scrollbar({
         disabled={!ready}
         onClick={onInvert}
         className={cn(
-          'mt-1 flex size-6 shrink-0 items-center justify-center rounded transition-colors',
+          'mt-1 flex size-6 shrink-0 items-center justify-center rounded transition-colors pointer-coarse:size-8',
           'focus-visible:outline-2 focus-visible:outline-accent disabled:pointer-events-none disabled:opacity-35',
           inverted ? 'text-accent' : 'text-fg hover:text-accent',
         )}
@@ -119,7 +142,7 @@ function Scrollbar({
         <div aria-hidden className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 rounded-full bg-[#46464d]" />
         <div
           aria-hidden
-          className="absolute left-1/2 w-3.5 -translate-x-1/2 rounded-[5px] bg-[#5f5f68] transition-colors group-hover:bg-[#7a7a85] group-active:bg-[#8a8a96]"
+          className="absolute left-1/2 w-3.5 -translate-x-1/2 rounded-[5px] bg-[#5f5f68] transition-colors group-hover:bg-[#7a7a85] group-active:bg-[#8a8a96] pointer-coarse:w-5"
           style={{ height: thumbHeight, top: `calc((100% - ${thumbHeight}) * ${fraction})` }}
         />
       </div>
@@ -151,6 +174,7 @@ export function SliceScrollbar({ pane }: { pane: number }) {
       counterTestId="slice-counter"
       onJump={(target) => goToImage(target, pane)}
       onInvert={() => toggleInvert(pane)}
+      onCopy={() => copyPaneImage(pane)}
     />
   );
 }
@@ -172,6 +196,7 @@ export function MprScrollbar({ plane }: { plane: number }) {
       counterTestId={`mpr-counter-${MPR_PLANES[plane]}`}
       onJump={(target) => mprGoToSlice(target, plane)}
       onInvert={mprToggleInvert}
+      onCopy={() => mprCopyPlane(plane)}
     />
   );
 }

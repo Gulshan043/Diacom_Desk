@@ -1,4 +1,5 @@
 import type { MprSession } from '@/lib/cornerstone/mprViewport';
+import { copyImageToClipboard } from '@/services/clipboardService';
 import { useViewerStore } from '@/store/viewerStore';
 
 /**
@@ -36,6 +37,12 @@ const planeOrActive = (plane?: number) => plane ?? useViewerStore.getState().mpr
 
 function isReady(): boolean {
   return session !== null && useViewerStore.getState().mpr?.load.status === 'ready';
+}
+
+/** Copies one plane's image to the clipboard. */
+export function mprCopyPlane(plane?: number): void {
+  const element = isReady() ? session?.elementOf(planeOrActive(plane)) : undefined;
+  if (element) void copyImageToClipboard(element);
 }
 
 export function mprToggleInvert(): void {

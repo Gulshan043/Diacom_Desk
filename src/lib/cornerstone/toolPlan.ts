@@ -8,6 +8,11 @@
  * wheel scrolls slices, middle-drag pans, right-drag zooms. Stack Scroll can
  * also take the left button, so dragging up or down moves through the slices.
  *
+ * Touch screens: one finger is the left button (Cornerstone treats a
+ * one-finger touch as the primary binding), so every tool works by touch.
+ * Two fingers pinch to zoom and three fingers drag to pan, whatever tool is
+ * selected, like right- and middle-drag with a mouse.
+ *
  * Measurement tools without a binding stay passive, not disabled: their
  * annotations keep rendering and their handles can still be dragged.
  * The Eraser only acts on the left button: a click deletes the measurements
@@ -34,7 +39,8 @@ export type ViewportToolName = PrimaryTool;
 /** Stack panes, or the three reformatted planes of MPR. */
 export type ToolMode = 'stack' | 'mpr';
 
-export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel';
+/** Mouse buttons and the wheel, plus touches by number of fingers. */
+export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel' | 'TwoFingers' | 'ThreeFingers';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
 export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe'];
@@ -56,8 +62,8 @@ export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
 
 const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
   WindowLevel: [],
-  Zoom: ['Secondary'],
-  Pan: ['Auxiliary'],
+  Zoom: ['Secondary', 'TwoFingers'],
+  Pan: ['Auxiliary', 'ThreeFingers'],
   Length: [],
   Angle: [],
   EllipticalROI: [],

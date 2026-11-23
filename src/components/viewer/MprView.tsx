@@ -199,8 +199,9 @@ export default function MprView() {
     };
   }, [seriesUID]);
 
+  // Side by side; stacked on portrait phones and tablets, where three columns would be slivers.
   return (
-    <div className="relative grid min-h-0 flex-1 grid-cols-3 gap-1 bg-sunken p-1 max-sm:gap-0.5 max-sm:p-0">
+    <div className="relative grid min-h-0 flex-1 grid-cols-3 gap-1 bg-sunken p-1 max-sm:gap-0.5 max-sm:p-0 portrait:max-lg:grid-cols-1 portrait:max-lg:grid-rows-3">
       {MPR_PLANES.map((plane, index) => {
         const color = MPR_PLANE_COLORS[plane];
         const active = index === activePlane;

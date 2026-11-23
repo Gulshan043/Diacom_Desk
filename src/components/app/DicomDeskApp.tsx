@@ -18,6 +18,7 @@ import { initAuth } from '@/services/authService';
 import { useViewerStore } from '@/store/viewerStore';
 import { AppHeader } from './AppHeader';
 import { ErrorBanner } from './ErrorBanner';
+import { Toast } from './Toast';
 
 /** True while a study is open in the viewer (rather than the study list). */
 const selectIsViewing = (s: ReturnType<typeof useViewerStore.getState>) =>
@@ -102,6 +103,7 @@ export function DicomDeskApp() {
       {isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
       <UploadDialog />
+      <Toast />
       <AuthDialog />
       {isDragging && <DropOverlay />}
     </div>

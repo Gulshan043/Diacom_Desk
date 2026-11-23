@@ -1,5 +1,6 @@
 import type { RenderingEngine, Types } from '@cornerstonejs/core';
 import { requireCornerstone } from './imageIds';
+import { enableViewportTouch } from './touch';
 
 /** How many following images to try when the requested one cannot be decoded. */
 const MAX_FALLBACK_ATTEMPTS = 10;
@@ -104,10 +105,12 @@ export class ViewerEngine {
  */
 export class StackViewportController {
   private readonly viewer: ViewerEngine;
-  private readonly element: HTMLDivElement;
+  /** The element Cornerstone renders into (also read to copy the image). */
+  readonly element: HTMLDivElement;
   readonly viewportId: string;
   private requestVersion = 0;
   private destroyed = false;
+  private readonly releaseTouch: () => void;
   /** Identifies the stack currently set on the viewport. */
   stackKey: string | null = null;
   isLoading = false;
@@ -116,6 +119,7 @@ export class StackViewportController {
     this.viewer = viewer;
     this.viewportId = viewportId;
     this.element = element;
+    this.releaseTouch = enableViewportTouch(element, { viewportId, renderingEngineId: viewer.id });
   }
 
   static create(viewer: ViewerEngine, viewportId: string, element: HTMLDivElement): StackViewportController {
@@ -322,6 +326,7 @@ export class StackViewportController {
     if (this.destroyed) return;
     this.destroyed = true;
     this.viewer.controllers.delete(this);
+    this.releaseTouch();
     requireCornerstone().tools.utilities.stackPrefetch.disable(this.element);
     this.engine.disableElement(this.viewportId);
   }

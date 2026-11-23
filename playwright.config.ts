@@ -8,7 +8,8 @@ import { defineConfig, devices } from '@playwright/test';
  * PW_CHANNEL=chrome (or chromium after `npx playwright install chromium`)
  * to use another browser.
  */
-const PORT = 3100;
+// PW_PORT moves the test server off 3100 when another app already uses it.
+const PORT = Number(process.env.PW_PORT ?? 3100);
 const channel = process.env.PW_CHANNEL ?? 'msedge';
 
 export default defineConfig({

@@ -126,7 +126,108 @@ function RemoveConfirm({ row, onConfirm, onCancel }: { row: StudyRow; onConfirm:
   );
 }
 
-export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisabled, emptyMessage }: StudyTableProps) {
+/**
+ * Phones: one card per study instead of a table nine columns wide, and a sort
+ * control in place of the column headers. Same actions as the table rows.
+ */
+function StudyCards({
+  rows,
+  sort,
+  onSort,
+  onOpen,
+  onRemove,
+  removeDisabled,
+  emptyMessage,
+  confirmKey,
+  setConfirmKey,
+}: StudyTableProps & { confirmKey: string | null; setConfirmKey: (key: string | null) => void }) {
+  return (
+    <div className="rounded-xl border border-line bg-panel sm:hidden">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
+        <label className="flex items-center gap-2 text-[11px] font-semibold tracking-wider text-fg-faint uppercase">
+          Sort
+          <select
+            value={sort.key}
+            onChange={(event) => onSort(event.currentTarget.value as StudySortKey)}
+            className="h-8 rounded-md border border-line-strong bg-raised px-2 text-[13px] font-normal tracking-normal text-fg normal-case focus:border-accent focus:outline-none"
+          >
+            {COLUMNS.map((column) => (
+              <option key={column.key} value={column.key}>
+                {column.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => onSort(sort.key)}
+          aria-label={sort.direction === 'asc' ? 'Sorted ascending; sort descending' : 'Sorted descending; sort ascending'}
+          className="flex h-8 items-center gap-1 rounded-md px-2 text-xs text-fg-muted hover:bg-hover hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          {sort.direction === 'asc' ? (
+            <ArrowUp aria-hidden className="size-3.5" strokeWidth={2.25} />
+          ) : (
+            <ArrowDown aria-hidden className="size-3.5" strokeWidth={2.25} />
+          )}
+          {sort.direction === 'asc' ? 'Ascending' : 'Descending'}
+        </button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="px-4 py-10 text-center text-[13px] text-fg-muted">{emptyMessage}</p>
+      ) : (
+        <ul aria-label="Studies">
+          {rows.map((row) => (
+            <li key={row.key} className="flex items-stretch border-b border-line/60 last:border-b-0">
+              <button
+                type="button"
+                aria-label={`Open study: ${describe(row)}`}
+                onClick={() => onOpen(row)}
+                className="min-w-0 flex-1 px-4 py-3 text-left text-[13px] text-fg-muted active:bg-raised focus-visible:bg-raised focus-visible:outline-none"
+              >
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="truncate font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
+                  <span className="shrink-0 text-[11px] font-semibold text-accent">{row.modalities.join('/') || '—'}</span>
+                </span>
+                <span className="mt-0.5 block truncate text-xs tabular-nums">
+                  {[row.patientID && `ID ${row.patientID}`, formatDicomDateShort(row.studyDate), formatDicomTimeShort(row.studyTime)]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </span>
+                <span className="mt-0.5 block truncate text-xs">{row.studyDescription ?? 'No description'}</span>
+                <span className="mt-1 block text-[11px] text-fg-faint tabular-nums">
+                  {row.seriesCount} series · {row.imageCount} images
+                </span>
+              </button>
+              <div className="flex shrink-0 items-center pr-2">
+                {confirmKey === row.key ? (
+                  <RemoveConfirm
+                    row={row}
+                    onConfirm={() => {
+                      setConfirmKey(null);
+                      onRemove(row);
+                    }}
+                    onCancel={() => setConfirmKey(null)}
+                  />
+                ) : (
+                  <IconButton
+                    icon={Trash2}
+                    label={`Remove study ${describe(row)}`}
+                    disabled={removeDisabled}
+                    onClick={() => setConfirmKey(row.key)}
+                    className="size-10 text-fg-faint hover:bg-danger/10 hover:text-danger focus-visible:text-danger"
+                  />
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function StudyTable(props: StudyTableProps) {
+  const { rows, sort, onSort, onOpen, onRemove, removeDisabled, emptyMessage } = props;
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: StudyRow) => {
@@ -139,7 +240,9 @@ export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisable
   };
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-line bg-panel">
+    <>
+    <StudyCards {...props} confirmKey={confirmKey} setConfirmKey={setConfirmKey} />
+    <div className="overflow-x-auto rounded-xl border border-line bg-panel max-sm:hidden">
       <table className="w-full min-w-[56rem] border-collapse text-left text-[13px]">
         <caption className="sr-only">Studies. Select a row to open the study.</caption>
         <thead className="border-b border-line bg-raised/60">
@@ -229,5 +332,6 @@ export function StudyTable({ rows, sort, onSort, onOpen, onRemove, removeDisable
         </tbody>
       </table>
     </div>
+    </>
   );
 }

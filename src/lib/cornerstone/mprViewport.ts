@@ -2,6 +2,7 @@ import type { RenderingEngine, Types } from '@cornerstonejs/core';
 import { MPR_PLANES, planeOrientation } from '@/lib/dicom/mpr';
 import type { Orientation, Vec3 } from '@/types/dicom';
 import { requireCornerstone } from './imageIds';
+import { enableViewportTouch } from './touch';
 import type { ViewState, WindowLevel } from './stackViewport';
 
 /** What one plane shows, read back from Cornerstone. */
@@ -83,15 +84,24 @@ export class MprSession {
   readonly engine: RenderingEngine;
   readonly viewportIds: readonly string[];
   private readonly elements: readonly HTMLDivElement[];
+
+  /** The element a plane renders into (read to copy its image). */
+  elementOf(plane: number): HTMLDivElement | undefined {
+    return this.elements[plane];
+  }
   private readonly synchronizerId: string;
   private resizeFrame = 0;
   private destroyed = false;
+  private readonly releaseTouch: (() => void)[];
 
   private constructor(engine: RenderingEngine, viewportIds: string[], elements: HTMLDivElement[], synchronizerId: string) {
     this.engine = engine;
     this.viewportIds = viewportIds;
     this.elements = elements;
     this.synchronizerId = synchronizerId;
+    this.releaseTouch = elements.map((element, i) =>
+      enableViewportTouch(element, { viewportId: viewportIds[i] as string, renderingEngineId: engine.id }),
+    );
   }
 
   /** `elements` = the axial, sagittal and coronal pane elements, in that order. */
@@ -226,6 +236,7 @@ export class MprSession {
     if (this.destroyed) return;
     this.destroyed = true;
     cancelAnimationFrame(this.resizeFrame);
+    for (const release of this.releaseTouch) release();
     requireCornerstone().tools.SynchronizerManager.destroySynchronizer(this.synchronizerId);
     this.engine.destroy();
   }

@@ -44,7 +44,8 @@ test.describe('DICOM Desk main workflow', () => {
 
     await openApp(page);
     await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
-    await expect(page.getByText('No studies yet. Choose DICOM files, a folder or a ZIP archive below.')).toBeVisible();
+    // The table and the phone cards both carry it; one of them is shown.
+    await expect(page.getByText('No studies yet. Choose DICOM files, a folder or a ZIP archive below.').filter({ visible: true })).toBeVisible();
     await expect(
       page.getByRole('main').getByText('Files are read locally in your browser and are never uploaded to a server.'),
     ).toBeVisible();

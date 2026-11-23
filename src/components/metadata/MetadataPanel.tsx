@@ -130,7 +130,7 @@ export function MetadataPanel() {
   return (
     <aside
       aria-label="DICOM metadata"
-      className="flex w-80 shrink-0 flex-col border-l border-line bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-2xl max-lg:shadow-black/60 xl:w-[22rem]"
+      className="flex w-80 shrink-0 flex-col border-l border-line bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:right-0 max-lg:z-20 max-lg:shadow-2xl max-lg:shadow-black/60 max-sm:w-full max-sm:border-l-0 xl:w-[22rem]"
     >
       <div className="flex h-10 shrink-0 items-center justify-between border-b border-line pr-1.5 pl-4">
         <h2 className="text-[11px] font-semibold tracking-wider text-fg-muted uppercase">Metadata</h2>

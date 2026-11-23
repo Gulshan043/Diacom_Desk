@@ -4,6 +4,7 @@ import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/meas
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
 import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
+import { copyImageToClipboard } from '@/services/clipboardService';
 import { isMprOpen, mprGoToSlice, mprReset, mprStep, mprToggleInvert } from '@/services/mprService';
 import { selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
 
@@ -171,6 +172,14 @@ function abandonActiveDrawing(controller: StackViewportController): void {
 }
 
 const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
+
+/** Copies the image a pane shows (with its measurements, without the text overlay) to the clipboard. */
+export function copyPaneImage(pane?: number): void {
+  const index = paneOrActive(pane);
+  const controller = controllers.get(index);
+  if (!controller || !isPaneReady(index)) return;
+  void copyImageToClipboard(controller.element);
+}
 
 export function toggleInvert(pane?: number): void {
   if (isMprOpen()) return mprToggleInvert();
