@@ -17,6 +17,7 @@ import { importFiles } from '@/services/intakeService';
 import { initAuth } from '@/services/authService';
 import { useViewerStore } from '@/store/viewerStore';
 import { AppHeader } from './AppHeader';
+import { SidePanelSlot } from '@/components/ui/SidePanelSlot';
 import { ErrorBanner } from './ErrorBanner';
 import { Toast } from './Toast';
 
@@ -45,7 +46,9 @@ function ViewerLayout() {
 
   return (
     <div className="relative flex min-h-0 flex-1">
-      {isSeriesPanelOpen && <SeriesPanel />}
+      <SidePanelSlot side="left" open={isSeriesPanelOpen} width="w-48" closedWidth="w-48 lg:w-0">
+        <SeriesPanel />
+      </SidePanelSlot>
       <div className="flex min-w-0 flex-1 flex-col">
         <ViewerToolbar />
         <div className="relative flex min-h-0 flex-1">
@@ -54,7 +57,14 @@ function ViewerLayout() {
             <ViewerArea />
             <ImportingOverlay />
           </main>
-          {isMetadataPanelOpen && <MetadataPanel />}
+          <SidePanelSlot
+            side="right"
+            open={isMetadataPanelOpen}
+            width="w-80 max-sm:w-full xl:w-[22rem]"
+            closedWidth="w-80 max-sm:w-full lg:w-0"
+          >
+            <MetadataPanel />
+          </SidePanelSlot>
         </div>
       </div>
     </div>

@@ -171,7 +171,7 @@ export function SeriesPanel() {
   return (
     <aside
       aria-label="Studies and series"
-      className="flex w-48 shrink-0 flex-col border-r border-line bg-panel max-lg:absolute max-lg:inset-y-0 max-lg:left-0 max-lg:z-20 max-lg:shadow-2xl max-lg:shadow-black/60"
+      className="flex h-full w-48 shrink-0 flex-col border-r border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60"
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pr-2 pl-3">
         <Logo />

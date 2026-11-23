@@ -144,7 +144,7 @@ Closed by default so the image gets the full width; **Metadata** in the toolbar 
 - **Image:** instance number, dimensions, pixel spacing, slice thickness, kVp, window center and width, photometric interpretation, bits stored.
 - **File:** name and path, size, transfer syntax, SOP Instance UID.
 
-Missing attributes show as "—". UIDs can be copied. Both side panels collapse to give the image the full width, and on small screens they open as overlays.
+Missing attributes show as "—". UIDs can be copied. Both side panels slide open and closed (instantly with reduced motion), collapse to give the image the full width, and on small screens open as overlays.
 
 ## Screenshots
 
