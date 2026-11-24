@@ -71,7 +71,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const Divider = () => <span aria-hidden className="mx-1 h-8 w-px shrink-0 bg-line @max-[68rem]:mx-0.5" />;
+const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line @max-[68rem]:mx-0.5" />;
 
 function ImportReportButton() {
   const issueCount = useViewerStore((s) => s.issues.length);
@@ -127,7 +127,7 @@ export function ViewerToolbar() {
     <div
       role="toolbar"
       aria-label="Image tools"
-      className="@container flex h-16 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1.5"
+      className="@container flex h-12 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1"
     >
       <Group label="Navigation">
         <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />

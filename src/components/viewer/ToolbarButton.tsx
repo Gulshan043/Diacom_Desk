@@ -49,7 +49,7 @@ export function ToolbarButton({
       // Touch has no hover tooltip: a tap on an unavailable button says why.
       onClick={explained ? () => useViewerStore.getState().showToast(hint) : onClick}
       className={cn(
-        'relative flex h-full min-w-14 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-1.5 transition-colors',
+        'relative flex h-full min-w-12 shrink-0 flex-col items-center justify-center gap-1 rounded-md px-1.5 transition-colors',
         'focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent',
         'disabled:pointer-events-none disabled:opacity-40 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 @max-[68rem]:min-w-0 @max-[68rem]:px-1 @max-[58rem]:min-w-10',
         explained
@@ -61,11 +61,11 @@ export function ToolbarButton({
             : 'text-fg-muted hover:bg-raised hover:text-fg',
       )}
     >
-      <Icon aria-hidden className="size-5" strokeWidth={1.6} />
+      <Icon aria-hidden className="size-4" strokeWidth={1.6} />
       {/* Labels depend on the toolbar's own width (side panels may be open). */}
       <span
         aria-hidden
-        className="text-[11px] leading-none font-medium whitespace-nowrap @max-[68rem]:text-[10px] @max-[58rem]:hidden"
+        className="text-[10px] leading-none font-medium whitespace-nowrap @max-[68rem]:text-[9px] @max-[58rem]:hidden"
       >
         {text}
       </span>
