@@ -139,7 +139,6 @@ export function ViewerToolbar() {
       )}
     >
       <Group label="Navigation">
-        <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
         <ToolbarButton
           icon={PanelLeft}
           label={isSeriesPanelOpen ? 'Hide series panel' : 'Show series panel'}
@@ -235,7 +234,8 @@ export function ViewerToolbar() {
 
       <div className="ml-auto flex h-full items-center pl-2 max-sm:contents @max-[68rem]:pl-0.5">
         <Divider />
-        <Group label="Files">
+        <Group label="Studies and files">
+          <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
           <ToolbarButton
             icon={Upload}
             label="Upload"

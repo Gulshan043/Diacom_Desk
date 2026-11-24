@@ -182,7 +182,19 @@ test.describe('DICOM Desk main workflow', () => {
     // It advances on its own and wraps from the last image to the first.
     await expect(overlay(page)).not.toContainText('Im 1 / 48');
     await page.keyboard.press('End');
-    await expect.poll(async () => (await overlay(page).innerText()).match(/Im (\d+) \/ 48/)?.[1], { timeout: 10_000 }).toBe('1');
+    // Sampled, since the first image is on screen for only a frame: the index must drop at some point.
+    let previous = 0;
+    await expect
+      .poll(
+        async () => {
+          const now = Number((await overlay(page).innerText()).match(/Im (\d+) \/ 48/)?.[1] ?? previous);
+          const wrapped = now < previous;
+          previous = now;
+          return wrapped;
+        },
+        { timeout: 10_000, intervals: [50] },
+      )
+      .toBe(true);
 
     // Space pauses it; the image then holds still.
     await page.locator('body').click({ position: { x: 5, y: 5 } });
