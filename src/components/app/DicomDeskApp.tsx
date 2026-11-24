@@ -38,21 +38,21 @@ function ImportingOverlay() {
 }
 
 /**
- * Viewer layout: the series column runs the full height on the left, with the
- * logo at its top; the toolbar spans the image and the metadata panel.
+ * Viewer layout: the toolbar spans the top; below it the series panel (logo,
+ * study and series) slides in and out beside the image and the metadata panel.
  */
 function ViewerLayout() {
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
 
   return (
-    <div className="relative flex min-h-0 flex-1 overflow-hidden">
-      <SidePanelSlot side="left" open={isSeriesPanelOpen} width="w-48" closedWidth="w-48 lg:w-0">
-        <SeriesPanel />
-      </SidePanelSlot>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <ViewerToolbar />
-        <div className="relative flex min-h-0 flex-1 overflow-hidden">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <ViewerToolbar />
+      <div className="relative flex min-h-0 flex-1 overflow-hidden">
+        <SidePanelSlot side="left" open={isSeriesPanelOpen} width="w-48" closedWidth="w-48 lg:w-0">
+          <SeriesPanel />
+        </SidePanelSlot>
+        <div className="relative flex min-w-0 flex-1 overflow-hidden">
           <main className="relative flex min-w-0 flex-1 flex-col">
             <ErrorBanner />
             <ViewerArea />

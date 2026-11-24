@@ -127,7 +127,7 @@ function StudyHeader({ study }: { study: DicomStudy }) {
 }
 
 /**
- * Left column of the viewer: the logo, the open study, its measurement count
+ * Left column of the viewer, below the toolbar: the logo, the open study, its measurement count
  * and its series as cards with previews and live loading progress. Other
  * loaded studies are opened from the study list.
  */
@@ -173,7 +173,7 @@ export function SeriesPanel() {
       aria-label="Studies and series"
       className="flex h-full w-48 shrink-0 flex-col border-r border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60"
     >
-      <div className="flex h-16 shrink-0 items-center justify-between border-b border-line pr-2 pl-3">
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-line pr-2 pl-3">
         <Logo />
         <IconButton icon={PanelLeftClose} label="Hide series panel" onClick={() => setOpen(false)} />
       </div>
