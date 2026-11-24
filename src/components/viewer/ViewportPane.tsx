@@ -7,7 +7,7 @@ import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { cn } from '@/lib/cn';
 import { SERIES_DRAG_TYPE, paneColor } from '@/lib/layout';
 import { plural } from '@/lib/path';
-import { FileUnavailableError } from '@/lib/sources/fileSource';
+import { FileUnavailableError, logLoadError } from '@/lib/sources/fileSource';
 import { sourceActionFor } from '@/services/libraryService';
 import { attachPane } from '@/services/viewerService';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
@@ -99,14 +99,14 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
             },
             (error: unknown) => {
               if (stale) return;
-              console.error('[DICOM Desk] Could not display series', error);
+              logLoadError('[DICOM Desk] Could not display series', error);
               useViewerStore.getState().setViewportError(DECODE_ERROR, index);
             },
           );
         },
         (error: unknown) => {
           if (stale) return;
-          console.error('[DICOM Desk] Could not get the files for this series', error);
+          logLoadError('[DICOM Desk] Could not get the files for this series', error);
           useViewerStore
             .getState()
             .setViewportError(
@@ -137,7 +137,7 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
           .setViewportDisplayed(result.index, controller.getViewState(), skippedNotice(result.skipped), index);
       },
       (error: unknown) => {
-        console.error('[DICOM Desk] Could not display image', error);
+        logLoadError('[DICOM Desk] Could not display image', error);
         useViewerStore.getState().setViewportError(DECODE_ERROR, index);
       },
     );

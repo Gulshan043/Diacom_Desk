@@ -10,7 +10,7 @@ import { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { formatNumber, formatPersonName } from '@/lib/dicom/format';
 import { MPR_PLANE_COLORS, MPR_PLANE_LABELS, MPR_PLANES } from '@/lib/dicom/mpr';
 import { orientationLabels } from '@/lib/dicom/orientation';
-import { FileUnavailableError } from '@/lib/sources/fileSource';
+import { FileUnavailableError, logLoadError } from '@/lib/sources/fileSource';
 import { attachMprSession } from '@/services/mprService';
 import { attachTools } from '@/services/viewerService';
 import { findSeries, useViewerStore } from '@/store/viewerStore';
@@ -180,7 +180,7 @@ export default function MprView() {
 
     run().catch((error: unknown) => {
       if (cancelled || error instanceof MprCancelled) return;
-      console.error('[DICOM Desk] Could not build the MPR volume', error);
+      logLoadError('[DICOM Desk] Could not build the MPR volume', error);
       const message =
         error instanceof FileUnavailableError || (error instanceof Error && /could not be decoded/.test(error.message))
           ? error.message

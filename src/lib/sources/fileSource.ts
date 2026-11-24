@@ -51,6 +51,17 @@ export interface FileSource {
   dispose(): void;
 }
 
+/**
+ * Logs a failure to load images, unless it is a FileUnavailableError: that is an
+ * expected state (permission to read the files must be given again after a
+ * reload, or the files were closed) which the viewer already shows with a
+ * Reconnect or reload prompt, so it is not an error worth a console.error.
+ */
+export function logLoadError(message: string, error: unknown): void {
+  if (error instanceof FileUnavailableError) return;
+  console.error(message, error);
+}
+
 /** Thrown when a file cannot be read from its source. */
 export class FileUnavailableError extends Error {
   readonly fileId: string;
