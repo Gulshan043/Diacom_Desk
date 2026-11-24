@@ -18,7 +18,14 @@ export function sampleFiles(folder: string): string[] {
  * inputs, which the tests fill through the file chooser. Persistence tests
  * pass `fileSystemAccess: true` and stand in their own pickers.
  */
-export async function openApp(page: Page, { fileSystemAccess = false } = {}): Promise<void> {
+export async function openApp(
+  page: Page,
+  { fileSystemAccess = false, signInPrompt = false } = {},
+): Promise<void> {
+  // The sign-in offer after an import would cover the page: tests skip it unless they are about it.
+  if (!signInPrompt) {
+    await page.addInitScript(() => sessionStorage.setItem('dicom-desk:sign-in-offered', '1'));
+  }
   if (!fileSystemAccess) {
     await page.addInitScript(() => {
       for (const name of ['showOpenFilePicker', 'showDirectoryPicker']) {

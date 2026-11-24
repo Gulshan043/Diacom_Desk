@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { AuthDialog } from '@/components/auth/AuthDialog';
+import { SignInPromptDialog } from '@/components/auth/SignInPromptDialog';
 import { DropOverlay } from '@/components/intake/DropOverlay';
 import { ImportReportDialog } from '@/components/intake/ImportReportDialog';
 import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
@@ -115,6 +116,7 @@ export function DicomDeskApp() {
       <UploadDialog />
       <Toast />
       <AuthDialog />
+      <SignInPromptDialog />
       {isDragging && <DropOverlay />}
     </div>
   );

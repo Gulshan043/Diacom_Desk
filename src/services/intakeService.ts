@@ -5,6 +5,7 @@ import { runIntake } from '@/lib/intake/runIntake';
 import type { TemporarySessionSource } from '@/lib/sources/sessionSource';
 import { fileSources } from '@/lib/sources/sourceRegistry';
 import { clearSavedLibrary, removeFromLibrary, saveToLibrary } from '@/services/libraryService';
+import { offerSignIn } from '@/services/signInOffer';
 import { useViewerStore } from '@/store/viewerStore';
 import type { IntakeFile } from '@/types/intake';
 
@@ -105,6 +106,7 @@ export async function importFiles(files: readonly IntakeFile[], options: ImportO
         const accepted = result.instances.filter((instance) => instance.fileId.startsWith(`${s.id}:`));
         await saveToLibrary(s, accepted);
       }
+      if (result.instances.length > 0) offerSignIn();
     }
   } catch (error) {
     for (const s of [source, extraSession]) if (s) fileSources.dispose(s.id);

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { newAccount, openApp, signUp } from './helpers';
+import { chooseFiles, newAccount, openApp, sampleFiles, signUp } from './helpers';
 
 /**
  * Accounts: create one, sign out, sign in again, and the errors on the way.
@@ -11,6 +11,30 @@ const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const rememberSwitch = (page: Page) => page.getByRole('switch', { name: /Remember studies on this device/ });
 
 test.describe('accounts', () => {
+  test('offers an account after files are added, once, to signed-out users', async ({ page }) => {
+    await openApp(page, { signInPrompt: true });
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    const prompt = dialog(page, 'Keep your studies for next time');
+    await expect(prompt).toBeVisible();
+    await prompt.getByRole('button', { name: 'Create account' }).click();
+    await expect(dialog(page, 'Create your account')).toBeVisible();
+    await expect(prompt).toBeHidden();
+  });
+
+  test('opens the study without signing in', async ({ page }) => {
+    await openApp(page, { signInPrompt: true });
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await dialog(page, 'Keep your studies for next time').getByRole('button', { name: 'Open without signing in' }).click();
+    await expect(page.getByTestId('stack-viewport')).toBeVisible({ timeout: 45_000 });
+  });
+
+  test('does not offer an account to a signed-in user', async ({ page }) => {
+    await signUp(page);
+    await openApp(page, { signInPrompt: true });
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await expect(dialog(page, 'Keep your studies for next time')).toBeHidden();
+  });
+
   test('creates an account, signs out and signs in again', async ({ page }) => {
     const account = newAccount('Ada Lovelace');
     await openApp(page);
