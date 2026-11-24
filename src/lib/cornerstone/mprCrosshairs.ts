@@ -58,7 +58,7 @@ let crosshairsToolClass: typeof import('@cornerstonejs/tools').CrosshairsTool | 
  */
 export function mprCrosshairsTool(): typeof import('@cornerstonejs/tools').CrosshairsTool {
   if (crosshairsToolClass) return crosshairsToolClass;
-  const { CrosshairsTool, drawing, utilities } = requireCornerstone().tools;
+  const { CrosshairsTool, drawing, state, utilities } = requireCornerstone().tools;
 
   class MprCrosshairsTool extends CrosshairsTool {
     /** The viewport under the pointer: it shows the rotation handles. */
@@ -70,6 +70,15 @@ export function mprCrosshairsTool(): typeof import('@cornerstonejs/tools').Cross
       this.configuration.minimal = { enabled: true, lineLengthInPx: 80 };
       this.configuration.referenceLinesCenterGapRadius = 0;
       this.configuration.referenceLinesCenterGapRatio = null;
+
+      // On a touch device Cornerstone leaves "interacting with a tool" off while a reference line is
+      // dragged, so the tool holding the left button (Window/Level) took the same finger's drag too
+      // and the image's window changed with every crosshair move. The line owns the drag.
+      const activateModify = this._activateModify;
+      this._activateModify = (element, evt) => {
+        activateModify(element, evt);
+        state.isInteractingWithTool = true;
+      };
 
       const computeGeometry = this.renderAnnotation;
       this.renderAnnotation = (enabledElement, svgDrawingHelper) => {

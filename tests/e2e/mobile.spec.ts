@@ -171,6 +171,32 @@ test.describe('phones and touch', () => {
     await expect(page.getByTestId('mpr-counter-sagittal')).not.toHaveText(sagittal);
   });
 
+  test('dragging the MPR crosshairs by touch does not change the window/level', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+    await tool(page, /^MPR \(M\)/).tap();
+    await expect(page.getByTestId('mpr-counter-coronal')).toHaveText(/\/ 256 slices/, { timeout: 30_000 });
+    // Window/Level holds the finger by default; the crosshairs lines are still draggable.
+    await expect(tool(page, /^Window\/Level/)).toHaveAttribute('aria-pressed', 'true');
+
+    const levels = () =>
+      page
+        .getByTestId('mpr-overlay')
+        .allInnerTexts()
+        .then((texts) => texts.map((t) => t.match(/W -?\d+ L -?\d+/)?.[0]));
+    const before = await levels();
+    const sagittal = await page.getByTestId('mpr-counter-sagittal').innerText();
+    const axial = (await page.getByTestId('mpr-viewport-axial').boundingBox())!;
+    const centre = { x: axial.x + axial.width / 2, y: axial.y + axial.height / 2 };
+    await touchDrag(page, [centre], [{ x: centre.x + 50, y: centre.y + 30 }]);
+
+    // The planes moved with the finger...
+    await expect(page.getByTestId('mpr-counter-sagittal')).not.toHaveText(sagittal);
+    // ...and the window/level stayed as it was.
+    expect(await levels()).toEqual(before);
+  });
+
   test('copies the displayed image to the clipboard', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     await openApp(page);
