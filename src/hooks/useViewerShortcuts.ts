@@ -7,6 +7,7 @@ import {
   goToImage,
   resetView,
   stepImage,
+  toggleCine,
   toggleInvert,
   toggleTool,
 } from '@/services/viewerService';
@@ -30,6 +31,8 @@ export function useViewerShortcuts(): void {
       if (document.querySelector('dialog[open]')) return;
       const command = commandForKey(event);
       if (!command) return;
+      // Space on a focused button presses it.
+      if (command.type === 'cine' && event.target instanceof HTMLButtonElement) return;
       event.preventDefault();
 
       switch (command.type) {
@@ -45,6 +48,9 @@ export function useViewerShortcuts(): void {
           break;
         case 'mpr':
           if (!event.repeat) toggleMpr();
+          break;
+        case 'cine':
+          if (!event.repeat) toggleCine();
           break;
         case 'deleteSelected':
           deleteSelectedMeasurements();

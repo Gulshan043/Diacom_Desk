@@ -4,6 +4,7 @@ import { LoaderCircle, MonitorX } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
+import { useCine } from '@/hooks/useCine';
 import { useViewerShortcuts } from '@/hooks/useViewerShortcuts';
 import { startEngine } from '@/services/engineService';
 import { useViewerStore } from '@/store/viewerStore';
@@ -57,6 +58,7 @@ export function ViewerArea() {
 
 function ReadyViewer() {
   useViewerShortcuts();
+  useCine();
   // MPR replaces the panes while open; they come back as they were when it closes.
   const isMprOpen = useViewerStore((s) => s.mpr !== null);
   return isMprOpen ? <MprView /> : <ViewerGrid />;

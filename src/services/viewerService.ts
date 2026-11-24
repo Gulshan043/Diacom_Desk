@@ -6,7 +6,7 @@ import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { copyImageToClipboard } from '@/services/clipboardService';
 import { isMprOpen, mprGoToSlice, mprReset, mprStep, mprToggleInvert } from '@/services/mprService';
-import { selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
+import { selectCanCine, selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
 
 /**
  * Connects UI commands (toolbar, keyboard) to the mounted viewports. After each
@@ -209,6 +209,24 @@ export function goToImage(index: number, pane?: number): void {
   if (!series || !current || series.instanceIds.length === 0) return;
   const target = Math.min(Math.max(0, index), series.instanceIds.length - 1);
   if (target !== current.imageIndex) state.setCurrentImageIndex(target, paneIndex);
+}
+
+/** Starts or stops cine mode, when the active pane's series can play. */
+export function toggleCine(): void {
+  const state = useViewerStore.getState();
+  if (state.isCinePlaying) state.setCinePlaying(false);
+  else if (selectCanCine(state)) state.setCinePlaying(true);
+}
+
+/** One cine frame: the next image of the active pane, back to the first after the last. */
+export function cineStep(): void {
+  if (isMprOpen()) return;
+  const state = useViewerStore.getState();
+  const paneIndex = state.activePane;
+  const count = selectPaneSeries(state, paneIndex)?.instanceIds.length ?? 0;
+  const current = state.panes[paneIndex];
+  if (count < 2 || !current) return;
+  state.setCurrentImageIndex((current.imageIndex + 1) % count, paneIndex);
 }
 
 export function stepImage(delta: number, pane?: number): void {

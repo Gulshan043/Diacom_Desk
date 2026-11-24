@@ -168,6 +168,31 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(page.getByRole('button', { name: 'Import report (28 files not loaded)' })).toBeVisible();
   });
 
+  test('plays a series in cine mode, looping, at a chosen speed', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openStudyRow(page, 'PHANTOM, ALPHA');
+    await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
+    await expectSeriesShown(page, 'Axial 2.5 mm');
+
+    const cine = page.getByRole('toolbar', { name: 'Image tools' }).getByRole('button', { name: /^Cine mode/ });
+    await page.getByRole('combobox', { name: 'Cine speed' }).selectOption('30');
+    await cine.click();
+    await expect(cine).toHaveAttribute('aria-pressed', 'true');
+    // It advances on its own and wraps from the last image to the first.
+    await expect(overlay(page)).not.toContainText('Im 1 / 48');
+    await page.keyboard.press('End');
+    await expect.poll(async () => (await overlay(page).innerText()).match(/Im (\d+) \/ 48/)?.[1], { timeout: 10_000 }).toBe('1');
+
+    // Space pauses it; the image then holds still.
+    await page.locator('body').click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press('Space');
+    await expect(cine).toHaveAttribute('aria-pressed', 'false');
+    const held = await overlay(page).innerText();
+    await page.waitForTimeout(500);
+    expect(await overlay(page).innerText()).toBe(held);
+  });
+
   test('navigates slices with the wheel, keyboard, scrollbar and Stack Scroll tool', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-ct'));

@@ -11,6 +11,8 @@ import {
   Hand,
   Info,
   Layers,
+  Pause,
+  Play,
   LayoutList,
   LocateFixed,
   PanelLeft,
@@ -26,8 +28,8 @@ import { cn } from '@/lib/cn';
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
 import { toggleMpr } from '@/services/mprService';
-import { resetView, toggleInvert, toggleTool } from '@/services/viewerService';
-import { selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
+import { resetView, toggleCine, toggleInvert, toggleTool } from '@/services/viewerService';
+import { CINE_FPS_OPTIONS, selectCanCine, selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
 import { LayoutPicker } from './LayoutPicker';
 import { ToolbarButton } from './ToolbarButton';
 
@@ -115,6 +117,10 @@ export function ViewerToolbar() {
   const inverted = useViewerStore((s) =>
     s.mpr ? (s.mpr.planes[0]?.view.inverted ?? false) : s.viewport.status === 'ready' && s.viewport.view.inverted,
   );
+  const isCinePlaying = useViewerStore((s) => s.isCinePlaying);
+  const cineFps = useViewerStore((s) => s.cineFps);
+  const setCineFps = useViewerStore((s) => s.setCineFps);
+  const canCine = useViewerStore(selectCanCine);
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const showStudyList = useViewerStore((s) => s.showStudyList);
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
@@ -176,6 +182,32 @@ export function ViewerToolbar() {
           hint={mprUnavailable ?? undefined}
           onClick={toggleMpr}
         />
+      </Group>
+      <Divider />
+      <Group label="Cine">
+        <ToolbarButton
+          icon={isCinePlaying ? Pause : Play}
+          label="Cine mode"
+          text="Cine"
+          shortcut={SHORTCUT_LABELS.cine}
+          pressed={isCinePlaying}
+          disabled={!canCine && !isCinePlaying}
+          hint={isMprOpen ? 'Not available in MPR' : 'Cine needs a series with at least 2 images'}
+          onClick={toggleCine}
+        />
+        <select
+          aria-label="Cine speed"
+          title="Cine speed (frames per second)"
+          value={cineFps}
+          onChange={(event) => setCineFps(Number(event.currentTarget.value))}
+          className="h-6 rounded border border-line bg-raised px-1 text-[10px] text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent @max-[58rem]:hidden"
+        >
+          {CINE_FPS_OPTIONS.map((fps) => (
+            <option key={fps} value={fps}>
+              {fps} fps
+            </option>
+          ))}
+        </select>
       </Group>
       <Divider />
       <Group label="View actions">
