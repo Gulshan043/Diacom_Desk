@@ -12,18 +12,20 @@ import { selectCanCine, useViewerStore } from '@/store/viewerStore';
 export function useCine(): void {
   const playing = useViewerStore((s) => s.isCinePlaying);
   const fps = useViewerStore((s) => s.cineFps);
+  const open = useViewerStore((s) => s.isCineOpen);
   const canPlay = useViewerStore(selectCanCine);
 
+  // The bar goes when its series cannot play (another series, MPR).
   useEffect(() => {
-    if (playing && !canPlay) useViewerStore.getState().setCinePlaying(false);
-  }, [playing, canPlay]);
+    if (open && !canPlay) useViewerStore.getState().setCineOpen(false);
+  }, [open, canPlay]);
 
   useEffect(() => {
     if (!playing || !canPlay) return;
-    const timer = window.setInterval(cineStep, 1000 / fps);
+    const timer = window.setInterval(() => cineStep(), 1000 / fps);
     return () => window.clearInterval(timer);
   }, [playing, canPlay, fps]);
 
   // Leaving the viewer (study list, close all) stops playback.
-  useEffect(() => () => useViewerStore.getState().setCinePlaying(false), []);
+  useEffect(() => () => useViewerStore.getState().setCineOpen(false), []);
 }

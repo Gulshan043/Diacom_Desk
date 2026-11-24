@@ -152,7 +152,8 @@ interface ViewerState {
    */
   fileAccessRevision: number;
 
-  /** Cine mode: the active pane plays through its series on its own. */
+  /** Cine mode: its control bar is shown over the image, and the active pane can play through its series. */
+  isCineOpen: boolean;
   isCinePlaying: boolean;
   cineFps: number;
   isSeriesPanelOpen: boolean;
@@ -208,6 +209,7 @@ interface ViewerActions {
   setActiveMprPlane: (plane: number) => void;
   setActiveTool: (tool: PrimaryTool) => void;
   setMeasurements: (measurements: ImageMeasurement[]) => void;
+  setCineOpen: (open: boolean) => void;
   setCinePlaying: (playing: boolean) => void;
   setCineFps: (fps: number) => void;
   setSeriesPanelOpen: (open: boolean) => void;
@@ -290,8 +292,9 @@ export const selectSelectedSeries = (s: ViewerState) => findSeries(s.studies, s.
  * Why the series cannot be shown in MPR, or null when it can. A string (not
  * an object) so components can select it without re-rendering on every change.
  */
-/** Cine speeds offered, in frames per second. */
-export const CINE_FPS_OPTIONS = [5, 10, 15, 20, 30] as const;
+/** Cine speed range, in frames per second. */
+export const CINE_MIN_FPS = 1;
+export const CINE_MAX_FPS = 60;
 export const DEFAULT_CINE_FPS = 10;
 
 /** Cine plays the active pane's series: it needs at least two images, and is off in MPR. */
@@ -335,6 +338,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     layout: SINGLE_LAYOUT,
     ...project(emptyPanes(SINGLE_LAYOUT), 0),
     intake: idleIntake,
+    isCineOpen: false,
     isCinePlaying: false,
     cineFps: DEFAULT_CINE_FPS,
     isSeriesPanelOpen: true,
@@ -393,7 +397,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         return { view: 'viewer', mpr: null, ...project(panes, 0) };
       }),
 
-    showStudyList: () => set({ view: 'studies', isImportReportOpen: false, mpr: null, isCinePlaying: false }),
+    showStudyList: () => set({ view: 'studies', isImportReportOpen: false, mpr: null, isCineOpen: false, isCinePlaying: false }),
 
     abortIntake: () => set({ intake: idleIntake }),
 
@@ -541,7 +545,10 @@ export const useViewerStore = create<ViewerStore>()((set) => {
 
     setMeasurements: (measurements) => set({ measurements }),
 
-    setCinePlaying: (playing) => set({ isCinePlaying: playing }),
+    // Closing the bar stops playback; playing needs the bar.
+    setCineOpen: (open) => set(open ? { isCineOpen: true } : { isCineOpen: false, isCinePlaying: false }),
+
+    setCinePlaying: (playing) => set(playing ? { isCineOpen: true, isCinePlaying: true } : { isCinePlaying: false }),
 
     setCineFps: (fps) => set({ cineFps: fps }),
 
@@ -568,6 +575,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         mpr: null,
         ...project(emptyPanes(state.layout), 0),
         intake: idleIntake,
+        isCineOpen: false,
         isCinePlaying: false,
         error: null,
       })),

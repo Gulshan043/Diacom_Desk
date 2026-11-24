@@ -175,10 +175,17 @@ test.describe('DICOM Desk main workflow', () => {
     await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
     await expectSeriesShown(page, 'Axial 2.5 mm');
 
+    // The Cine button opens floating controls over the image; nothing plays until Play.
     const cine = page.getByRole('toolbar', { name: 'Image tools' }).getByRole('button', { name: /^Cine mode/ });
-    await page.getByRole('combobox', { name: 'Cine speed' }).selectOption('30');
+    const controls = page.getByRole('group', { name: 'Cine controls' });
+    await expect(controls).toHaveCount(0);
     await cine.click();
     await expect(cine).toHaveAttribute('aria-pressed', 'true');
+    await expect(controls).toBeVisible();
+    await expect(overlay(page)).toContainText('Im 1 / 48');
+    await controls.getByRole('slider', { name: 'Cine speed' }).fill('30');
+    await expect(controls).toContainText('30');
+    await controls.getByRole('button', { name: 'Play' }).click();
     // It advances on its own and wraps from the last image to the first.
     await expect(overlay(page)).not.toContainText('Im 1 / 48');
     await page.keyboard.press('End');
@@ -199,10 +206,17 @@ test.describe('DICOM Desk main workflow', () => {
     // Space pauses it; the image then holds still.
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await page.keyboard.press('Space');
-    await expect(cine).toHaveAttribute('aria-pressed', 'false');
+    await expect(controls.getByRole('button', { name: 'Play' })).toBeVisible();
     const held = await overlay(page).innerText();
     await page.waitForTimeout(500);
     expect(await overlay(page).innerText()).toBe(held);
+
+    // Step buttons move one image; Close hides the controls.
+    await controls.getByRole('button', { name: 'Next image' }).click();
+    await expect(overlay(page)).not.toContainText(held.match(/Im \d+ \/ 48/)![0]);
+    await controls.getByRole('button', { name: 'Close cine controls' }).click();
+    await expect(controls).toHaveCount(0);
+    await expect(cine).toHaveAttribute('aria-pressed', 'false');
   });
 
   test('navigates slices with the wheel, keyboard, scrollbar and Stack Scroll tool', async ({ page }) => {

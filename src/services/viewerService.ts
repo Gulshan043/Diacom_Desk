@@ -211,22 +211,29 @@ export function goToImage(index: number, pane?: number): void {
   if (target !== current.imageIndex) state.setCurrentImageIndex(target, paneIndex);
 }
 
-/** Starts or stops cine mode, when the active pane's series can play. */
+/** Shows or hides the cine controls (hiding stops playback), when the active pane's series can play. */
+export function toggleCineBar(): void {
+  const state = useViewerStore.getState();
+  if (state.isCineOpen) state.setCineOpen(false);
+  else if (selectCanCine(state)) state.setCineOpen(true);
+}
+
+/** Plays or pauses cine, opening the controls if needed. */
 export function toggleCine(): void {
   const state = useViewerStore.getState();
   if (state.isCinePlaying) state.setCinePlaying(false);
   else if (selectCanCine(state)) state.setCinePlaying(true);
 }
 
-/** One cine frame: the next image of the active pane, back to the first after the last. */
-export function cineStep(): void {
+/** One cine frame: the next image of the active pane (or `delta` away), wrapping round at either end. */
+export function cineStep(delta = 1): void {
   if (isMprOpen()) return;
   const state = useViewerStore.getState();
   const paneIndex = state.activePane;
   const count = selectPaneSeries(state, paneIndex)?.instanceIds.length ?? 0;
   const current = state.panes[paneIndex];
   if (count < 2 || !current) return;
-  state.setCurrentImageIndex((current.imageIndex + 1) % count, paneIndex);
+  state.setCurrentImageIndex((((current.imageIndex + delta) % count) + count) % count, paneIndex);
 }
 
 export function stepImage(delta: number, pane?: number): void {

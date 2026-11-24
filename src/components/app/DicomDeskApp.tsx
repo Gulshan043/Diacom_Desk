@@ -10,6 +10,7 @@ import { UploadDialog } from '@/components/intake/UploadDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
 import { SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
+import { CineBar } from '@/components/viewer/CineBar';
 import { ViewerArea } from '@/components/viewer/ViewerArea';
 import { ViewerToolbar } from '@/components/viewer/ViewerToolbar';
 import { useWindowFileDrop } from '@/hooks/useWindowFileDrop';
@@ -56,6 +57,7 @@ function ViewerLayout() {
           <main className="relative flex min-w-0 flex-1 flex-col">
             <ErrorBanner />
             <ViewerArea />
+            <CineBar />
             <ImportingOverlay />
           </main>
           <SidePanelSlot
