@@ -45,13 +45,13 @@ function ViewerLayout() {
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
 
   return (
-    <div className="relative flex min-h-0 flex-1">
+    <div className="relative flex min-h-0 flex-1 overflow-hidden">
       <SidePanelSlot side="left" open={isSeriesPanelOpen} width="w-48" closedWidth="w-48 lg:w-0">
         <SeriesPanel />
       </SidePanelSlot>
       <div className="flex min-w-0 flex-1 flex-col">
         <ViewerToolbar />
-        <div className="relative flex min-h-0 flex-1">
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <main className="relative flex min-w-0 flex-1 flex-col">
             <ErrorBanner />
             <ViewerArea />

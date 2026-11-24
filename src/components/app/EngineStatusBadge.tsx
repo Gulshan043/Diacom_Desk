@@ -63,7 +63,7 @@ export function EngineStatusBadge({ compact = false }: { compact?: boolean }) {
       title={view.description}
       aria-label={`Imaging engine: ${view.label}. ${view.description}`}
       className={cn(
-        'inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-[11px] font-medium text-fg-muted',
+        'inline-flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-[11px] max-sm:gap-1 max-sm:px-2 font-medium text-fg-muted',
         'focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default',
         isFailed && 'border-danger/40 text-danger hover:bg-danger/10',
       )}

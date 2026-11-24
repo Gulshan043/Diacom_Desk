@@ -97,11 +97,11 @@ export function AccountMenu() {
   if (status === 'unknown') return null;
   if (status === 'signedIn' && user) return <UserMenu name={user.name} email={user.email} />;
   return (
-    <div className="flex items-center gap-1.5">
-      <Button variant="ghost" size="sm" onClick={() => openDialog('signIn')}>
+    <div className="flex items-center gap-1.5 max-sm:gap-0.5">
+      <Button variant="ghost" size="sm" className="max-sm:px-2" onClick={() => openDialog('signIn')}>
         Sign in
       </Button>
-      <Button variant="secondary" size="sm" onClick={() => openDialog('register')}>
+      <Button variant="secondary" size="sm" className="max-sm:px-2" onClick={() => openDialog('register')}>
         Create account
       </Button>
     </div>

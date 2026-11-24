@@ -17,7 +17,7 @@ function ImportReportButton() {
 
   return (
     <span className="relative">
-      <IconButton icon={FileText} label={label} onClick={() => setOpen(true)} />
+      <IconButton icon={FileText} label={label} className="max-sm:size-7" onClick={() => setOpen(true)} />
       {issueCount > 0 && (
         <span
           aria-hidden
@@ -42,18 +42,18 @@ export function AppHeader() {
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
 
   return (
-    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3">
+    <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 max-sm:gap-2 max-sm:px-2">
       <Logo />
       {/* The upload options sit below the list itself. */}
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex min-w-0 items-center gap-1.5 max-sm:gap-0.5">
         <EngineStatusBadge />
         {hasData && (
           <>
             <ImportReportButton />
-            <IconButton icon={X} label="Close all images" disabled={isImporting} onClick={clearDataset} />
+            <IconButton icon={X} label="Close all images" className="max-sm:size-7" disabled={isImporting} onClick={clearDataset} />
           </>
         )}
-        <span aria-hidden className="mx-1 h-5 w-px bg-line" />
+        <span aria-hidden className="mx-1 h-5 w-px bg-line max-sm:hidden" />
         <AccountMenu />
       </div>
     </header>
