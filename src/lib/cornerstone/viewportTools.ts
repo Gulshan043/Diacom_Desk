@@ -63,6 +63,10 @@ function pointerTool(): typeof import('@cornerstonejs/tools').ProbeTool {
   return PointerTool;
 }
 
+/** Zoom limits, relative to the fitted image (1 = 100%). */
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 3;
+
 /** Registers the tool classes with Cornerstone. addTool is idempotent. */
 function registerTools(): void {
   const { tools } = requireCornerstone();
@@ -116,6 +120,9 @@ export class ViewportTools {
           getReferenceLineDraggableRotatable: () => true,
           getReferenceLineSlabThicknessControlsOn: () => false,
         });
+      } else if (name === 'Zoom') {
+        // 10% to 300% of the fitted size, zooming about the centre so the image stays centred.
+        group.addTool(name, { zoomToCenter: true, minZoomScale: MIN_ZOOM, maxZoomScale: MAX_ZOOM });
       } else {
         group.addTool(name);
       }
