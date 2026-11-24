@@ -67,13 +67,13 @@ const MEASUREMENT: ToolDefinition[] = [
 
 function Group({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div role="group" aria-label={label} className="flex h-full items-center gap-0.5">
+    <div role="group" aria-label={label} className="flex h-full items-center gap-0.5 max-sm:contents">
       {children}
     </div>
   );
 }
 
-const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line @max-[68rem]:mx-0.5" />;
+const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line max-sm:hidden @max-[68rem]:mx-0.5" />;
 
 function ImportReportButton() {
   const issueCount = useViewerStore((s) => s.issues.length);
@@ -133,7 +133,10 @@ export function ViewerToolbar() {
     <div
       role="toolbar"
       aria-label="Image tools"
-      className="@container flex h-12 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1"
+      className={cn(
+        '@container flex h-12 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1',
+        'max-sm:order-last max-sm:grid max-sm:h-auto max-sm:auto-cols-[4.25rem] max-sm:auto-rows-[2.75rem] max-sm:grid-flow-col max-sm:grid-rows-2 max-sm:justify-start max-sm:gap-0.5 max-sm:border-t max-sm:border-b-0 max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))] max-sm:[container-type:normal]',
+      )}
     >
       <Group label="Navigation">
         <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
@@ -150,7 +153,7 @@ export function ViewerToolbar() {
         { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION, measuring: false },
         { label: 'Measurement tools', tools: MEASUREMENT, measuring: true },
       ].map((group) => (
-        <div key={group.label} className="flex h-full items-center">
+        <div key={group.label} className="flex h-full items-center max-sm:contents">
           <Group label={group.label}>
             {group.tools.map(({ tool, label, text, icon }) => (
               <ToolbarButton
@@ -230,7 +233,7 @@ export function ViewerToolbar() {
         />
       </Group>
 
-      <div className="ml-auto flex h-full items-center pl-2 @max-[68rem]:pl-0.5">
+      <div className="ml-auto flex h-full items-center pl-2 max-sm:contents @max-[68rem]:pl-0.5">
         <Divider />
         <Group label="Files">
           <ToolbarButton

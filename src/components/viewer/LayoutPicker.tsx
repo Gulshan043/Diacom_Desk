@@ -69,7 +69,10 @@ export function LayoutPicker() {
       const width = popupRef.current?.offsetWidth ?? 0;
       if (!anchor) return;
       const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), window.innerWidth - width - 8);
-      setPosition({ top: anchor.bottom + 6, left });
+      // Below the button, or above it when the toolbar sits at the bottom of the screen.
+      const height = popupRef.current?.offsetHeight ?? 0;
+      const fitsBelow = anchor.bottom + 6 + height <= window.innerHeight - 8;
+      setPosition({ top: fitsBelow ? anchor.bottom + 6 : Math.max(8, anchor.top - height - 6), left });
     };
     place();
     window.addEventListener('resize', place);
@@ -101,7 +104,7 @@ export function LayoutPicker() {
   const shown = hover ?? layout;
 
   return (
-    <div ref={anchorRef} className="h-full">
+    <div ref={anchorRef} className="h-full max-sm:w-full">
       <ToolbarButton
         icon={LayoutGrid}
         label={`Layout: ${layoutLabel(layout)}`}
