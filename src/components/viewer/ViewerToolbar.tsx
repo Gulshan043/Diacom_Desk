@@ -32,6 +32,7 @@ import { toggleMpr } from '@/services/mprService';
 import { resetView, toggleCineBar, toggleInvert, toggleTool } from '@/services/viewerService';
 import { selectCanCine, selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
 import { LayoutPicker } from './LayoutPicker';
+import { RotateMenu } from './RotateMenu';
 import { ToolbarButton } from './ToolbarButton';
 
 interface ToolDefinition {
@@ -204,6 +205,8 @@ export function ViewerToolbar() {
       </Group>
       <Divider />
       <Group label="View actions">
+        {/* Rotation and flips on reformatted planes are not supported yet. */}
+        <RotateMenu disabled={!isReady || isMprOpen} hint={isMprOpen ? 'Not available in MPR' : undefined} />
         <ToolbarButton
           icon={Contrast}
           label="Invert"

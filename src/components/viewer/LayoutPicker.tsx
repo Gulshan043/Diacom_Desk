@@ -1,7 +1,8 @@
 'use client';
 
 import { LayoutGrid } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useState } from 'react';
+import { useAnchoredPopup } from '@/hooks/useAnchoredPopup';
 import { cn } from '@/lib/cn';
 import {
   MAX_LAYOUT_COLS,
@@ -45,61 +46,22 @@ export function LayoutPicker() {
   const setLayout = useViewerStore((s) => s.setLayout);
   const [open, setOpen] = useState(false);
   const [hover, setHover] = useState<GridLayout | null>(null);
-  const [position, setPosition] = useState<CSSProperties>({});
-  const anchorRef = useRef<HTMLDivElement>(null);
-  const popupRef = useRef<HTMLDivElement>(null);
 
-  const close = (refocus = false) => {
+  // Fixed under its button; outside clicks and Escape close.
+  const { anchorRef, popupRef, position, close } = useAnchoredPopup(open, () => {
     setOpen(false);
     setHover(null);
-    if (refocus) anchorRef.current?.querySelector('button')?.focus();
-  };
+  });
 
   const choose = (next: GridLayout) => {
     setLayout(next);
     close(true);
   };
 
-  // The toolbar scrolls sideways, which would clip an absolutely placed popup,
-  // so it is fixed to the window under its button.
-  useLayoutEffect(() => {
-    if (!open) return;
-    const place = () => {
-      const anchor = anchorRef.current?.getBoundingClientRect();
-      const width = popupRef.current?.offsetWidth ?? 0;
-      if (!anchor) return;
-      const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), window.innerWidth - width - 8);
-      // Below the button, or above it when the toolbar sits at the bottom of the screen.
-      const height = popupRef.current?.offsetHeight ?? 0;
-      const fitsBelow = anchor.bottom + 6 + height <= window.innerHeight - 8;
-      setPosition({ top: fitsBelow ? anchor.bottom + 6 : Math.max(8, anchor.top - height - 6), left });
-    };
-    place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
-  }, [open]);
-
-  // Opening focuses the current layout; outside clicks and Escape close.
+  // Opening focuses the current layout.
   useEffect(() => {
-    if (!open) return;
-    popupRef.current?.querySelector<HTMLButtonElement>('[data-current]')?.focus();
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!popupRef.current?.contains(target) && !anchorRef.current?.contains(target)) close();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        close(true);
-      }
-    };
-    document.addEventListener('pointerdown', onPointerDown);
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => {
-      document.removeEventListener('pointerdown', onPointerDown);
-      document.removeEventListener('keydown', onKeyDown, true);
-    };
-  }, [open]);
+    if (open) popupRef.current?.querySelector<HTMLButtonElement>('[data-current]')?.focus();
+  }, [open, popupRef]);
 
   const shown = hover ?? layout;
 

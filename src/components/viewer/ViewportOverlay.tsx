@@ -11,6 +11,7 @@ import {
   formatPersonName,
 } from '@/lib/dicom/format';
 import { orientationLabels } from '@/lib/dicom/orientation';
+import { describeTransform, isIdentity } from '@/lib/viewTransform';
 import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 
 /*
@@ -43,11 +44,16 @@ export function ViewportOverlay({ pane }: { pane: number }) {
   if (!series || !instance || viewport?.status !== 'ready') return null;
 
   const m = instance.metadata;
-  const labels = orientationLabels(m.imageOrientationPatient);
+  const { windowLevel: wl, zoom, inverted, transform, screenOrientation } = viewport.view;
+  // The edges' patient directions follow rotation and flips (read from the camera).
+  // Without the camera's view of them, labels are only shown for an untransformed image.
+  const labels = m.imageOrientationPatient
+    ? orientationLabels(screenOrientation ?? (isIdentity(transform) ? m.imageOrientationPatient : null))
+    : null;
+  const transformText = describeTransform(transform);
   const studyDateTime = [formatDicomDate(m.studyDate), formatDicomTime(m.studyTime)].filter(Boolean).join(' ');
   const location = m.sliceLocation ?? null;
   const demographics = [formatPatientSex(m.patientSex), formatPatientAge(m.patientAge)].filter(Boolean).join(' · ');
-  const { windowLevel: wl, zoom, inverted } = viewport.view;
 
   return (
     <div aria-hidden data-testid="viewport-overlay" className="@container pointer-events-none absolute inset-0 select-none">
@@ -85,6 +91,7 @@ export function ViewportOverlay({ pane }: { pane: number }) {
           </Line>
         )}
         <Line>Zoom {Math.round(zoom * 100)}%</Line>
+        {transformText && <Line>{transformText}</Line>}
         <Line>
           {m.columns} × {m.rows}
         </Line>

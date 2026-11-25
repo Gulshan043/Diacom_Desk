@@ -89,7 +89,8 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | Elliptical ROI | Ellipse | E | Press at the **centre**, drag outwards to set the radii |
 | Annotate | Annotate | T | Drag from the point of interest to where the text goes, then type the text. Double-click an arrow to edit its text |
 | Invert | Invert | I | Persists while scrolling |
-| Reset | Reset View | R | Restores default window/level, inversion, zoom and pan |
+| Rotate / flip | Rotate (menu) | Ctrl+→ / Ctrl+← rotate, Ctrl+↓ / Ctrl+↑ flip horizontal / vertical | Quarter turns and mirroring; kept while scrolling, edge labels follow. Clear Transform undoes them. Not in MPR |
+| Reset | Reset View | R | Restores default window/level, inversion, zoom, pan, rotation and flips |
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Erase | Erase | X | Click a measurement to delete it; clicks elsewhere do nothing |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |

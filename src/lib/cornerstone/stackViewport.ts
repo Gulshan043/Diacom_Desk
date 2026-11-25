@@ -1,4 +1,7 @@
 import type { RenderingEngine, Types } from '@cornerstonejs/core';
+import { planeOrientation } from '@/lib/dicom/mpr';
+import { applyTransformAction, quarterTurn, type ImageTransform, type TransformAction } from '@/lib/viewTransform';
+import type { Orientation, Vec3 } from '@/types/dicom';
 import { requireCornerstone } from './imageIds';
 import { enableViewportTouch } from './touch';
 
@@ -25,6 +28,15 @@ export interface ViewState {
   /** 1 = image fitted to the viewport. */
   zoom: number;
   inverted: boolean;
+  /** Rotation and flips (Rotate menu). */
+  transform: ImageTransform;
+  /**
+   * Patient directions of the screen's right and down (row and column
+   * cosines, as in Image Orientation (Patient)), from the camera, so the
+   * edge labels follow rotation and flips. Null when the camera does not
+   * carry them (CPU rendering).
+   */
+  screenOrientation: Orientation | null;
 }
 
 export type ViewChange =
@@ -149,14 +161,47 @@ export class StackViewportController {
     return this.engine.getViewport<Types.IStackViewport>(this.viewportId);
   }
 
-  /** Current window/level, zoom and inversion, as Cornerstone reports them. */
+  /** Current window/level, zoom, inversion, rotation and flips, as Cornerstone reports them. */
   getViewState(): ViewState {
     const viewport = this.viewport;
     return {
       windowLevel: this.getWindowLevel(),
       zoom: viewport.getZoom(),
       inverted: viewport.getProperties().invert ?? false,
+      transform: this.getTransform(),
+      screenOrientation: this.getScreenOrientation(),
     };
+  }
+
+  private getTransform(): ImageTransform {
+    const { rotation = 0, flipHorizontal = false, flipVertical = false } = this.viewport.getViewPresentation();
+    return { rotation: quarterTurn(rotation), flipHorizontal, flipVertical };
+  }
+
+  private getScreenOrientation(): Orientation | null {
+    // CPU rendering rotates and flips the canvas, not the camera.
+    if (requireCornerstone().core.getShouldUseCPURendering()) return null;
+    const { viewUp, viewPlaneNormal } = this.viewport.getCamera();
+    return viewUp && viewPlaneNormal ? planeOrientation(viewUp as Vec3, viewPlaneNormal as Vec3) : null;
+  }
+
+  /** Rotates, flips or restores the image (zoom, pan and window/level are kept). */
+  applyTransform(action: TransformAction): void {
+    const viewport = this.viewport;
+    const current = this.getTransform();
+    const next = applyTransformAction(current, action);
+    // Flips first, then the angle: Cornerstone mirrors about the screen's axes
+    // and measures the angle from the mirrored image, so a flip alone must not
+    // re-send the old angle (that would turn the image as well).
+    // Flips go through setCamera, which mirrors only when the state differs.
+    // Not setViewPresentation: it passes `false` on to flip(), which ignores
+    // it, so a flip could never be undone.
+    if (next.flipHorizontal !== current.flipHorizontal) viewport.setCamera({ flipHorizontal: next.flipHorizontal });
+    if (next.flipVertical !== current.flipVertical) viewport.setCamera({ flipVertical: next.flipVertical });
+    if (action === 'rotateRight' || action === 'rotateLeft' || action === 'clear') {
+      viewport.setViewPresentation({ rotation: next.rotation });
+    }
+    viewport.render();
   }
 
   /**
@@ -178,7 +223,7 @@ export class StackViewportController {
     viewport.render();
   }
 
-  /** Restores the image's default window/level, inversion, zoom and pan. */
+  /** Restores the image's default window/level, inversion, zoom, pan, rotation and flips. */
   reset(): void {
     const viewport = this.viewport;
     viewport.resetProperties();

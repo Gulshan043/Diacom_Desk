@@ -16,6 +16,7 @@ export function ToolbarButton({
   badge,
   tone = 'default',
   expanded,
+  popup = 'dialog',
   hint,
   onClick,
 }: {
@@ -29,6 +30,8 @@ export function ToolbarButton({
   tone?: 'default' | 'primary';
   /** For a button that opens a popup: whether it is open. */
   expanded?: boolean;
+  /** What kind of popup it opens (with `expanded`). */
+  popup?: 'dialog' | 'menu';
   /** Why the button is disabled, shown as its tooltip (the button stays hoverable). */
   hint?: string;
   onClick: () => void;
@@ -44,7 +47,7 @@ export function ToolbarButton({
       aria-disabled={explained || undefined}
       aria-pressed={pressed}
       aria-expanded={expanded}
-      aria-haspopup={expanded === undefined ? undefined : 'dialog'}
+      aria-haspopup={expanded === undefined ? undefined : popup}
       disabled={disabled && !explained}
       // Touch has no hover tooltip: a tap on an unavailable button says why.
       onClick={explained ? () => useViewerStore.getState().showToast(hint) : onClick}

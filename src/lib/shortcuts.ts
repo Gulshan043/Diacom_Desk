@@ -1,7 +1,9 @@
 import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
+import { TRANSFORM_ACTIONS, type TransformAction } from '@/lib/viewTransform';
 
 export type ViewerCommand =
   | { type: 'tool'; tool: PrimaryTool }
+  | { type: 'transform'; action: TransformAction }
   | { type: 'invert' }
   | { type: 'reset' }
   | { type: 'mpr' }
@@ -16,6 +18,7 @@ export interface KeyInput {
   ctrlKey?: boolean;
   metaKey?: boolean;
   altKey?: boolean;
+  shiftKey?: boolean;
 }
 
 /** Slices moved by Page Up / Page Down. */
@@ -48,11 +51,21 @@ const KEYS: Record<string, ViewerCommand> = {
   End: { type: 'last' },
 };
 
+/** Rotate menu keys: Ctrl (or Cmd) with an arrow key. */
+const TRANSFORM_KEYS: Partial<Record<string, TransformAction>> = Object.fromEntries(
+  TRANSFORM_ACTIONS.flatMap(({ action, arrowKey }) => (arrowKey ? [[arrowKey, action]] : [])),
+);
+
 /**
  * Viewer keyboard shortcuts. Combinations with Ctrl, Cmd or Alt are left to
- * the browser. Arrow Down / Page Down move forward, matching the mouse wheel.
+ * the browser, except Ctrl/Cmd with an arrow key for the Rotate menu.
+ * Arrow Down / Page Down move forward, matching the mouse wheel.
  */
 export function commandForKey(input: KeyInput): ViewerCommand | null {
+  if ((input.ctrlKey || input.metaKey) && !input.altKey && !input.shiftKey) {
+    const action = TRANSFORM_KEYS[input.key];
+    return action ? { type: 'transform', action } : null;
+  }
   if (input.ctrlKey || input.metaKey || input.altKey) return null;
   const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
   return KEYS[key] ?? null;

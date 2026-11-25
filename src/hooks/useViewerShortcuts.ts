@@ -10,6 +10,7 @@ import {
   toggleCine,
   toggleInvert,
   toggleTool,
+  transformView,
 } from '@/services/viewerService';
 import { toggleMpr } from '@/services/mprService';
 
@@ -39,6 +40,10 @@ export function useViewerShortcuts(): void {
         case 'tool':
           // A held key repeats; toggling on every repeat would flicker.
           if (!event.repeat) toggleTool(command.tool);
+          break;
+        case 'transform':
+          // One quarter turn or flip per press, not a spin while the key is held.
+          if (!event.repeat) transformView(command.action);
           break;
         case 'invert':
           toggleInvert();

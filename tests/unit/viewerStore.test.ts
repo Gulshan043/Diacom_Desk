@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ViewState } from '@/lib/cornerstone/stackViewport';
+import { NO_TRANSFORM } from '@/lib/viewTransform';
 import { selectMprUnavailableReason, selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 import { makeInstance } from '../support/instances';
 
@@ -7,6 +8,8 @@ const view = (over: Partial<ViewState> = {}): ViewState => ({
   windowLevel: { windowWidth: 400, windowCenter: 40 },
   zoom: 1,
   inverted: false,
+  transform: NO_TRANSFORM,
+  screenOrientation: null,
   ...over,
 });
 

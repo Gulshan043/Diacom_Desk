@@ -1,5 +1,6 @@
 import type { RenderingEngine, Types } from '@cornerstonejs/core';
 import { MPR_PLANES, planeOrientation } from '@/lib/dicom/mpr';
+import { NO_TRANSFORM } from '@/lib/viewTransform';
 import type { Orientation, Vec3 } from '@/types/dicom';
 import { requireCornerstone } from './imageIds';
 import { enableViewportTouch } from './touch';
@@ -157,14 +158,22 @@ export class MprSession {
     const windowLevel: WindowLevel | null = range
       ? requireCornerstone().core.utilities.windowLevel.toWindowLevel(range.lower, range.upper)
       : null;
+    const orientation =
+      camera.viewUp && camera.viewPlaneNormal
+        ? planeOrientation(camera.viewUp as unknown as Vec3, camera.viewPlaneNormal as unknown as Vec3)
+        : null;
     return {
       sliceIndex: viewport.getSliceIndex(),
       sliceCount: viewport.getNumberOfSlices(),
-      view: { windowLevel, zoom: viewport.getZoom(), inverted: properties.invert ?? false },
-      orientation:
-        camera.viewUp && camera.viewPlaneNormal
-          ? planeOrientation(camera.viewUp as unknown as Vec3, camera.viewPlaneNormal as unknown as Vec3)
-          : null,
+      // The Rotate menu is not offered in MPR; its planes are oriented by the camera alone.
+      view: {
+        windowLevel,
+        zoom: viewport.getZoom(),
+        inverted: properties.invert ?? false,
+        transform: NO_TRANSFORM,
+        screenOrientation: orientation,
+      },
+      orientation,
     };
   }
 

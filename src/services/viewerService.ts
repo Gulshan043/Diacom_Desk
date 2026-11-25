@@ -4,6 +4,7 @@ import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/meas
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
 import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
+import type { TransformAction } from '@/lib/viewTransform';
 import { copyImageToClipboard } from '@/services/clipboardService';
 import { isMprOpen, mprGoToSlice, mprReset, mprStep, mprToggleInvert } from '@/services/mprService';
 import { selectCanCine, selectPaneSeries, useViewerStore, type ImageMeasurement } from '@/store/viewerStore';
@@ -187,6 +188,16 @@ export function toggleInvert(pane?: number): void {
   const controller = controllers.get(index);
   if (!controller || !isPaneReady(index)) return;
   controller.toggleInvert();
+  useViewerStore.getState().updateView(controller.getViewState(), index);
+}
+
+/** Rotate menu and its keys: rotates, flips or restores a pane's image. Not offered in MPR. */
+export function transformView(action: TransformAction, pane?: number): void {
+  if (isMprOpen()) return;
+  const index = paneOrActive(pane);
+  const controller = controllers.get(index);
+  if (!controller || !isPaneReady(index)) return;
+  controller.applyTransform(action);
   useViewerStore.getState().updateView(controller.getViewState(), index);
 }
 
