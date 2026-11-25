@@ -14,9 +14,11 @@ import {
   Play,
   LayoutList,
   LocateFixed,
+  MessageSquareText,
   PanelLeft,
   RotateCcw,
   Ruler,
+  Search,
   SunMedium,
   Upload,
   ZoomIn,
@@ -24,7 +26,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/cn';
-import type { PrimaryTool } from '@/lib/cornerstone/toolPlan';
+import { isToolAvailable, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
 import { toggleMpr } from '@/services/mprService';
 import { resetView, toggleCineBar, toggleInvert, toggleTool } from '@/services/viewerService';
@@ -46,6 +48,7 @@ const MANIPULATION: ToolDefinition[] = [
   { tool: 'Pan', label: 'Pan', text: 'Pan', icon: Hand },
   { tool: 'StackScroll', label: 'Stack scroll', text: 'Stack Scroll', icon: Layers },
   { tool: 'Zoom', label: 'Zoom', text: 'Zoom', icon: ZoomIn },
+  { tool: 'Magnify', label: 'Magnify (hold to show a lens)', text: 'Magnify', icon: Search },
 ];
 
 /** Shown only while MPR is open. */
@@ -61,6 +64,7 @@ const MEASUREMENT: ToolDefinition[] = [
   { tool: 'Angle', label: 'Angle measurement', text: 'Angle', icon: DraftingCompass },
   { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: Circle },
   { tool: 'Probe', label: 'Pointer HU (pixel value)', text: 'Pointer HU', icon: Crosshair },
+  { tool: 'ArrowAnnotate', label: 'Annotate (arrow with text)', text: 'Annotate', icon: MessageSquareText },
   { tool: 'Eraser', label: 'Erase measurement', text: 'Erase', icon: Eraser },
 ];
 
@@ -146,25 +150,28 @@ export function ViewerToolbar() {
       </Group>
       <Divider />
       {[
-        { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION, measuring: false },
-        { label: 'Measurement tools', tools: MEASUREMENT, measuring: true },
+        { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION },
+        { label: 'Measurement tools', tools: MEASUREMENT },
       ].map((group) => (
         <div key={group.label} className="flex h-full items-center max-sm:contents">
           <Group label={group.label}>
-            {group.tools.map(({ tool, label, text, icon }) => (
-              <ToolbarButton
-                key={tool}
-                icon={icon}
-                label={label}
-                text={text}
-                shortcut={SHORTCUT_LABELS[tool]}
-                pressed={activeTool === tool}
-                // Measuring on reformatted planes is not supported yet.
-                disabled={group.measuring && isMprOpen}
-                hint={group.measuring && isMprOpen ? 'Not available in MPR' : undefined}
-                onClick={() => toggleTool(tool)}
-              />
-            ))}
+            {group.tools.map(({ tool, label, text, icon }) => {
+              // Measuring and the Magnify lens on reformatted planes are not supported yet.
+              const unavailable = isMprOpen && !isToolAvailable(tool, 'mpr');
+              return (
+                <ToolbarButton
+                  key={tool}
+                  icon={icon}
+                  label={label}
+                  text={text}
+                  shortcut={SHORTCUT_LABELS[tool]}
+                  pressed={activeTool === tool}
+                  disabled={unavailable}
+                  hint={unavailable ? 'Not available in MPR' : undefined}
+                  onClick={() => toggleTool(tool)}
+                />
+              );
+            })}
           </Group>
           <Divider />
         </div>

@@ -91,3 +91,19 @@ input::-ms-clear {
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg transform='rotate(-45 16 16)' stroke='%2309090b' stroke-width='1.5' stroke-linejoin='round'%3E%3Crect x='5' y='11' width='22' height='10' rx='2' fill='%23f4f4f5'/%3E%3Cpath d='M7 11h6v10H7a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z' fill='%235fb0e0'/%3E%3C/g%3E%3C/svg%3E") 9 23,
     crosshair !important;
 }
+
+/*
+ * Magnify tool lens: Cornerstone adds this square element (with its own
+ * viewport inside) to the pane while the button is held, and sets its size
+ * and position inline. Round, with a ring drawn by box-shadow so the image
+ * keeps the full size; above the measurement layer; never takes the pointer.
+ */
+.magnifyTool {
+  z-index: 10;
+  overflow: hidden;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 2px var(--color-accent),
+    0 6px 20px rgb(0 0 0 / 0.6);
+  pointer-events: none;
+}

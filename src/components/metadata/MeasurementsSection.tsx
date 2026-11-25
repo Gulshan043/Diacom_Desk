@@ -1,6 +1,6 @@
 'use client';
 
-import { Circle, Crosshair, DraftingCompass, Ruler, Trash2, X, type LucideIcon } from 'lucide-react';
+import { Circle, Crosshair, DraftingCompass, MessageSquareText, Ruler, Trash2, X, type LucideIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -15,6 +15,7 @@ const ICONS: Record<MeasurementTool, LucideIcon> = {
   Angle: DraftingCompass,
   EllipticalROI: Circle,
   Probe: Crosshair,
+  ArrowAnnotate: MessageSquareText,
 };
 
 /** Measurements drawn on the displayed image, mirrored from Cornerstone. */
@@ -49,7 +50,7 @@ export function MeasurementsSection({ instanceId }: { instanceId: string }) {
 
       {here.length === 0 ? (
         <p className="text-xs leading-relaxed text-fg-muted">
-          None on this image. Choose Length (L), Angle (A) or Ellipse (E) and draw on the image.
+          None on this image. Choose Length (L), Angle (A), Ellipse (E) or Annotate (T) and draw on the image.
         </p>
       ) : (
         <ul className="-mx-1.5 space-y-0.5">

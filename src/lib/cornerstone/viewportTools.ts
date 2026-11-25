@@ -1,4 +1,5 @@
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
+import { requestAnnotationText } from '@/services/annotationTextService';
 import { requireCornerstone } from './imageIds';
 import { mprCrosshairsTool } from './mprCrosshairs';
 import {
@@ -63,6 +64,66 @@ function pointerTool(): typeof import('@cornerstonejs/tools').ProbeTool {
   return PointerTool;
 }
 
+/** Magnify lens: how much larger than the image on screen, and its diameter in CSS pixels. */
+const LENS_ZOOM = 3;
+const LENS_MIN = 120;
+const LENS_MAX = 240;
+/** Lens diameter as a share of the pane's shorter side, so it never covers a small pane. */
+const LENS_SHARE = 0.45;
+
+let magnifyToolClass: typeof import('@cornerstonejs/tools').MagnifyTool | null = null;
+
+/**
+ * Cornerstone's MagnifyTool (registered under the same name, "Magnify"):
+ * holding the left button shows a round lens (styled in globals.css) that
+ * follows the pointer, rendered from the image's own pixels, so it is sharp.
+ * Two fixes:
+ * - On a pane without an image it throws; here the press is ignored instead.
+ * - Its `magnifySize` scales the pane's camera onto the lens, so the real
+ *   magnification shrank as panes grew. Here the lens size and factor are
+ *   set on each press, for LENS_ZOOM times the image as displayed.
+ */
+function magnifyTool(): typeof import('@cornerstonejs/tools').MagnifyTool {
+  if (magnifyToolClass) return magnifyToolClass;
+  const { core, tools } = requireCornerstone();
+  class LensTool extends tools.MagnifyTool {
+    constructor(...args: ConstructorParameters<typeof tools.MagnifyTool>) {
+      super(...args);
+      const start = this.preMouseDownCallback;
+      // Cornerstone's touch start calls this property too, so touch is covered.
+      this.preMouseDownCallback = (evt) => {
+        const { element } = evt.detail;
+        const viewport = core.getEnabledElement(element)?.viewport;
+        if (!(viewport instanceof core.StackViewport) || !viewport.getCurrentImageId()) return false;
+        const shorter = Math.min(element.clientWidth, element.clientHeight);
+        const side = Math.round(Math.min(LENS_MAX, Math.max(LENS_MIN, shorter * LENS_SHARE)));
+        this.configuration.magnifyWidth = side;
+        this.configuration.magnifyHeight = side;
+        this.configuration.magnifySize = (LENS_ZOOM * element.clientHeight) / side;
+        return start(evt);
+      };
+    }
+  }
+  magnifyToolClass = LensTool;
+  return LensTool;
+}
+
+/**
+ * Annotate's text, asked in the app's dialog instead of the browser's prompt().
+ * New arrow: no text (cancel or empty) discards it, as Cornerstone does.
+ * Editing (double-click or double-tap on it): no text keeps the old one;
+ * Erase or Delete removes the arrow.
+ */
+const ARROW_ANNOTATE_CONFIG = {
+  getTextCallback: (done: (text: string | null) => void) => {
+    void requestAnnotationText({ editing: false, initial: '' }).then(done);
+  },
+  changeTextCallback: (annotation: { data?: { label?: string } }, _event: unknown, done: (text: string) => void) => {
+    const current = annotation.data?.label ?? '';
+    void requestAnnotationText({ editing: true, initial: current }).then((text) => done(text ?? current));
+  },
+};
+
 /** Zoom limits, relative to the fitted image (1 = 100%). */
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
@@ -75,10 +136,14 @@ function registerTools(): void {
     tools.ZoomTool,
     tools.PanTool,
     tools.StackScrollTool,
+    // Registered as "Magnify": a lens while the left button is held (stack panes only).
+    magnifyTool(),
     tools.LengthTool,
     tools.AngleTool,
     tools.EllipticalROITool,
     pointerTool(),
+    // Registered as "ArrowAnnotate": an arrow with a text label (Annotate).
+    tools.ArrowAnnotateTool,
     // Registered as "Eraser": a click deletes the measurements near the pointer.
     tools.EraserTool,
     // Registered as "Crosshairs": short reference lines with a centre mark (see mprCrosshairs.ts).
@@ -123,6 +188,8 @@ export class ViewportTools {
       } else if (name === 'Zoom') {
         // 10% to 300% of the fitted size, zooming about the centre so the image stays centred.
         group.addTool(name, { zoomToCenter: true, minZoomScale: MIN_ZOOM, maxZoomScale: MAX_ZOOM });
+      } else if (name === 'ArrowAnnotate') {
+        group.addTool(name, ARROW_ANNOTATE_CONFIG);
       } else {
         group.addTool(name);
       }

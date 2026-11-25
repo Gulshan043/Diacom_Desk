@@ -58,6 +58,24 @@ describe('summarizeAnnotation', () => {
     expect(summarizeAnnotation(annotation('EllipticalROI', null))).toMatchObject({ value: '…', detail: null });
   });
 
+  it("shows an annotation's text, or … while it is still being asked for", () => {
+    const arrow = (label: unknown): AnnotationLike => ({
+      annotationUID: 'n1',
+      metadata: { toolName: 'ArrowAnnotate', referencedImageId: 'dicomfile:3' },
+      data: { label },
+    });
+    expect(summarizeAnnotation(arrow('Fracture line'))).toEqual({
+      uid: 'n1',
+      tool: 'ArrowAnnotate',
+      imageId: 'dicomfile:3',
+      value: 'Fracture line',
+      detail: null,
+      selected: false,
+    });
+    expect(summarizeAnnotation(arrow(''))?.value).toBe('…');
+    expect(summarizeAnnotation(arrow(undefined))?.value).toBe('…');
+  });
+
   it('passes the selection state through', () => {
     expect(summarizeAnnotation(annotation('Length', { length: 1, unit: 'mm' }), true)?.selected).toBe(true);
   });

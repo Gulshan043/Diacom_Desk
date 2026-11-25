@@ -16,7 +16,11 @@ export interface Measurement {
 export interface AnnotationLike {
   annotationUID?: string;
   metadata: { toolName: string; referencedImageId?: string };
-  data?: { cachedStats?: Record<string, Record<string, unknown> | undefined> };
+  data?: {
+    cachedStats?: Record<string, Record<string, unknown> | undefined>;
+    /** Annotate's text. */
+    label?: unknown;
+  };
 }
 
 export const MEASUREMENT_LABELS: Record<MeasurementTool, string> = {
@@ -24,6 +28,7 @@ export const MEASUREMENT_LABELS: Record<MeasurementTool, string> = {
   Angle: 'Angle',
   EllipticalROI: 'Ellipse ROI',
   Probe: 'Pointer HU',
+  ArrowAnnotate: 'Annotation',
 };
 
 const asNumber = (value: unknown): number | null =>
@@ -59,7 +64,10 @@ export function summarizeAnnotation(annotation: AnnotationLike, selected = false
   let value = '…';
   let detail: string | null = null;
 
-  if (tool === 'Length') {
+  if (tool === 'ArrowAnnotate') {
+    // The text is asked for once the arrow is drawn; until then it has none.
+    value = asText(annotation.data?.label) || '…';
+  } else if (tool === 'Length') {
     const length = asNumber(stats.length);
     if (length !== null) value = withUnit(length, asText(stats.unit) || 'px');
   } else if (tool === 'Angle') {

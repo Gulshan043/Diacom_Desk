@@ -83,9 +83,11 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | Zoom | Zoom | Z | Also on right-drag, whatever tool is selected |
 | Pan | Pan | P | Also on middle-drag, whatever tool is selected |
 | Stack Scroll | Stack Scroll | S | Drag up or down to move through the slices |
+| Magnify | Magnify | G | Hold the button (or a finger) for a 3× lens that follows the pointer; stack panes only |
 | Length | Length | L | Press at one end, drag to the other |
 | Angle | Angle | A | Drag along the first arm to the vertex, then click the second arm's end |
 | Elliptical ROI | Ellipse | E | Press at the **centre**, drag outwards to set the radii |
+| Annotate | Annotate | T | Drag from the point of interest to where the text goes, then type the text. Double-click an arrow to edit its text |
 | Invert | Invert | I | Persists while scrolling |
 | Reset | Reset View | R | Restores default window/level, inversion, zoom and pan |
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
@@ -109,7 +111,7 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 - **Planes:** each has its own colour (axial red, sagittal yellow, coronal green) on its frame, its label and its reference line in the other planes; its own slice scrollbar and slice counter; and orientation labels derived from the camera, so they stay correct for rotated planes.
 - **Crosshairs (C):** a click or drag in one plane moves the other two to that point; dragging a reference line moves that plane, and its ends rotate it for oblique planes. With another tool selected, the lines stay visible.
 - **Window/level, invert and reset** apply to all three planes at once (a Cornerstone VOI synchronizer). Pan, zoom, Stack Scroll and the wheel work per plane; the arrow, Page and Home/End keys act on the plane clicked last.
-- **Measuring is off in MPR:** Length, Angle, Ellipse, Pointer HU and Erase are disabled there, with a tooltip. Measurements on the original slices are kept.
+- **Measuring and Magnify are off in MPR:** Length, Angle, Ellipse, Pointer HU, Annotate, Erase and Magnify are disabled there, with a tooltip. Measurements on the original slices are kept.
 - Choosing another series in MPR reconstructs it if it qualifies, or else shows it in the panes. Changing the layout, opening another study or returning to the study list closes MPR.
 
 ### Phones, tablets and touch
@@ -118,7 +120,7 @@ Every tool works by touch, and the layout adapts to small screens.
 
 | Gesture | Does |
 | --- | --- |
-| One finger | The selected tool: Window/Level, Pan, Stack Scroll, Zoom, Length, Angle, Ellipse, Pointer HU, Erase, Crosshairs |
+| One finger | The selected tool: Window/Level, Pan, Stack Scroll, Zoom, Magnify, Length, Angle, Ellipse, Pointer HU, Erase, Crosshairs |
 | Two-finger pinch | Zoom, whatever tool is selected |
 | Three-finger drag | Pan, whatever tool is selected |
 | Drag the slice scrollbar | Move through the slices |

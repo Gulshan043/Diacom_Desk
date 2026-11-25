@@ -97,6 +97,18 @@ describe('planToolBindings', () => {
     expect(nextPrimaryTool('Eraser', 'Eraser')).toBe('WindowLevel');
   });
 
+  it('gives Magnify the left button only, on stack panes only', () => {
+    const plan = planToolBindings('Magnify');
+    expect(plan.Magnify).toEqual(['Primary']);
+    expect(plan.WindowLevel).toEqual([]);
+    expect(planToolBindings('WindowLevel').Magnify).toEqual([]);
+    expect(nextPrimaryTool('Magnify', 'Magnify')).toBe('WindowLevel');
+    // Cornerstone's lens cannot render reformatted planes.
+    expect(isToolAvailable('Magnify', 'mpr')).toBe(false);
+    expect(planToolBindings('Magnify', 'mpr').WindowLevel).toEqual(['Primary']);
+    expect(planToolBindings('Magnify', 'mpr').Magnify).toBeUndefined();
+  });
+
   it('toggles a tool off on a second click, back to Window/Level', () => {
     expect(nextPrimaryTool('WindowLevel', 'Zoom')).toBe('Zoom');
     expect(nextPrimaryTool('Zoom', 'Zoom')).toBe('WindowLevel');
@@ -113,7 +125,9 @@ describe('planToolBindings', () => {
     expect(isPrimaryTool('Eraser')).toBe(true);
     expect(isMeasurementTool('Eraser')).toBe(false);
     expect(isPrimaryTool('Crosshairs')).toBe(true);
-    expect(isPrimaryTool('Magnify')).toBe(false);
+    expect(isPrimaryTool('Magnify')).toBe(true);
+    expect(isMeasurementTool('Magnify')).toBe(false);
+    expect(isPrimaryTool('AdvancedMagnify')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
@@ -125,10 +139,12 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'Z' })).toEqual({ type: 'tool', tool: 'Zoom' });
     expect(commandForKey({ key: 'p' })).toEqual({ type: 'tool', tool: 'Pan' });
     expect(commandForKey({ key: 's' })).toEqual({ type: 'tool', tool: 'StackScroll' });
+    expect(commandForKey({ key: 'G' })).toEqual({ type: 'tool', tool: 'Magnify' });
     expect(commandForKey({ key: 'l' })).toEqual({ type: 'tool', tool: 'Length' });
     expect(commandForKey({ key: 'a' })).toEqual({ type: 'tool', tool: 'Angle' });
     expect(commandForKey({ key: 'E' })).toEqual({ type: 'tool', tool: 'EllipticalROI' });
     expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
+    expect(commandForKey({ key: 'T' })).toEqual({ type: 'tool', tool: 'ArrowAnnotate' });
     expect(commandForKey({ key: 'x' })).toEqual({ type: 'tool', tool: 'Eraser' });
     expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'Crosshairs' });
     expect(commandForKey({ key: 'M' })).toEqual({ type: 'mpr' });

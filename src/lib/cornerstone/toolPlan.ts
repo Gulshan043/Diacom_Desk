@@ -16,22 +16,26 @@
  * Measurement tools without a binding stay passive, not disabled: their
  * annotations keep rendering and their handles can still be dragged.
  * The Eraser only acts on the left button: a click deletes the measurements
- * under the pointer.
+ * under the pointer. Magnify also has only the left button: holding it shows
+ * a lens that follows the pointer.
  *
  * MPR panes get their own tool group with a smaller set: the manipulation
- * tools plus Crosshairs. Without the left button, Crosshairs stays passive,
- * which keeps its reference lines drawn.
+ * tools plus Crosshairs. There is no measuring and no Magnify there, since
+ * Cornerstone's lens only renders original slices. Without the left button,
+ * Crosshairs stays passive, which keeps its reference lines drawn.
  */
 
 export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
-export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe';
+/** Tools that only look at the image: a magnifying lens on the original slices. */
+export type InspectTool = 'Magnify';
+export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe' | 'ArrowAnnotate';
 /** Tools that change measurements rather than draw them. */
 export type EditTool = 'Eraser';
 /** Tools that only exist in MPR. */
 export type MprTool = 'Crosshairs';
 
 /** Tools that can own the left mouse button. */
-export type PrimaryTool = ManipulationTool | MeasurementTool | EditTool | MprTool;
+export type PrimaryTool = ManipulationTool | InspectTool | MeasurementTool | EditTool | MprTool;
 
 /** Every Cornerstone tool registered on a viewport. */
 export type ViewportToolName = PrimaryTool;
@@ -43,11 +47,13 @@ export type ToolMode = 'stack' | 'mpr';
 export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel' | 'TwoFingers' | 'ThreeFingers';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
-export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe'];
+export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe', 'ArrowAnnotate'];
+export const INSPECT_TOOLS: readonly InspectTool[] = ['Magnify'];
 export const EDIT_TOOLS: readonly EditTool[] = ['Eraser'];
 export const MPR_ONLY_TOOLS: readonly MprTool[] = ['Crosshairs'];
 export const PRIMARY_TOOLS: readonly PrimaryTool[] = [
   ...MANIPULATION_TOOLS,
+  ...INSPECT_TOOLS,
   ...MEASUREMENT_TOOLS,
   ...EDIT_TOOLS,
   ...MPR_ONLY_TOOLS,
@@ -55,7 +61,7 @@ export const PRIMARY_TOOLS: readonly PrimaryTool[] = [
 
 /** The tools registered in each mode's tool group. */
 export const MODE_TOOLS: Record<ToolMode, readonly ViewportToolName[]> = {
-  stack: [...MANIPULATION_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS],
+  stack: [...MANIPULATION_TOOLS, ...INSPECT_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS],
   mpr: [...MANIPULATION_TOOLS, ...MPR_ONLY_TOOLS],
 };
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
@@ -68,7 +74,9 @@ const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
   Angle: [],
   EllipticalROI: [],
   Probe: [],
+  ArrowAnnotate: [],
   StackScroll: ['Wheel'],
+  Magnify: [],
   Eraser: [],
   Crosshairs: [],
 };
@@ -90,7 +98,7 @@ export function nextPrimaryTool(current: PrimaryTool, requested: PrimaryTool): P
   return requested === current ? DEFAULT_PRIMARY_TOOL : requested;
 }
 
-/** Whether `tool` can be used in `mode` (measurements are not available in MPR). */
+/** Whether `tool` can be used in `mode` (measurements and Magnify are not available in MPR). */
 export function isToolAvailable(tool: PrimaryTool, mode: ToolMode): boolean {
   return MODE_TOOLS[mode].includes(tool);
 }

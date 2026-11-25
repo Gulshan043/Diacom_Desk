@@ -7,6 +7,7 @@ import { DropOverlay } from '@/components/intake/DropOverlay';
 import { ImportReportDialog } from '@/components/intake/ImportReportDialog';
 import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
 import { UploadDialog } from '@/components/intake/UploadDialog';
+import { AnnotationTextDialog } from '@/components/viewer/AnnotationTextDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
 import { SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
@@ -116,6 +117,7 @@ export function DicomDeskApp() {
       {isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
       <UploadDialog />
+      <AnnotationTextDialog />
       <Toast />
       <AuthDialog />
       <SignInPromptDialog />
