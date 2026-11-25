@@ -9,7 +9,7 @@ import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
 import { UploadDialog } from '@/components/intake/UploadDialog';
 import { AnnotationTextDialog } from '@/components/viewer/AnnotationTextDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
-import { SeriesPanel } from '@/components/series/SeriesPanel';
+import { SERIES_PANEL_WIDTH, SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
 import { CineBar } from '@/components/viewer/CineBar';
 import { ViewerArea } from '@/components/viewer/ViewerArea';
@@ -51,7 +51,12 @@ function ViewerLayout() {
     <div className="flex min-h-0 flex-1 flex-col">
       <ViewerToolbar />
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <SidePanelSlot side="left" open={isSeriesPanelOpen} width="w-48" closedWidth="w-48 lg:w-0">
+        <SidePanelSlot
+          side="left"
+          open={isSeriesPanelOpen}
+          width={SERIES_PANEL_WIDTH}
+          closedWidth={`${SERIES_PANEL_WIDTH} lg:w-0`}
+        >
           <SeriesPanel />
         </SidePanelSlot>
         <div className="relative flex min-w-0 flex-1 overflow-hidden">

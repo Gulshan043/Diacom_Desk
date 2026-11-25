@@ -25,6 +25,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { Logo } from '@/components/app/Logo';
+import { SERIES_PANEL_WIDTH } from '@/components/series/SeriesPanel';
 import { cn } from '@/lib/cn';
 import { isToolAvailable, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
@@ -140,6 +142,29 @@ export function ViewerToolbar() {
         'max-sm:order-last max-sm:grid max-sm:h-auto max-sm:auto-cols-[4.25rem] max-sm:auto-rows-[2.75rem] max-sm:grid-flow-col max-sm:grid-rows-2 max-sm:justify-start max-sm:gap-0.5 max-sm:border-t max-sm:border-b-0 max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))] max-sm:[container-type:normal]',
       )}
     >
+      {/*
+       * The app's name, above the series panel and exactly its width,
+       * so every tool starts where the image does. Edge to edge (cancelling
+       * the toolbar's padding) so its border meets the panel's. Not on phones,
+       * where the toolbar is at the bottom. A click goes back to the study
+       * list, like the Studies button.
+       */}
+      <div
+        className={cn(
+          '-my-1 -ml-1.5 mr-1 flex shrink-0 items-center justify-center self-stretch border-r border-line max-sm:hidden',
+          SERIES_PANEL_WIDTH,
+        )}
+      >
+        <button
+          type="button"
+          title="Back to the study list"
+          aria-label="DICOM Desk home (study list)"
+          onClick={showStudyList}
+          className="rounded-md px-2 py-1.5 transition-colors hover:bg-raised focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <Logo />
+        </button>
+      </div>
       <Group label="Navigation">
         <ToolbarButton
           icon={PanelLeft}

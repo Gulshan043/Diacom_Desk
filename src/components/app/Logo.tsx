@@ -1,3 +1,5 @@
+import { cn } from '@/lib/cn';
+
 /** The app's mark: a frame with a crosshair. Decorative. */
 export function LogoMark({ className = 'size-6' }: { className?: string }) {
   return (
@@ -9,9 +11,9 @@ export function LogoMark({ className = 'size-6' }: { className?: string }) {
   );
 }
 
-export function Logo() {
+export function Logo({ className }: { className?: string }) {
   return (
-    <div className="flex items-center gap-2.5">
+    <div className={cn('flex items-center gap-2.5', className)}>
       <LogoMark />
       {/* On phones the header is crowded: show the mark only, keep the name for screen readers. */}
       <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap text-fg max-sm:sr-only">

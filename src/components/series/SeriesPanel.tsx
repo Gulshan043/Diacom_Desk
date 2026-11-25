@@ -3,7 +3,6 @@
 import { Layers, PanelLeftClose, Ruler } from 'lucide-react';
 import { memo, useCallback, useMemo } from 'react';
 import { EngineStatusBadge } from '@/components/app/EngineStatusBadge';
-import { Logo } from '@/components/app/Logo';
 import { IconButton } from '@/components/ui/Button';
 import { useSeriesLoadProgress } from '@/hooks/useSeriesLoadProgress';
 import { cn } from '@/lib/cn';
@@ -13,6 +12,12 @@ import { plural } from '@/lib/path';
 import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { DicomSeries, DicomStudy } from '@/types/dicom';
 import { SeriesThumbnail } from './SeriesThumbnail';
+
+/**
+ * The series panel's width (160 px). The toolbar's logo section above it uses
+ * the same width, so the tools start where the image does.
+ */
+export const SERIES_PANEL_WIDTH = 'w-40';
 
 /** Accessible name of a series card; the browser tests find series by it. */
 export function seriesCardLabel(series: DicomSeries): string {
@@ -171,10 +176,14 @@ export function SeriesPanel() {
   return (
     <aside
       aria-label="Studies and series"
-      className="flex h-full w-48 shrink-0 flex-col border-r border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60"
+      className={cn(
+        'flex h-full shrink-0 flex-col border-r border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60',
+        SERIES_PANEL_WIDTH,
+      )}
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-line pr-2 pl-3">
-        <Logo />
+        {/* The logo is in the toolbar. */}
+        <h2 className="text-[13px] font-semibold text-fg-muted">Series</h2>
         <IconButton icon={PanelLeftClose} label="Hide series panel" onClick={() => setOpen(false)} />
       </div>
       {study && <StudyHeader study={study} />}
