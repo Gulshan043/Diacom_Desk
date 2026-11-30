@@ -17,14 +17,16 @@ const COMPUTE_WORKER_SHIM = path.join(process.cwd(), 'src', 'lib', 'shims', 'reg
  * itself refuses any request to another origin, so loaded images cannot be
  * sent anywhere even by mistake. 'wasm-unsafe-eval' allows the WASM codecs;
  * 'unsafe-inline' scripts are needed for Next.js's inline bootstrap without
- * nonces. Not applied in development, where hot reload needs eval and sockets.
+ * nonces. data: fonts are the report editor's icon font, which its theme
+ * embeds in the stylesheet (nothing is fetched). Not applied in development,
+ * where hot reload needs eval and sockets.
  */
 const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
-  "font-src 'self'",
+  "font-src 'self' data:",
   "connect-src 'self' data: blob:",
   "worker-src 'self' blob:",
   "object-src 'none'",
