@@ -2,10 +2,8 @@
 
 import {
   Axis3d,
-  Circle,
   Contrast,
   Crosshair,
-  DraftingCompass,
   Eraser,
   FileText,
   Hand,
@@ -34,6 +32,8 @@ import { toggleMpr } from '@/services/mprService';
 import { resetView, toggleCineBar, toggleInvert, toggleTool } from '@/services/viewerService';
 import { selectCanCine, selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
 import { LayoutPicker } from './LayoutPicker';
+import { MeasurementMenu } from './MeasurementMenu';
+import { EllipseRoiIcon } from './measurementIcons';
 import { RotateMenu } from './RotateMenu';
 import { ToolbarButton } from './ToolbarButton';
 
@@ -62,10 +62,13 @@ const CROSSHAIRS: ToolDefinition = {
   icon: LocateFixed,
 };
 
-const MEASUREMENT: ToolDefinition[] = [
+/** The Measurement menu (Angle, Cobb Angle, Bidirectional, Rectangle, Circle and more) sits in place of this. */
+const MEASUREMENT_MENU = 'measurement-menu';
+
+const MEASUREMENT: (ToolDefinition | typeof MEASUREMENT_MENU)[] = [
   { tool: 'Length', label: 'Length measurement', text: 'Length', icon: Ruler },
-  { tool: 'Angle', label: 'Angle measurement', text: 'Angle', icon: DraftingCompass },
-  { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: Circle },
+  MEASUREMENT_MENU,
+  { tool: 'EllipticalROI', label: 'Elliptical ROI', text: 'Ellipse', icon: EllipseRoiIcon },
   { tool: 'Probe', label: 'Pointer HU (pixel value)', text: 'Pointer HU', icon: Crosshair },
   { tool: 'ArrowAnnotate', label: 'Annotate (arrow with text)', text: 'Annotate', icon: MessageSquareText },
   { tool: 'Eraser', label: 'Erase measurement', text: 'Erase', icon: Eraser },
@@ -181,7 +184,9 @@ export function ViewerToolbar() {
       ].map((group) => (
         <div key={group.label} className="flex h-full items-center max-sm:contents">
           <Group label={group.label}>
-            {group.tools.map(({ tool, label, text, icon }) => {
+            {group.tools.map((item) => {
+              if (item === MEASUREMENT_MENU) return <MeasurementMenu key={item} />;
+              const { tool, label, text, icon } = item;
               // Measuring and the Magnify lens on reformatted planes are not supported yet.
               const unavailable = isMprOpen && !isToolAvailable(tool, 'mpr');
               return (

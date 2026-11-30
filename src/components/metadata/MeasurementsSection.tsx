@@ -1,9 +1,39 @@
 'use client';
 
-import { Circle, Crosshair, DraftingCompass, MessageSquareText, Ruler, Trash2, X, type LucideIcon } from 'lucide-react';
+import {
+  Circle,
+  Crosshair,
+  DraftingCompass,
+  Footprints,
+  HeartPulse,
+  Lasso,
+  Magnet,
+  MessageSquareText,
+  Pencil,
+  Pentagon,
+  Ruler,
+  RulerDimensionLine,
+  Spline,
+  Trash2,
+  Type,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMemo } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
+import {
+  BidirectionalIcon,
+  CobbAngleIcon,
+  EllipseRoiIcon,
+  FlexpolyIcon,
+  GoniometryIcon,
+  HeightDifferenceIcon,
+  PolylineIcon,
+  RectangleRoiIcon,
+  TtTgIcon,
+  VertebraAngleIcon,
+} from '@/components/viewer/measurementIcons';
 import { MEASUREMENT_LABELS } from '@/lib/cornerstone/measurements';
 import type { MeasurementTool } from '@/lib/cornerstone/toolPlan';
 import { plural } from '@/lib/path';
@@ -13,7 +43,26 @@ import { selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
 const ICONS: Record<MeasurementTool, LucideIcon> = {
   Length: Ruler,
   Angle: DraftingCompass,
-  EllipticalROI: Circle,
+  CobbAngle: CobbAngleIcon,
+  Bidirectional: BidirectionalIcon,
+  EllipticalROI: EllipseRoiIcon,
+  RectangleROI: RectangleRoiIcon,
+  CircleROI: Circle,
+  PlanarFreehandROI: Lasso,
+  SplineROI: Spline,
+  LivewireContour: Magnet,
+  Height: HeightDifferenceIcon,
+  Label: Type,
+  Pencil: Pencil,
+  Polyline: PolylineIcon,
+  Flatfoot: Footprints,
+  CTR: HeartPulse,
+  Goniometry: GoniometryIcon,
+  VertebraAngle: VertebraAngleIcon,
+  TTTG: TtTgIcon,
+  Ruler: RulerDimensionLine,
+  ClosedPolygon: Pentagon,
+  Flexpoly: FlexpolyIcon,
   Probe: Crosshair,
   ArrowAnnotate: MessageSquareText,
 };
@@ -50,7 +99,7 @@ export function MeasurementsSection({ instanceId }: { instanceId: string }) {
 
       {here.length === 0 ? (
         <p className="text-xs leading-relaxed text-fg-muted">
-          None on this image. Choose Length (L), Angle (A), Ellipse (E) or Annotate (T) and draw on the image.
+          None on this image. Choose Length (L), Ellipse (E), Annotate (T) or a tool from the Measurement menu, and draw on the image.
         </p>
       ) : (
         <ul className="-mx-1.5 space-y-0.5">

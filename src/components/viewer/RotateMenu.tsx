@@ -1,8 +1,8 @@
 'use client';
 
 import { RotateCcw, RotateCw, RotateCwSquare, Undo2 } from 'lucide-react';
-import { useEffect, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
-import { useAnchoredPopup } from '@/hooks/useAnchoredPopup';
+import { useEffect, useState, type ReactNode } from 'react';
+import { onMenuKeyDown, useAnchoredPopup } from '@/hooks/useAnchoredPopup';
 import { cn } from '@/lib/cn';
 import { TRANSFORM_ACTIONS, isIdentity, type TransformAction } from '@/lib/viewTransform';
 import { transformView } from '@/services/viewerService';
@@ -62,21 +62,6 @@ export function RotateMenu({ disabled, hint }: { disabled: boolean; hint?: strin
     close(true);
   };
 
-  // Arrow keys move between entries. Handled here so they do not also scroll the slices.
-  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const items = [...(popupRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-    const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const moves: Partial<Record<string, number>> = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: items.length - 1 };
-    const next = moves[event.key];
-    if (next !== undefined) {
-      event.preventDefault();
-      event.nativeEvent.stopImmediatePropagation();
-      items[(next + items.length) % items.length]?.focus();
-    } else if (event.key === 'Tab') {
-      close();
-    }
-  };
-
   return (
     <div ref={anchorRef} className="h-full max-sm:w-full">
       <ToolbarButton
@@ -95,7 +80,7 @@ export function RotateMenu({ disabled, hint }: { disabled: boolean; hint?: strin
           ref={popupRef}
           role="menu"
           aria-label="Rotate and flip"
-          onKeyDown={onMenuKeyDown}
+          onKeyDown={(event) => onMenuKeyDown(event, popupRef, close)}
           className="fixed z-50 min-w-60 rounded-lg border border-line-strong bg-panel p-1 shadow-2xl shadow-black/60"
           style={position}
         >

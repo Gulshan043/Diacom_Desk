@@ -28,7 +28,39 @@
 export type ManipulationTool = 'WindowLevel' | 'Zoom' | 'Pan' | 'StackScroll';
 /** Tools that only look at the image: a magnifying lens on the original slices. */
 export type InspectTool = 'Magnify';
-export type MeasurementTool = 'Length' | 'Angle' | 'EllipticalROI' | 'Probe' | 'ArrowAnnotate';
+/**
+ * Cornerstone tool names. Some are another Cornerstone tool under a name of
+ * their own, with other settings or values (see measurementTools.ts).
+ */
+export type MeasurementTool =
+  | 'Length'
+  | 'Angle'
+  | 'CobbAngle'
+  | 'Bidirectional'
+  | 'EllipticalROI'
+  | 'RectangleROI'
+  | 'CircleROI'
+  | 'Probe'
+  | 'ArrowAnnotate'
+  // Freehand ROI
+  | 'PlanarFreehandROI'
+  | 'SplineROI'
+  // Livewire tool
+  | 'LivewireContour'
+  // Height Difference
+  | 'Height'
+  // Text
+  | 'Label'
+  | 'Pencil'
+  | 'Polyline'
+  | 'Flatfoot'
+  | 'CTR'
+  | 'Goniometry'
+  | 'VertebraAngle'
+  | 'TTTG'
+  | 'Ruler'
+  | 'ClosedPolygon'
+  | 'Flexpoly';
 /** Tools that change measurements rather than draw them. */
 export type EditTool = 'Eraser';
 /** Tools that only exist in MPR. */
@@ -47,7 +79,32 @@ export type ToolMode = 'stack' | 'mpr';
 export type InputBinding = 'Primary' | 'Secondary' | 'Auxiliary' | 'Wheel' | 'TwoFingers' | 'ThreeFingers';
 
 export const MANIPULATION_TOOLS: readonly ManipulationTool[] = ['WindowLevel', 'Pan', 'StackScroll', 'Zoom'];
-export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = ['Length', 'Angle', 'EllipticalROI', 'Probe', 'ArrowAnnotate'];
+export const MEASUREMENT_TOOLS: readonly MeasurementTool[] = [
+  'Length',
+  'Angle',
+  'CobbAngle',
+  'Bidirectional',
+  'EllipticalROI',
+  'RectangleROI',
+  'CircleROI',
+  'Probe',
+  'ArrowAnnotate',
+  'PlanarFreehandROI',
+  'SplineROI',
+  'LivewireContour',
+  'Height',
+  'Label',
+  'Pencil',
+  'Polyline',
+  'Flatfoot',
+  'CTR',
+  'Goniometry',
+  'VertebraAngle',
+  'TTTG',
+  'Ruler',
+  'ClosedPolygon',
+  'Flexpoly',
+];
 export const INSPECT_TOOLS: readonly InspectTool[] = ['Magnify'];
 export const EDIT_TOOLS: readonly EditTool[] = ['Eraser'];
 export const MPR_ONLY_TOOLS: readonly MprTool[] = ['Crosshairs'];
@@ -66,19 +123,11 @@ export const MODE_TOOLS: Record<ToolMode, readonly ViewportToolName[]> = {
 };
 export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
 
-const FIXED_BINDINGS: Record<ViewportToolName, InputBinding[]> = {
-  WindowLevel: [],
+/** Inputs a tool keeps whichever tool has the left button; the others have none. */
+const FIXED_BINDINGS: Partial<Record<ViewportToolName, InputBinding[]>> = {
   Zoom: ['Secondary', 'TwoFingers'],
   Pan: ['Auxiliary', 'ThreeFingers'],
-  Length: [],
-  Angle: [],
-  EllipticalROI: [],
-  Probe: [],
-  ArrowAnnotate: [],
   StackScroll: ['Wheel'],
-  Magnify: [],
-  Eraser: [],
-  Crosshairs: [],
 };
 
 export function isPrimaryTool(value: string): value is PrimaryTool {
@@ -119,7 +168,8 @@ export function planToolBindings(
   const owner = primaryToolFor(primary, mode);
   const plan: Partial<Record<ViewportToolName, InputBinding[]>> = {};
   for (const tool of MODE_TOOLS[mode]) {
-    plan[tool] = tool === owner ? ['Primary', ...FIXED_BINDINGS[tool]] : [...FIXED_BINDINGS[tool]];
+    const fixed = FIXED_BINDINGS[tool] ?? [];
+    plan[tool] = tool === owner ? ['Primary', ...fixed] : [...fixed];
   }
   return plan;
 }

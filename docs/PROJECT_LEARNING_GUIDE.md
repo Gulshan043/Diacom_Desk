@@ -1255,11 +1255,13 @@ sequenceDiagram
 
 | Aspect | Details |
 | --- | --- |
-| Draw | Select Length (L), Angle (A) or Ellipse (E), then draw on the image. Cornerstone's tools create **annotations** |
+| Draw | Select Length (L), Ellipse (E) or a tool from the Measurement menu ([MeasurementMenu.tsx](../src/components/viewer/MeasurementMenu.tsx): Angle (A), Cobb Angle (C), Bidirectional, Rectangle (U), Circle), then draw on the image. Cornerstone's tools create **annotations** |
 | Source of truth | Cornerstone's annotation state. The store holds a **mirror** (`measurements: ImageMeasurement[]`) |
 | Sync | `subscribeToMeasurements()` in [viewerService.ts](../src/services/viewerService.ts) listens to `ANNOTATION_ADDED / COMPLETED / MODIFIED / REMOVED / SELECTION_CHANGE`, coalesced per animation frame → `syncMeasurements()` → each annotation through `summarizeAnnotation` ([measurements.ts](../src/lib/cornerstone/measurements.ts)) → `setMeasurements` |
 | Display | [MeasurementsSection.tsx](../src/components/metadata/MeasurementsSection.tsx) (top of the metadata panel): items **on this image**, plus "N more on other images in this series" |
+| On the image | Every measurement tool alike ([measurementStyle.ts](../src/lib/cornerstone/measurementStyle.ts)): orange lines (lighter under the pointer), filled cyan handles while it is drawn, selected or hovered, and its values (e.g. Area / Mean / Max / Min / Std Dev) in orange on a navy box joined by a dashed orange line. `applyMeasurementStyle()` sets Cornerstone's default tool styles; `showMeasurementHandles()` wraps each tool instance's `renderAnnotation` |
 | Actions | Click = `selectMeasurement(uid)` (highlights it in the viewport). ✕ = `deleteMeasurements([uid])`. Trash = `clearMeasurementsOnInstance(id)`. Delete/Backspace key = `deleteSelectedMeasurements()` |
+| Undo | Ctrl+Z = `undoMeasurement()`, Ctrl+Y / Ctrl+Shift+Z = `redoMeasurement()`, on Cornerstone's `DefaultHistoryMemo`. The tools record drawing, edits and erasing; `deleteMeasurements` records its deletions as one step. A Cobb angle's two lines are one step (`cobbAngleTool()` in viewportTools.ts), and a half-drawn angle or Cobb angle is removed with its step. `releaseImages` / `releaseAllImages` empty the history |
 | Values | `"42.3 mm"`, `"88.4°"`, `"Mean -840.2 HU"` + `"SD … · Range … · Area … mm²"`. `"…"` while computing; `"Incomplete"` for a 2-point angle |
 | Edge case | Switching tools mid-angle removes the incomplete angle (`abandonActiveDrawing`) |
 | 🟡 Partial | Measurements live only in memory for the session. **Not saved or exported** (README "Known limitations") |

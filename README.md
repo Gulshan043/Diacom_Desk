@@ -85,7 +85,11 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | Stack Scroll | Stack Scroll | S | Drag up or down to move through the slices |
 | Magnify | Magnify | G | Hold the button (or a finger) for a 3× lens that follows the pointer; stack panes only |
 | Length | Length | L | Press at one end, drag to the other |
-| Angle | Angle | A | Drag along the first arm to the vertex, then click the second arm's end |
+| Angle | Measurement (menu) | A | Drag along the first arm to the vertex, then click the second arm's end |
+| Cobb angle | Measurement (menu) | C | Drag along the first line, then along the second; shows the angle between them. In MPR, C is Crosshairs |
+| Bidirectional | Measurement (menu) | — | Drag along the long axis; the short axis across it is added, with handles to adjust it. Shows length × width |
+| Rectangle ROI | Measurement (menu) | U | Drag from one corner to the opposite one; shows area, mean, max, min and standard deviation |
+| Circle ROI | Measurement (menu) | — | Press at the centre, drag outwards to set the radius; shows radius, area and the same statistics |
 | Elliptical ROI | Ellipse | E | Press at the **centre**, drag outwards to set the radii |
 | Annotate | Annotate | T | Drag from the point of interest to where the text goes, then type the text. Double-click an arrow to edit its text |
 | Invert | Invert | I | Persists while scrolling |
@@ -94,8 +98,9 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Erase | Erase | X | Click a measurement to delete it; clicks elsewhere do nothing |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
+| Undo / redo | — | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z (Cmd on a Mac) | Undoes drawing, moving, editing, erasing or deleting a measurement, on any image. Closing or removing a study clears the history. Not in MPR |
 | MPR | MPR | M | Opens or closes multiplanar reconstruction of the active series (below) |
-| Crosshairs | Crosshairs (MPR only) | C | Click or drag in a plane to move the other two planes to that point |
+| Crosshairs | Crosshairs (MPR only) | C (in MPR) | Click or drag in a plane to move the other two planes to that point |
 
 - The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the import report) and **Close** (close all images).
 - Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
@@ -112,7 +117,7 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 - **Planes:** each has its own colour (axial red, sagittal yellow, coronal green) on its frame, its label and its reference line in the other planes; its own slice scrollbar and slice counter; and orientation labels derived from the camera, so they stay correct for rotated planes.
 - **Crosshairs (C):** a click or drag in one plane moves the other two to that point; dragging a reference line moves that plane, and its ends rotate it for oblique planes. With another tool selected, the lines stay visible.
 - **Window/level, invert and reset** apply to all three planes at once (a Cornerstone VOI synchronizer). Pan, zoom, Stack Scroll and the wheel work per plane; the arrow, Page and Home/End keys act on the plane clicked last.
-- **Measuring and Magnify are off in MPR:** Length, Angle, Ellipse, Pointer HU, Annotate, Erase and Magnify are disabled there, with a tooltip. Measurements on the original slices are kept.
+- **Measuring and Magnify are off in MPR:** Length, the Measurement menu, Ellipse, Pointer HU, Annotate, Erase and Magnify are disabled there, with a tooltip. Measurements on the original slices are kept.
 - Choosing another series in MPR reconstructs it if it qualifies, or else shows it in the panes. Changing the layout, opening another study or returning to the study list closes MPR.
 
 ### Phones, tablets and touch

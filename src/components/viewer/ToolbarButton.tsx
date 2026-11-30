@@ -18,6 +18,7 @@ export function ToolbarButton({
   expanded,
   popup = 'dialog',
   hint,
+  className,
   onClick,
 }: {
   icon: LucideIcon;
@@ -34,6 +35,7 @@ export function ToolbarButton({
   popup?: 'dialog' | 'menu';
   /** Why the button is disabled, shown as its tooltip (the button stays hoverable). */
   hint?: string;
+  className?: string;
   onClick: () => void;
 }) {
   const title = shortcut ? `${label} (${shortcut})` : label;
@@ -62,6 +64,7 @@ export function ToolbarButton({
           : tone === 'primary'
             ? 'text-accent hover:bg-accent-soft'
             : 'text-fg-muted hover:bg-raised hover:text-fg',
+        className,
       )}
     >
       <Icon aria-hidden className="size-4" strokeWidth={1.6} />

@@ -129,6 +129,10 @@ describe('planToolBindings', () => {
     expect(isMeasurementTool('Magnify')).toBe(false);
     expect(isPrimaryTool('AdvancedMagnify')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
+    for (const tool of ['CobbAngle', 'Bidirectional', 'RectangleROI', 'CircleROI']) {
+      expect(isMeasurementTool(tool)).toBe(true);
+      expect(isToolAvailable(tool as never, 'mpr')).toBe(false);
+    }
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
 });
@@ -146,7 +150,6 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
     expect(commandForKey({ key: 'T' })).toEqual({ type: 'tool', tool: 'ArrowAnnotate' });
     expect(commandForKey({ key: 'x' })).toEqual({ type: 'tool', tool: 'Eraser' });
-    expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'Crosshairs' });
     expect(commandForKey({ key: 'M' })).toEqual({ type: 'mpr' });
     expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
@@ -157,6 +160,32 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'PageDown' })).toEqual({ type: 'step', delta: 10 });
     expect(commandForKey({ key: 'Home' })).toEqual({ type: 'first' });
     expect(commandForKey({ key: 'End' })).toEqual({ type: 'last' });
+  });
+
+  it('maps the Measurement menu keys, with C for Cobb Angle on the panes and Crosshairs in MPR', () => {
+    expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'CobbAngle' });
+    expect(commandForKey({ key: 'C' }, 'stack')).toEqual({ type: 'tool', tool: 'CobbAngle' });
+    expect(commandForKey({ key: 'c' }, 'mpr')).toEqual({ type: 'tool', tool: 'Crosshairs' });
+    expect(commandForKey({ key: 'u' })).toEqual({ type: 'tool', tool: 'RectangleROI' });
+    // Other keys are the same in MPR.
+    expect(commandForKey({ key: 'a' }, 'mpr')).toEqual({ type: 'tool', tool: 'Angle' });
+    expect(commandForKey({ key: 'z', ctrlKey: true }, 'mpr')).toEqual({ type: 'undo' });
+    // Ctrl+C stays the browser's copy.
+    expect(commandForKey({ key: 'c', ctrlKey: true })).toBeNull();
+  });
+
+  it('maps Ctrl/Cmd+Z to undo, and Ctrl+Y or Ctrl/Cmd+Shift+Z to redo', () => {
+    expect(commandForKey({ key: 'z', ctrlKey: true })).toEqual({ type: 'undo' });
+    expect(commandForKey({ key: 'z', metaKey: true })).toEqual({ type: 'undo' });
+    // Caps Lock on.
+    expect(commandForKey({ key: 'Z', ctrlKey: true })).toEqual({ type: 'undo' });
+    expect(commandForKey({ key: 'Z', ctrlKey: true, shiftKey: true })).toEqual({ type: 'redo' });
+    expect(commandForKey({ key: 'Z', metaKey: true, shiftKey: true })).toEqual({ type: 'redo' });
+    expect(commandForKey({ key: 'y', ctrlKey: true })).toEqual({ type: 'redo' });
+    // Without Ctrl, Z is still the Zoom tool.
+    expect(commandForKey({ key: 'z' })).toEqual({ type: 'tool', tool: 'Zoom' });
+    expect(commandForKey({ key: 'z', ctrlKey: true, altKey: true })).toBeNull();
+    expect(commandForKey({ key: 'Y', ctrlKey: true, shiftKey: true })).toBeNull();
   });
 
   it('leaves modified keys and unknown keys to the browser', () => {
