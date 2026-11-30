@@ -102,7 +102,8 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | MPR | MPR | M | Opens or closes multiplanar reconstruction of the active series (below) |
 | Crosshairs | Crosshairs (MPR only) | C (in MPR) | Click or drag in a plane to move the other two planes to that point |
 
-- The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the import report) and **Close** (close all images).
+- The toolbar also has **Studies** (back to the study list), **Series** and **Metadata** (show or hide the side panels), **Upload** (the upload dialog), **Report** (the report editor, below), **Issues** (the import report, shown while some files could not be loaded; the study list's header always has it) and **Close** (close all images).
+- **Report** opens a rich text editor ([Syncfusion Rich Text Editor](https://www.syncfusion.com/react-components/react-wysiwyg-rich-text-editor)) beside the image, in place of the metadata panel. A new report starts from a template: the patient and exam (name, ID, age and sex, study date, modality and description, accession) and sections for clinical history, technique (with the study's series), comparison, findings and impression. **Key image** adds the image in the active pane, with its measurements and without the text overlay, captioned with its series and image number. **Measurements** adds every measurement drawn on the study as a list. Both go after the paragraph holding the caret. The editor's toolbar has formatting, lists, tables, links, images, **Print** (or save as PDF) and full screen. Each study keeps its own draft while it is open in the tab. Drag the panel's left edge to make it wider or narrower (or focus the edge and use ← →, Shift for bigger steps, Home and End; double-click for the default width). The image always keeps at least 480px with the series column, and the width is remembered in this browser.
 - Only one tool holds the left mouse button. The toolbar highlights it, and it reads the active tool back from Cornerstone's tool group, so the toolbar can't drift out of sync.
 - Measurements are in millimetres when the image has Pixel Spacing, otherwise in pixels. ROI statistics (mean, SD, range, area) are in modality units: Hounsfield units for CT.
 - Measurements stay on the image they were drawn on, and reappear when you scroll back. Their handles can be dragged at any time, even with another tool selected.
@@ -179,6 +180,8 @@ npm run dev       # http://localhost:3000
 ```
 
 `.env.local` holds the MongoDB connection string (`MONGODB_URI`) and database name (`MONGODB_DB`, default `medlens`). It is git-ignored: never commit it. Without it the viewer works, but signing in and registering report that accounts are unavailable.
+
+It also holds the Syncfusion license key for the report editor, `NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY`. The key is inlined into the browser bundle when the app is built, so restart `npm run dev` or rebuild after changing it. Without a key the editor still works, but Syncfusion shows a license banner. The editor's theme (`@syncfusion/ej2-tailwind3-theme`) imports the Inter font from Google Fonts; a small PostCSS plugin (`scripts/postcss-drop-remote-imports.cjs`) removes that import at build time, so the app still loads nothing from other origins.
 
 Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
@@ -263,6 +266,7 @@ src/
     studies/               Study list: sortable, searchable table and the upload options
     intake/                Empty state, drop overlay, progress, import report dialog
     metadata/              Metadata panel and its Measurements section
+    report/                Report panel and its rich text editor (Syncfusion, loaded on first open)
     series/                Study/series sidebar and thumbnails
     viewer/                Stack viewport host, toolbar, slice scrollbar, overlays, loading/error states
     ui/                    Buttons and other primitives
@@ -279,9 +283,10 @@ src/
     cornerstone/           Cornerstone3D services: initialisation, file-to-imageId mapping
                            and release, stack viewport controller, tool groups and binding
                            plans, measurement summaries, thumbnails
+    report/                Report HTML: the template, key images and measurement lists
     shims/                 Build-time module replacements (see Bundler configuration)
   services/                Application services connecting lib/ to the store: intake,
-                           engine start-up, viewer commands and measurement sync
+                           engine start-up, viewer commands, measurement sync and report content
   store/                   Zustand application state (metadata and UI state only)
   types/                   Domain models: DicomInstance, DicomSeries, DicomStudy, intake types
 tests/
@@ -374,6 +379,7 @@ All Cornerstone packages are pinned to the same exact version, because the image
 - **Compression coverage:** JPEG 2000 and JPEG-LS are verified in the browser tests. The other compressed syntaxes the decoder lists (JPEG baseline/lossless, HTJ2K, RLE, JPEG XL) have not been tested with real files. An undecodable image is skipped, with a notice.
 - **Saved library:** only the study list and file locations are kept, not measurements or the import report. Firefox and Safari cannot reopen files after a reload (choose them again). Permission prompts and native pickers are covered in the browser tests by stand-ins, not by the real browser dialogs.
 - **Measurements** last only for the session; they are not saved or exported (for example as DICOM SR).
+- **Reports** are drafts kept in memory while the study is open: they are lost on reload, when the study is removed and on Close, and never stored or sent anywhere. Print the report (or save it as PDF) to keep it. There is no sign-off, versioning or export to DICOM SR or HL7.
 - **MPR memory:** the volume is assembled from the decoded slices in Cornerstone's image cache (a quarter of device memory, up to 3 GiB), so very large series may not fit. It is released when MPR closes.
 - **Touch:** series cannot be dragged onto a pane by touch (tap a series to show it in the active pane). Pinch zoom and three-finger pan are tested with emulated touch in Chrome and Edge, not on physical devices.
 - **Memory:** for each displayed image, Cornerstone also keeps the parsed instance, pixel data included, in its metadata cache. Unlike the image cache, that cache has no size limit. "Close all" releases it, but very long sessions with large series use correspondingly more memory.

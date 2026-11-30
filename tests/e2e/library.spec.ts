@@ -176,8 +176,8 @@ test.describe('saved library', () => {
     await dialog.getByRole('button', { name: 'Select files' }).click();
     await (await chooser).setFiles(MR);
     await expectSeriesShown(page, 'T1 axial');
-    // Relinked, not counted as duplicates.
-    await expect(page.getByRole('button', { name: /^Import report/ })).toHaveAccessibleName('Import report');
+    // Relinked, not counted as duplicates: the viewer shows no import issues.
+    await expect(page.getByRole('button', { name: /^Import report/ })).toHaveCount(0);
   });
 
   test('forgets the library when Remember studies is turned off, and on Remove study', async ({ page }) => {

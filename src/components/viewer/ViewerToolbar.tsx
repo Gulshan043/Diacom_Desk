@@ -5,6 +5,7 @@ import {
   Contrast,
   Crosshair,
   Eraser,
+  FileExclamationPoint,
   FileText,
   Hand,
   Info,
@@ -84,29 +85,48 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line max-sm:hidden @max-[68rem]:mx-0.5" />;
 
-function ImportReportButton() {
-  const issueCount = useViewerStore((s) => s.issues.length);
-  const hasErrors = useViewerStore((s) => s.issues.some((issue) => issue.severity === 'error'));
-  const setOpen = useViewerStore((s) => s.setImportReportOpen);
+/** Opens and closes the report editor beside the image. */
+function ReportButton() {
+  const isOpen = useViewerStore((s) => s.isReportPanelOpen);
+  const toggleReportPanel = useViewerStore((s) => s.toggleReportPanel);
 
   return (
     <ToolbarButton
       icon={FileText}
-      label={issueCount > 0 ? `Import report (${issueCount} files not loaded)` : 'Import report'}
+      label={isOpen ? 'Hide report' : 'Write report'}
       text="Report"
+      pressed={isOpen}
+      onClick={toggleReportPanel}
+    />
+  );
+}
+
+/**
+ * The import report, while some files could not be loaded (it is always on
+ * the study list's header). The Report button beside it is the study's report.
+ */
+function ImportIssuesButton() {
+  const issueCount = useViewerStore((s) => s.issues.length);
+  const hasErrors = useViewerStore((s) => s.issues.some((issue) => issue.severity === 'error'));
+  const setOpen = useViewerStore((s) => s.setImportReportOpen);
+
+  if (issueCount === 0) return null;
+  return (
+    <ToolbarButton
+      icon={FileExclamationPoint}
+      label={`Import report (${issueCount} files not loaded)`}
+      text="Issues"
       onClick={() => setOpen(true)}
       badge={
-        issueCount > 0 && (
-          <span
-            aria-hidden
-            className={cn(
-              'pointer-events-none absolute top-1 right-1.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold text-black tabular-nums',
-              hasErrors ? 'bg-danger' : 'bg-warn',
-            )}
-          >
-            {issueCount > 99 ? '99+' : issueCount}
-          </span>
-        )
+        <span
+          aria-hidden
+          className={cn(
+            'pointer-events-none absolute top-1 right-1.5 min-w-4 rounded-full px-1 text-center text-[10px] leading-4 font-semibold text-black tabular-nums',
+            hasErrors ? 'bg-danger' : 'bg-warn',
+          )}
+        >
+          {issueCount > 99 ? '99+' : issueCount}
+        </span>
       }
     />
   );
@@ -268,7 +288,8 @@ export function ViewerToolbar() {
             disabled={isImporting}
             onClick={() => setUploadDialogOpen(true)}
           />
-          <ImportReportButton />
+          <ImportIssuesButton />
+          <ReportButton />
         </Group>
         <Divider />
         <ToolbarButton

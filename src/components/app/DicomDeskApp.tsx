@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { AuthDialog } from '@/components/auth/AuthDialog';
 import { SignInPromptDialog } from '@/components/auth/SignInPromptDialog';
 import { DropOverlay } from '@/components/intake/DropOverlay';
@@ -9,6 +9,7 @@ import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
 import { UploadDialog } from '@/components/intake/UploadDialog';
 import { AnnotationTextDialog } from '@/components/viewer/AnnotationTextDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
+import { REPORT_PANEL_WIDTH, REPORT_PANEL_WIDTH_VAR, ReportPanel } from '@/components/report/ReportPanel';
 import { SERIES_PANEL_WIDTH, SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
 import { CineBar } from '@/components/viewer/CineBar';
@@ -46,6 +47,8 @@ function ImportingOverlay() {
 function ViewerLayout() {
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
+  const isReportPanelOpen = useViewerStore((s) => s.isReportPanelOpen);
+  const reportPanelWidth = useViewerStore((s) => s.reportPanelWidth);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -73,6 +76,15 @@ function ViewerLayout() {
             closedWidth="w-80 max-sm:w-full lg:w-0"
           >
             <MetadataPanel />
+          </SidePanelSlot>
+          <SidePanelSlot
+            side="right"
+            open={isReportPanelOpen}
+            width={REPORT_PANEL_WIDTH}
+            closedWidth={`${REPORT_PANEL_WIDTH} lg:w-0`}
+            style={{ [REPORT_PANEL_WIDTH_VAR]: `${reportPanelWidth}px` } as CSSProperties}
+          >
+            <ReportPanel />
           </SidePanelSlot>
         </div>
       </div>

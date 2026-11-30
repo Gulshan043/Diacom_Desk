@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
 interface SidePanelSlotProps {
@@ -8,6 +8,8 @@ interface SidePanelSlotProps {
   width: string;
   /** Width classes while closed: the panel's width below lg (it slides off), none from lg. */
   closedWidth: string;
+  /** For CSS variables the width classes read (e.g. a width the user chose). */
+  style?: CSSProperties;
   children: ReactNode;
 }
 
@@ -22,16 +24,18 @@ interface SidePanelSlotProps {
  *
  * Closed, it is inert (no focus, no clicks, hidden from assistive technology)
  * and becomes invisible once the slide has finished. Reduced-motion users get
- * no animation.
+ * no animation, and neither does a panel being resized (data-resizing), so its
+ * edge stays under the pointer.
  */
-export function SidePanelSlot({ side, open, width, closedWidth, children }: SidePanelSlotProps) {
+export function SidePanelSlot({ side, open, width, closedWidth, style, children }: SidePanelSlotProps) {
   return (
     <div
       inert={!open}
       data-state={open ? 'open' : 'closed'}
+      style={style}
       className={cn(
         'flex shrink-0 overflow-hidden',
-        'transition-[width,translate,visibility] duration-200 ease-out motion-reduce:transition-none',
+        'transition-[width,translate,visibility] duration-200 ease-out motion-reduce:transition-none data-resizing:transition-none',
         // The panel hugs the image side, so it slides out away from the image.
         side === 'left' ? 'justify-end' : 'justify-start',
         'max-lg:absolute max-lg:inset-y-0 max-lg:z-20',

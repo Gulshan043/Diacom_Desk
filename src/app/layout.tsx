@@ -21,7 +21,8 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="overflow-hidden">{children}</body>
+      {/* e-dark-mode: the report editor's theme (Syncfusion) in its dark variant, popups included. */}
+      <body className="e-dark-mode overflow-hidden">{children}</body>
     </html>
   );
 }
