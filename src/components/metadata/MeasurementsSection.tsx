@@ -99,7 +99,7 @@ export function MeasurementsSection({ instanceId }: { instanceId: string }) {
 
       {here.length === 0 ? (
         <p className="text-xs leading-relaxed text-fg-muted">
-          None on this image. Choose Length (L), Angle (A), Ellipse (E) or Annotate (T) and draw on the image.
+          None on this image. Choose Length (L), Ellipse (E), Annotate (T) or a tool from the Measurement menu, and draw on the image.
         </p>
       ) : (
         <ul className="-mx-1.5 space-y-0.5">

@@ -1255,7 +1255,7 @@ sequenceDiagram
 
 | Aspect | Details |
 | --- | --- |
-| Draw | Select Length (L), Angle (A) or Ellipse (E), then draw on the image. Cornerstone's tools create **annotations** |
+| Draw | Select Length (L), Ellipse (E) or a tool from the Measurement menu ([MeasurementMenu.tsx](../src/components/viewer/MeasurementMenu.tsx): Angle (A), Cobb Angle (C), Bidirectional, Rectangle (U), Circle), then draw on the image. Cornerstone's tools create **annotations** |
 | Source of truth | Cornerstone's annotation state. The store holds a **mirror** (`measurements: ImageMeasurement[]`) |
 | Sync | `subscribeToMeasurements()` in [viewerService.ts](../src/services/viewerService.ts) listens to `ANNOTATION_ADDED / COMPLETED / MODIFIED / REMOVED / SELECTION_CHANGE`, coalesced per animation frame → `syncMeasurements()` → each annotation through `summarizeAnnotation` ([measurements.ts](../src/lib/cornerstone/measurements.ts)) → `setMeasurements` |
 | Display | [MeasurementsSection.tsx](../src/components/metadata/MeasurementsSection.tsx) (top of the metadata panel): items **on this image**, plus "N more on other images in this series" |

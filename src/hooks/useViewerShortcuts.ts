@@ -13,6 +13,7 @@ import {
   transformView,
 } from '@/services/viewerService';
 import { toggleMpr } from '@/services/mprService';
+import { useViewerStore } from '@/store/viewerStore';
 
 function isTypingTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -30,7 +31,7 @@ export function useViewerShortcuts(): void {
       if (isTypingTarget(event.target)) return;
       // A modal (the import report) owns the keyboard while open.
       if (document.querySelector('dialog[open]')) return;
-      const command = commandForKey(event);
+      const command = commandForKey(event, useViewerStore.getState().mpr ? 'mpr' : 'stack');
       if (!command) return;
       // Space on a focused button presses it.
       if (command.type === 'cine' && event.target instanceof HTMLButtonElement) return;

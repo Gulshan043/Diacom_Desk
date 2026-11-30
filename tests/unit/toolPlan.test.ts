@@ -150,7 +150,6 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'h' })).toEqual({ type: 'tool', tool: 'Probe' });
     expect(commandForKey({ key: 'T' })).toEqual({ type: 'tool', tool: 'ArrowAnnotate' });
     expect(commandForKey({ key: 'x' })).toEqual({ type: 'tool', tool: 'Eraser' });
-    expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'Crosshairs' });
     expect(commandForKey({ key: 'M' })).toEqual({ type: 'mpr' });
     expect(commandForKey({ key: 'Delete' })).toEqual({ type: 'deleteSelected' });
     expect(commandForKey({ key: 'Backspace' })).toEqual({ type: 'deleteSelected' });
@@ -161,6 +160,17 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'PageDown' })).toEqual({ type: 'step', delta: 10 });
     expect(commandForKey({ key: 'Home' })).toEqual({ type: 'first' });
     expect(commandForKey({ key: 'End' })).toEqual({ type: 'last' });
+  });
+
+  it('maps the Measurement menu keys, with C for Cobb Angle on the panes and Crosshairs in MPR', () => {
+    expect(commandForKey({ key: 'c' })).toEqual({ type: 'tool', tool: 'CobbAngle' });
+    expect(commandForKey({ key: 'C' }, 'stack')).toEqual({ type: 'tool', tool: 'CobbAngle' });
+    expect(commandForKey({ key: 'c' }, 'mpr')).toEqual({ type: 'tool', tool: 'Crosshairs' });
+    expect(commandForKey({ key: 'u' })).toEqual({ type: 'tool', tool: 'RectangleROI' });
+    // Other keys are the same in MPR.
+    expect(commandForKey({ key: 'a' }, 'mpr')).toEqual({ type: 'tool', tool: 'Angle' });
+    // Ctrl+C stays the browser's copy.
+    expect(commandForKey({ key: 'c', ctrlKey: true })).toBeNull();
   });
 
   it('leaves modified keys and unknown keys to the browser', () => {
