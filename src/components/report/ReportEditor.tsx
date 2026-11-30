@@ -22,6 +22,7 @@ import {
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { reportForStudy } from '@/services/reportService';
 import { useViewerStore } from '@/store/viewerStore';
+import { installEditorGuards } from './editorGuards';
 
 /*
  * Syncfusion Rich Text Editor. The key is inlined at build time (see
@@ -30,6 +31,8 @@ import { useViewerStore } from '@/store/viewerStore';
  */
 const LICENSE_KEY = process.env.NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY;
 if (LICENSE_KEY) registerLicense(LICENSE_KEY);
+// Before any editor is created: its document listeners are bound when it renders.
+installEditorGuards();
 
 const SERVICES = [Toolbar, HtmlEditor, QuickToolbar, Link, Image, Table, PasteCleanup];
 

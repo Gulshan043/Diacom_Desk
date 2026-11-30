@@ -168,4 +168,34 @@ test.describe('Report editor', () => {
     await page.getByRole('button', { name: 'Write report' }).click();
     await expect.poll(width).toBe(740);
   });
+
+  test('does not throw when a clicked key image is undone at once, and still shows its image toolbar', async ({ page }) => {
+    // Syncfusion opens the image toolbar 30 ms after the click; Ctrl+Z replaces the image first, leaving no selection.
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openStudyRow(page, 'PHANTOM, ALPHA');
+    await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
+    await expectSeriesShown(page, 'Axial 2.5 mm');
+    await page.getByRole('button', { name: 'Write report' }).click();
+    const text = reportText(page);
+    await expect(text).toBeVisible({ timeout: 30_000 });
+
+    const addKeyImage = async () => {
+      await text.getByRole('heading', { name: 'Findings' }).click();
+      await page.getByRole('button', { name: 'Add key image' }).click();
+      await expect(text.locator('img')).not.toHaveCount(0);
+      return text.locator('img').last();
+    };
+    for (let i = 0; i < 3; i++) {
+      await (await addKeyImage()).click();
+      await page.keyboard.press('Control+z');
+      await page.waitForTimeout(300);
+    }
+    // A normal click still opens the image's quick toolbar.
+    await (await addKeyImage()).click();
+    await expect(page.locator('.e-rte-quick-popup.e-popup-open')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 });
