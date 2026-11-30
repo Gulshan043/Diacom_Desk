@@ -1,9 +1,0 @@
-/*
- * The template editor (Syncfusion Document Editor, Tailwind 3 theme) inside
- * its card. Its colours: syncfusion-theme.css.
- */
-
-/* The card draws the frame. */
-.template-editor .e-documenteditorcontainer {
-  border: 0;
-}

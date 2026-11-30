@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   BookOpen,
+  Braces,
   Building2,
   ChevronUp,
   ClipboardList,
@@ -57,11 +58,12 @@ import {
   type Doctor,
 } from '@/services/templateService';
 import { useViewerStore } from '@/store/viewerStore';
+import type { WordEditorApi } from '@/components/document/WordEditor';
+import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
 import { CheckTile, SelectField, StatusField, TextField } from './TemplateFields';
-import type { TemplateDocumentApi } from './TemplateDocumentEditor';
 
 // The editor is a large library: it loads the first time a template is opened, in the browser only.
-const TemplateDocumentEditor = dynamic(() => import('./TemplateDocumentEditor').then((m) => m.TemplateDocumentEditor), {
+const WordEditor = dynamic(() => import('@/components/document/WordEditor').then((m) => m.WordEditor), {
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-muted">Loading the editor…</p>,
 });
@@ -144,7 +146,7 @@ export function TemplateEditorPage({
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [formCollapsed, setFormCollapsed] = useState(false);
   const [contentCollapsed, setContentCollapsed] = useState(false);
-  const documentApi = useRef<TemplateDocumentApi | null>(null);
+  const documentApi = useRef<WordEditorApi | null>(null);
 
   const isNew = template === null;
   const dirty = editing && (isNew || docDirty || !sameValues(values, baseline));
@@ -519,7 +521,29 @@ export function TemplateEditorPage({
         <Card
           title="Template Content"
           actions={
-            !editing && (
+            editing ? (
+              <label className="flex items-center gap-2 text-xs text-fg-muted">
+                <Braces aria-hidden className="size-3.5" />
+                <span className="max-sm:sr-only">Insert field</span>
+                <select
+                  aria-label="Insert field"
+                  title="Fields are filled with the study's details when a report starts from this template"
+                  value=""
+                  onChange={(event) => {
+                    const key = event.target.value as ReportFieldKey;
+                    if (key) documentApi.current?.insertText(fieldToken(key));
+                  }}
+                  className="h-8 rounded-md border border-line-strong bg-sunken px-2 text-xs text-fg focus:border-accent focus:outline-none"
+                >
+                  <option value="">Choose…</option>
+                  {REPORT_FIELDS.map((field) => (
+                    <option key={field.key} value={field.key}>
+                      {field.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
               <span className="flex items-center gap-1.5 text-xs text-fg-faint">
                 <Tag aria-hidden className="size-3.5" />
                 {canEdit ? 'Read only. Choose Edit to change it.' : 'Read only.'}
@@ -529,10 +553,9 @@ export function TemplateEditorPage({
           collapsed={contentCollapsed}
           onToggle={() => setContentCollapsed((c) => !c)}
         >
-          <div className="template-editor h-[max(36rem,calc(100dvh-9rem))]">
-            <TemplateDocumentEditor
-              content={doc.content}
-              contentKey={doc.key}
+          <div className="h-[max(36rem,calc(100dvh-9rem))]">
+            <WordEditor
+              document={doc}
               readOnly={!editing}
               documentName={values.name}
               apiRef={documentApi}

@@ -35,7 +35,7 @@ async function apiList(page: Page): Promise<(Saved & { name: string })[]> {
 }
 
 const openTemplates = async (page: Page) => page.getByRole('button', { name: 'Templates', exact: true }).click();
-const editorCanvas = (page: Page) => page.locator('.template-editor .e-documenteditor').first();
+const editorCanvas = (page: Page) => page.locator('.word-editor .e-documenteditor').first();
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 // Filtered: Next.js's route announcer is an (empty) alert too.
 const alert = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -86,7 +86,9 @@ test.describe('Report templates', () => {
     await page.getByLabel('Template Name').fill('RadPICSAI Master Template');
     await editorCanvas(page).waitFor({ timeout: 60_000 });
     await editorCanvas(page).click({ position: { x: 300, y: 120 } });
-    await page.keyboard.type('CITY IMAGING CENTRE');
+    await page.keyboard.type('CITY IMAGING CENTRE ');
+    // A field from the menu, filled with the study's value when a report starts from the template.
+    await page.getByLabel('Insert field').selectOption({ label: 'Patient name' });
     await expect(page.getByText('Unsaved changes')).toBeVisible();
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(toast(page, 'Template created.')).toBeVisible();
@@ -107,7 +109,9 @@ test.describe('Report templates', () => {
 
     const saved = await apiList(page);
     const report = saved.find((t) => t.name === 'MRI Abdomen')!;
-    expect((await apiGet(page, report.id)).content).toContain('CITY IMAGING CENTRE');
+    const reportContent = (await apiGet(page, report.id)).content;
+    expect(reportContent).toContain('CITY IMAGING CENTRE');
+    expect(reportContent).toContain('{{PatientName}}');
 
     // The list, with its filters.
     await page.getByRole('button', { name: 'All templates' }).click();

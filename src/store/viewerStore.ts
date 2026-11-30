@@ -165,7 +165,7 @@ interface ViewerState {
   /** The report panel's width as the user chose it, in CSS pixels (the layout may show it narrower). */
   reportPanelWidth: number;
   /**
-   * Report drafts (HTML) keyed by Study Instance UID. Kept for the session
+   * Report drafts (SFDT, the Document Editor's format) keyed by Study Instance UID. Kept for the session
    * only, like the images: they hold patient details and are never stored.
    */
   reports: Record<string, string>;
@@ -233,7 +233,9 @@ interface ViewerActions {
   toggleReportPanel: () => void;
   setReportPanelWidth: (width: number) => void;
   /** Keeps a study's report draft. */
-  saveReport: (studyInstanceUID: string, html: string) => void;
+  saveReport: (studyInstanceUID: string, sfdt: string) => void;
+  /** Forgets a study's report draft, to start it again. */
+  discardReport: (studyInstanceUID: string) => void;
   setImportReportOpen: (open: boolean) => void;
   setUploadDialogOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
@@ -596,13 +598,21 @@ export const useViewerStore = create<ViewerStore>()((set) => {
 
     setReportPanelWidth: (width) => set({ reportPanelWidth: Math.max(REPORT_PANEL_MIN_WIDTH, Math.round(width)) }),
 
-    saveReport: (studyInstanceUID, html) =>
+    saveReport: (studyInstanceUID, sfdt) =>
       set((state) =>
         // A study removed meanwhile (its editor saving as it closes) gets no draft back.
-        state.reports[studyInstanceUID] === html || !state.studies.some((s) => s.studyInstanceUID === studyInstanceUID)
+        state.reports[studyInstanceUID] === sfdt || !state.studies.some((s) => s.studyInstanceUID === studyInstanceUID)
           ? {}
-          : { reports: { ...state.reports, [studyInstanceUID]: html } },
+          : { reports: { ...state.reports, [studyInstanceUID]: sfdt } },
       ),
+
+    discardReport: (studyInstanceUID) =>
+      set((state) => {
+        if (!(studyInstanceUID in state.reports)) return {};
+        const reports = { ...state.reports };
+        delete reports[studyInstanceUID];
+        return { reports };
+      }),
 
     setImportReportOpen: (open) => set({ isImportReportOpen: open }),
     setUploadDialogOpen: (open) => set({ isUploadDialogOpen: open }),

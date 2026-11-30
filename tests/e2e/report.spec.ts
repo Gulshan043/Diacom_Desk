@@ -8,19 +8,55 @@ import {
   overlay,
   sampleFiles,
   seriesButton,
+  signUp,
   viewport,
 } from './helpers';
 
-/** The report's editable area (Syncfusion Rich Text Editor). */
-const reportText = (page: Page) =>
-  page.getByRole('complementary', { name: 'Report' }).locator('.e-content[contenteditable="true"]');
+/**
+ * The report panel, in the Document Editor. The editor draws its pages on a
+ * canvas, so the document is read through the editor itself (Syncfusion
+ * keeps the component on its element), as the draft is saved.
+ */
+const reportPanel = (page: Page) => page.getByRole('complementary', { name: 'Report' });
+const startHeading = (page: Page) => reportPanel(page).getByRole('heading', { name: 'Start the report' });
+
+/** The report's document as SFDT, and the text of its runs. */
+async function reportDocument(page: Page): Promise<{ sfdt: string; text: string }> {
+  const sfdt = await reportPanel(page)
+    .locator('.e-documenteditorcontainer')
+    .evaluate((element) => {
+      const host = element as unknown as { ej2_instances?: { documentEditor: { serialize(): string } }[] };
+      return host.ej2_instances?.[0]?.documentEditor.serialize() ?? '';
+    });
+  const runs: string[] = [];
+  JSON.parse(sfdt || '{}', (key, value: unknown) => {
+    // Full and optimized SFDT name a run's text differently.
+    if ((key === 'text' || key === 'tlp') && typeof value === 'string') runs.push(value);
+    return value;
+  });
+  return { sfdt, text: runs.join('\n') };
+}
+
+const waitForEditor = (page: Page) =>
+  expect(reportPanel(page).locator('.e-documenteditor').first()).toBeVisible({ timeout: 60_000 });
+
+const sfdt = (...lines: string[]) =>
+  JSON.stringify({ sections: [{ blocks: lines.map((text) => ({ inlines: [{ text }] })) }] });
+
+async function openPhantom(page: Page) {
+  await chooseFiles(page, sampleFiles('phantom-ct'));
+  await openStudyRow(page, 'PHANTOM, ALPHA');
+  await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
+  await expectSeriesShown(page, 'Axial 2.5 mm');
+}
 
 test.describe('Report editor', () => {
-  // The editor must work under the production CSP and load nothing from other origins (its theme imports a web font).
+  // The editor must work under the production CSP, and load nothing from or send nothing to other origins.
   let problems: string[];
   test.beforeEach(async ({ page, baseURL }) => {
     problems = [];
     const origin = new URL(baseURL!).origin;
+    page.on('pageerror', (error) => problems.push(`Page error: ${error.message}`));
     page.on('console', (message) => {
       if (/Content Security Policy|Refused to/i.test(message.text())) problems.push(message.text());
     });
@@ -33,76 +69,96 @@ test.describe('Report editor', () => {
     expect(problems).toEqual([]);
   });
 
-  test('opens beside the image with a report template, and takes text, measurements and key images', async ({ page }) => {
-    await openApp(page);
-    await chooseFiles(page, sampleFiles('phantom-ct'));
-    await openStudyRow(page, 'PHANTOM, ALPHA');
-    await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
-    await expectSeriesShown(page, 'Axial 2.5 mm');
-
-    // Closed by default; the toolbar's Report button opens it.
-    const panel = page.getByRole('complementary', { name: 'Report' });
-    await expect(panel).toHaveCount(0);
-    await page.getByRole('button', { name: 'Write report' }).click();
-    await expect(page.getByRole('button', { name: 'Hide report' }).first()).toHaveAttribute('aria-pressed', 'true');
-
-    // A template with the patient and exam.
-    const text = reportText(page);
-    await expect(text).toBeVisible({ timeout: 30_000 });
-    await expect(text.locator('h2')).toHaveText('Radiology report');
-    await expect(text.locator('table')).toContainText('PHANTOM, ALPHA');
-    await expect(text.locator('table')).toContainText('CT');
-    for (const section of ['Clinical history', 'Technique', 'Comparison', 'Findings', 'Impression']) {
-      await expect(text.getByRole('heading', { name: section })).toBeVisible();
+  test('starts from a saved template with the study filled in, and takes key images and measurements', async ({ page }) => {
+    await signUp(page);
+    const master = await page.request.post('/api/templates', {
+      data: { type: 'Master', modality: 'CT', bodyPart: 'all', name: 'Letterhead', content: sfdt('CITY IMAGING') },
+    });
+    const masterTemplateId = ((await master.json()) as { template: { id: string } }).template.id;
+    for (const [modality, bodyPart, name, lines] of [
+      ['CT', 'chest', 'CT Chest', ['CITY IMAGING', 'Patient: {{PatientName}} ({{PatientID}})', 'Exam: {{Modality}} {{BodyPart}}', 'Reported by {{Doctor}}']],
+      ['MR', 'knee', 'MR Knee', ['MR KNEE']],
+    ] as const) {
+      const created = await page.request.post('/api/templates', {
+        data: { type: 'Report', modality, bodyPart, masterTemplateId, name, content: sfdt(...lines) },
+      });
+      expect(created.status()).toBe(201);
     }
-    await expect(text).toContainText('Series: ');
-    // Licensed: no trial or license banner from the editor's vendor.
-    await expect(page.getByText(/syncfusion/i)).toHaveCount(0);
+    await openApp(page);
+    await openPhantom(page);
+
+    // Closed by default; a new report starts with a choice: the study's modality first.
+    await expect(reportPanel(page)).toHaveCount(0);
+    await page.getByRole('button', { name: 'Write report' }).click();
+    await expect(startHeading(page)).toBeVisible();
+    await expect(reportPanel(page).getByRole('region', { name: 'Suggested templates' })).toContainText('CT Chest');
+    await expect(reportPanel(page).getByRole('region', { name: 'Other templates' })).toContainText('MR Knee');
+    await reportPanel(page).getByRole('button', { name: /^CT Chest/ }).click();
+    await waitForEditor(page);
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('Patient: PHANTOM, ALPHA (DD-0001)');
+    const started = (await reportDocument(page)).text;
+    expect(started).toContain('Exam: CT CHEST');
+    expect(started).toContain('Reported by Test User');
+    expect(started).not.toContain('{{');
 
     // Typing goes into the report, not to the viewer's shortcuts ("l" is Length, "e" Ellipse).
-    await text.locator('h3:text-is("Findings") + p').click();
-    await page.keyboard.type('Lungs are clear. No effusion.');
-    await expect(text).toContainText('Lungs are clear. No effusion.');
+    await reportPanel(page).locator('.e-documenteditor').first().click({ position: { x: 200, y: 140 } });
+    await page.keyboard.type('Lungs are clear.');
     await expect(page.getByRole('button', { name: /^Length measurement/ })).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('Lungs are clear.');
 
-    // Measurements drawn on the image are added where the caret is.
+    // A measurement drawn on the image, then the measurements and the image on screen.
     await page.getByRole('button', { name: /^Length measurement/ }).click();
     await dragOnViewport(page, { dx: -80, dy: -60 }, { dx: 80, dy: -60 });
-    await text.locator('h3:text-is("Findings") + p').click();
-    await page.keyboard.press('End');
-    await panel.getByRole('button', { name: 'Add measurements' }).click();
-    // A list of its own after the findings paragraph, not inside it.
-    await expect(
-      text.locator(':scope > p:has-text("Lungs are clear") + p + ul > li', {
-        hasText: /^Length: \d+\.\d mm — Axial 2\.5 mm, image \d+$/,
-      }),
-    ).toBeVisible();
-
-    // The image on screen, as a key image with a caption, after the list (the caret is still in it).
-    await panel.getByRole('button', { name: 'Add key image' }).click();
-    await expect(text.locator('img[src^="data:image/jpeg"]')).toHaveCount(1);
-    await expect(text).toContainText(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
-    await expect(text.locator('li img, li em, p p')).toHaveCount(0);
-
+    await reportPanel(page).getByRole('button', { name: 'Add measurements' }).click();
+    await expect
+      .poll(async () => (await reportDocument(page)).text)
+      .toMatch(/Measurements\n•  Length: \d+\.\d mm — Axial 2\.5 mm, image \d+/);
+    await reportPanel(page).getByRole('button', { name: 'Add key image' }).click();
+    await expect.poll(async () => (await reportDocument(page)).sfdt).toContain('data:image/jpeg;base64,');
+    expect((await reportDocument(page)).text).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
     await page.screenshot({ path: test.info().outputPath('report-editor.png') });
 
-    // Hidden and shown again, the draft is still there.
+    // Hidden and shown again, then replaced by the metadata panel and back: the draft is still there.
     await page.getByRole('button', { name: 'Hide report' }).first().click();
-    await expect(panel).toHaveCount(0);
+    await expect(reportPanel(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Write report' }).click();
-    await expect(text).toContainText('Lungs are clear. No effusion.');
-
-    // One panel on the right at a time: the metadata panel replaces the report.
+    await waitForEditor(page);
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('Lungs are clear.');
     await page.getByRole('button', { name: 'Show metadata panel' }).click();
     await expect(page.getByRole('complementary', { name: 'DICOM metadata' })).toBeVisible();
-    await expect(panel).toHaveCount(0);
+    await expect(reportPanel(page)).toHaveCount(0);
 
     // Back to the study list and into the study again: the draft is kept for the session.
     await page.getByRole('button', { name: 'Back to the study list' }).first().click();
     await openStudyRow(page, 'PHANTOM, ALPHA');
     await page.getByRole('button', { name: 'Write report' }).click();
-    await expect(text).toContainText('Lungs are clear. No effusion.');
-    await expect(text.locator('img[src^="data:image/jpeg"]')).toHaveCount(1);
+    await waitForEditor(page);
+    await expect.poll(async () => (await reportDocument(page)).sfdt).toContain('data:image/jpeg;base64,');
+
+    // Start over: after confirming, the draft goes and the standard report can be chosen.
+    await reportPanel(page).getByRole('button', { name: 'Start over with another template' }).click();
+    const confirm = page.getByRole('dialog', { name: 'Start the report over?' });
+    await confirm.getByRole('button', { name: 'Discard and start over' }).click();
+    await expect(startHeading(page)).toBeVisible();
+    await reportPanel(page).getByRole('button', { name: /^Standard report/ }).click();
+    await waitForEditor(page);
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('Radiology report');
+    const standard = (await reportDocument(page)).text;
+    expect(standard).toContain('PHANTOM, ALPHA');
+    expect(standard).toContain('CT examination. Series: Scout, Axial 2.5 mm.');
+    expect(standard).not.toContain('Lungs are clear.');
+  });
+
+  test('offers the standard report to signed-out users', async ({ page }) => {
+    await openApp(page);
+    await openPhantom(page);
+    await page.getByRole('button', { name: 'Write report' }).click();
+    await expect(reportPanel(page).getByText('Sign in to start from your own report templates.')).toBeVisible();
+    await reportPanel(page).getByRole('button', { name: /^Standard report/ }).click();
+    await waitForEditor(page);
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('Radiology report');
+    expect((await reportDocument(page)).text).toContain('Reported by — on');
   });
 
   test('is resized by dragging its edge or with the keyboard, and keeps its width', async ({ page }) => {
@@ -110,9 +166,9 @@ test.describe('Report editor', () => {
     await chooseFiles(page, sampleFiles('phantom-ct'));
     await openStudyRow(page, 'PHANTOM, ALPHA');
     await page.getByRole('button', { name: 'Write report' }).click();
-    await expect(reportText(page)).toBeVisible({ timeout: 30_000 });
+    await expect(startHeading(page)).toBeVisible();
 
-    const panel = page.getByRole('complementary', { name: 'Report' });
+    const panel = reportPanel(page);
     const edge = page.getByRole('separator', { name: 'Report width' });
     const width = async () => Math.round((await panel.boundingBox())!.width);
     const imageWidth = async () => Math.round((await viewport(page).boundingBox())!.width);
@@ -167,35 +223,5 @@ test.describe('Report editor', () => {
     await expect.poll(imageWidth).toBeGreaterThan(imageBefore);
     await page.getByRole('button', { name: 'Write report' }).click();
     await expect.poll(width).toBe(740);
-  });
-
-  test('does not throw when a clicked key image is undone at once, and still shows its image toolbar', async ({ page }) => {
-    // Syncfusion opens the image toolbar 30 ms after the click; Ctrl+Z replaces the image first, leaving no selection.
-    const errors: string[] = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    await openApp(page);
-    await chooseFiles(page, sampleFiles('phantom-ct'));
-    await openStudyRow(page, 'PHANTOM, ALPHA');
-    await page.getByRole('button', { name: seriesButton('Axial 2.5 mm') }).click();
-    await expectSeriesShown(page, 'Axial 2.5 mm');
-    await page.getByRole('button', { name: 'Write report' }).click();
-    const text = reportText(page);
-    await expect(text).toBeVisible({ timeout: 30_000 });
-
-    const addKeyImage = async () => {
-      await text.getByRole('heading', { name: 'Findings' }).click();
-      await page.getByRole('button', { name: 'Add key image' }).click();
-      await expect(text.locator('img')).not.toHaveCount(0);
-      return text.locator('img').last();
-    };
-    for (let i = 0; i < 3; i++) {
-      await (await addKeyImage()).click();
-      await page.keyboard.press('Control+z');
-      await page.waitForTimeout(300);
-    }
-    // A normal click still opens the image's quick toolbar.
-    await (await addKeyImage()).click();
-    await expect(page.locator('.e-rte-quick-popup.e-popup-open')).toBeVisible();
-    expect(errors).toEqual([]);
   });
 });

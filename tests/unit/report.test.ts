@@ -1,5 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  NOT_RECORDED,
+  REPORT_FIELDS,
+  fieldToken,
+  fillFields,
+  reportFieldValues,
+  seriesNames,
+  type ReportFieldValues,
+} from '@/lib/report/fields';
+import {
   REPORT_PANEL_DEFAULT_WIDTH,
   REPORT_PANEL_MIN_WIDTH,
   REPORT_PANEL_RESERVED_WIDTH,
@@ -7,17 +16,22 @@ import {
   loadReportPanelWidth,
   maxReportPanelWidth,
 } from '@/lib/report/panelWidth';
-import { escapeHtml, keyImageHtml, measurementsHtml, reportTemplate, seriesNames } from '@/lib/report/reportTemplate';
+import { keyImageSfdt, measurementLine, measurementsSfdt, standardReport } from '@/lib/report/reportTemplate';
+import { TEXT_WIDTH, paragraph, sfdtDocument, table, text } from '@/lib/report/sfdt';
+import type { TemplateSummary } from '@/lib/templates/template';
+import { rankTemplates } from '@/lib/templates/templateList';
+import { useAuthStore } from '@/store/authStore';
 import { useViewerStore } from '@/store/viewerStore';
 import type { DicomStudy } from '@/types/dicom';
 import { makeInstance } from '../support/instances';
 
 // The capture needs Cornerstone and a canvas; these tests only cover what the service reads from the store.
 vi.mock('@/services/viewerService', () => ({ capturePaneImage: () => null }));
-const { measurementsForReport, reportForStudy } = await import('@/services/reportService');
+const { measurementsForReport, reportFieldsForStudy, startReport } = await import('@/services/reportService');
 
 const STUDY = '2.25.100';
 const state = () => useViewerStore.getState();
+const NOW = new Date('2026-12-01T10:00:00');
 
 function study(over: Partial<DicomStudy> = {}): DicomStudy {
   return {
@@ -47,60 +61,130 @@ function loadStudy() {
       imagePositionPatient: [0, 0, i],
       patientAge: '031Y',
       patientSex: 'M',
+      bodyPartExamined: i === 0 ? null : 'KNEE',
     }),
   );
   state().completeIntake({ instances, issues: [], ignoredCount: 0, aborted: false });
 }
 
-describe('report template', () => {
-  it('starts with the patient and exam, then empty sections', () => {
-    const html = reportTemplate(study(), { patientAge: '031Y', patientSex: 'M' });
-    expect(html).toContain('<td>Doe, Jane</td>');
-    expect(html).toContain('<td>PID-1</td>');
-    expect(html).toContain('<td>31 years / Male</td>');
-    expect(html).toContain('<td>23-Aug-2026 10:39</td>');
-    expect(html).toContain('<td>MR · LT KNEE</td>');
-    // Missing attributes read as a dash, not as blank cells.
-    expect(html).toContain('<strong>Accession</strong></td><td>—</td>');
-    expect(html).toContain('MR examination. Series: Axial PD FS, Series 8.');
-    for (const section of ['Clinical history', 'Technique', 'Comparison', 'Findings', 'Impression']) {
-      expect(html).toContain(`<h3>${section}</h3>`);
+/** Every run of text in an SFDT document, in order. */
+function texts(sfdt: string): string[] {
+  const found: string[] = [];
+  JSON.parse(sfdt, (key, value: unknown) => {
+    if (key === 'text' && typeof value === 'string') found.push(value);
+    return value;
+  });
+  return found;
+}
+
+describe('report fields', () => {
+  const values = () =>
+    reportFieldValues({
+      study: study(),
+      patient: { patientAge: '031Y', patientSex: 'M', patientBirthDate: '19950302' },
+      bodyPart: 'KNEE',
+      doctor: 'Dr Ada',
+      now: NOW,
+    });
+
+  it('reads each field from the study, its patient, the user and the date', () => {
+    expect(values()).toEqual({
+      PatientName: 'Doe, Jane',
+      PatientID: 'PID-1',
+      PatientAge: '31 years',
+      PatientSex: 'Male',
+      PatientBirthDate: expect.stringContaining('1995'),
+      StudyDate: expect.stringMatching(/2026.*10:39/),
+      StudyDescription: 'LT KNEE',
+      Modality: 'MR',
+      BodyPart: 'KNEE',
+      AccessionNumber: NOT_RECORDED,
+      Series: 'Axial PD FS, Series 8',
+      ReportDate: '1 Dec 2026',
+      Doctor: 'Dr Ada',
+    });
+    // Every field the template editor offers has a value.
+    expect(Object.keys(values()).sort()).toEqual(REPORT_FIELDS.map((f) => f.key).sort());
+  });
+
+  it('shows a dash for what the files do not record', () => {
+    const empty = reportFieldValues({
+      study: study({ patientName: null, patientID: '  ', studyDate: null, studyTime: null, studyDescription: null }),
+      patient: null,
+      bodyPart: null,
+      doctor: null,
+      now: NOW,
+    });
+    for (const key of ['PatientName', 'PatientID', 'PatientAge', 'PatientSex', 'StudyDate', 'BodyPart', 'Doctor'] as const) {
+      expect(empty[key]).toBe(NOT_RECORDED);
     }
   });
 
-  it('escapes header values, which come from untrusted files', () => {
-    const html = reportTemplate(
-      study({ patientName: '<b>Doe</b>', patientID: '<img src=x onerror=alert(1)>', studyDescription: 'A & "B"' }),
-      null,
-    );
-    expect(html).not.toContain('<b>');
-    expect(html).not.toContain('<img');
-    expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
-    expect(html).toContain('A &amp; &quot;B&quot;');
-    expect(escapeHtml(`'`)).toBe('&#39;');
+  it('lists series by description, else number, without repeats', () => {
+    const repeated = study();
+    repeated.series.push({ ...repeated.series[0]!, seriesInstanceUID: 'S3', seriesNumber: 4 });
+    expect(seriesNames(repeated)).toEqual(['Axial PD FS', 'Series 8']);
   });
 
-  it('lists each series name once', () => {
-    const s = study();
-    s.series.push({ ...s.series[0]!, seriesInstanceUID: 'S3' });
-    expect(seriesNames(s)).toEqual(['Axial PD FS', 'Series 8']);
+  it('fills placeholders in a document, keeping values as text and unknown placeholders as they are', () => {
+    const doc = sfdtDocument([
+      paragraph(`Patient: ${fieldToken('PatientName')} (${fieldToken('PatientID')})`),
+      paragraph(`{{Unknown}} and ${fieldToken('Doctor')}`),
+    ]);
+    const filled = fillFields(doc, { ...values(), PatientName: 'O"Brien \\ <b>Pat</b>' } as ReportFieldValues);
+    expect(texts(filled)).toEqual(['Patient: O"Brien \\ <b>Pat</b> (PID-1)', '{{Unknown}} and Dr Ada']);
+  });
+});
+
+describe('report documents', () => {
+  it('builds tables across the text width', () => {
+    const t = table([[[paragraph('a')], []]], [1, 3]);
+    expect(t.grid).toEqual([TEXT_WIDTH / 4, (3 * TEXT_WIDTH) / 4]);
+    // Rows carry a format (the editor skips the cells of a row without one); an empty cell still holds a paragraph.
+    expect(t.rows[0]!.rowFormat).toEqual({});
+    expect(t.rows[0]!.cells[1]!.blocks).toEqual([paragraph('')]);
+    expect(texts(sfdtDocument([paragraph([text('Bold', { bold: true })])]))).toEqual(['Bold']);
   });
 
-  it('builds key images and measurement lists', () => {
-    expect(keyImageHtml('data:image/jpeg;base64,AAA', 'Key image: <T2>')).toBe(
-      '<p><img class="e-rte-image e-imginline" src="data:image/jpeg;base64,AAA" alt="Key image: &lt;T2&gt;" style="width: 100%; max-width: 32rem;"></p>' +
-        '<p><em>Key image: &lt;T2&gt;</em></p>',
+  it('starts the standard report with the patient and exam fields and the usual sections', () => {
+    const runs = texts(standardReport());
+    expect(runs[0]).toBe('Radiology report');
+    expect(runs).toEqual(expect.arrayContaining(['{{PatientName}}', '{{PatientID}}', '{{PatientAge}} / {{PatientSex}}']));
+    for (const section of ['CLINICAL HISTORY', 'TECHNIQUE', 'COMPARISON', 'FINDINGS', 'IMPRESSION']) {
+      expect(runs).toContain(section);
+    }
+    expect(runs.at(-1)).toBe('Reported by {{Doctor}} on {{ReportDate}}');
+  });
+
+  it('adds a key image at most 360pt wide, keeping its proportions, with its caption', () => {
+    const doc = JSON.parse(keyImageSfdt('data:image/jpeg;base64,AAA', 1024, 512, 'Key image: Sag T2, image 3 of 20'));
+    const [image, caption] = doc.sections[0].blocks;
+    expect(image.inlines[0]).toMatchObject({ imageString: 'data:image/jpeg;base64,AAA', width: 360, height: 180 });
+    expect(caption.inlines[0]).toMatchObject({ text: 'Key image: Sag T2, image 3 of 20', characterFormat: { italic: true } });
+    // Small images keep their size.
+    const small = JSON.parse(keyImageSfdt('data:,', 200, 100, 'x'));
+    expect(small.sections[0].blocks[0].inlines[0]).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('lists measurements, one line each', () => {
+    expect(measurementsSfdt([])).toBeNull();
+    expect(measurementLine({ label: 'Ellipse ROI', value: 'Area 12 mm²', detail: 'Mean 80 · SD 4', location: null })).toBe(
+      'Ellipse ROI: Area 12 mm² (Mean 80 · SD 4)',
     );
-    expect(measurementsHtml([])).toBe('');
-    expect(
-      measurementsHtml([
-        { label: 'Length', value: '42.3 mm', detail: null, location: 'Sag T2, image 2' },
-        { label: 'Ellipse ROI', value: 'Area 12 mm²', detail: 'Mean 80 · SD 4', location: null },
-      ]),
-    ).toBe(
-      '<p><strong>Measurements</strong></p><ul><li>Length: 42.3 mm — Sag T2, image 2</li>' +
-        '<li>Ellipse ROI: Area 12 mm² (Mean 80 · SD 4)</li></ul>',
-    );
+    const runs = texts(measurementsSfdt([{ label: 'Length', value: '42.3 mm', detail: null, location: 'Sag T2, image 2' }])!);
+    expect(runs).toEqual(['Measurements', '•  Length: 42.3 mm — Sag T2, image 2']);
+  });
+});
+
+describe('report templates for a study', () => {
+  const summary = (id: string, modality: string, bodyPart: string) => ({ id, modality, bodyPart }) as TemplateSummary;
+
+  it('suggests templates for its modality, its body part first, then lists the others', () => {
+    const list = [summary('ct', 'CT', 'chest'), summary('mr-brain', 'MR', 'brain'), summary('mr-knee', 'MR', 'Knee')];
+    const ranked = rankTemplates(list, ['MR'], 'KNEE');
+    expect(ranked.suggested.map((t) => t.id)).toEqual(['mr-knee', 'mr-brain']);
+    expect(ranked.others.map((t) => t.id)).toEqual(['ct']);
+    expect(rankTemplates(list, ['MR'], null).suggested.map((t) => t.id)).toEqual(['mr-brain', 'mr-knee']);
   });
 });
 
@@ -131,26 +215,53 @@ describe('report drafts and panel', () => {
     state().resetDataset();
     state().setReportPanelOpen(false);
     state().setMetadataPanelOpen(false);
+    useAuthStore.getState().setUser({ id: 'u1', name: 'Dr Ada', email: 'ada@example.com' });
   });
 
-  it('opens a new study with the template, then with its draft', () => {
+  it("fills the fields from the loaded study and the signed-in user, with the study's body part", () => {
     loadStudy();
-    expect(reportForStudy(STUDY)).toContain('<td>31 years / Male</td>');
-    state().saveReport(STUDY, '<p>Normal knee.</p>');
-    expect(reportForStudy(STUDY)).toBe('<p>Normal knee.</p>');
+    expect(reportFieldsForStudy(STUDY, NOW)).toMatchObject({
+      PatientAge: '31 years',
+      PatientSex: 'Male',
+      // The first instance records none; the next one does.
+      BodyPart: 'KNEE',
+      Doctor: 'Dr Ada',
+      ReportDate: '1 Dec 2026',
+    });
+    expect(reportFieldsForStudy('2.25.999')).toBeNull();
   });
 
-  it('keeps no draft for a study that is not loaded, and forgets drafts with their study', () => {
-    state().saveReport(STUDY, '<p>Too late</p>');
+  it('starts the standard report with the fields filled', async () => {
+    loadStudy();
+    const result = await startReport(STUDY, null);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const runs = texts(result.content);
+    expect(runs).toContain('31 years / Male');
+    expect(runs.join(' ')).not.toMatch(/\{\{/);
+    expect(result.fields.Doctor).toBe('Dr Ada');
+    expect(await startReport('2.25.999', null)).toEqual({ ok: false, message: 'Open a study to write its report.' });
+  });
+
+  it('keeps no draft for a study that is not loaded, forgets drafts with their study, and discards on request', () => {
+    state().saveReport(STUDY, '{"sections":[]}');
     expect(state().reports).toEqual({});
 
     loadStudy();
-    state().saveReport(STUDY, '<p>Draft</p>');
+    state().saveReport(STUDY, '{"draft":1}');
     state().removeStudy(STUDY);
     expect(state().reports).toEqual({});
 
     loadStudy();
-    state().saveReport(STUDY, '<p>Draft</p>');
+    state().saveReport(STUDY, '{"draft":2}');
+    state().discardReport(STUDY);
+    expect(state().reports).toEqual({});
+    // Discarding nothing changes nothing.
+    const before = state().reports;
+    state().discardReport(STUDY);
+    expect(state().reports).toBe(before);
+
+    state().saveReport(STUDY, '{"draft":3}');
     state().resetDataset();
     expect(state().reports).toEqual({});
   });
@@ -173,10 +284,11 @@ describe('report drafts and panel', () => {
       { uid: 'a', tool: 'Probe', imageId: 'x', value: '120 HU', detail: null, selected: false, instanceId: 'S1.0' },
       { uid: 'c', tool: 'Length', imageId: 'x', value: '5.0 mm', detail: null, selected: false, instanceId: null },
     ]);
-    expect(measurementsForReport(STUDY)).toBe(
-      '<p><strong>Measurements</strong></p><ul><li>Pointer HU: 120 HU — Sag T2, image 1</li>' +
-        '<li>Length: 10.0 mm — Sag T2, image 3</li></ul>',
-    );
+    expect(texts(measurementsForReport(STUDY)!)).toEqual([
+      'Measurements',
+      '•  Pointer HU: 120 HU — Sag T2, image 1',
+      '•  Length: 10.0 mm — Sag T2, image 3',
+    ]);
   });
 
   it('says so when the study has no measurements', () => {

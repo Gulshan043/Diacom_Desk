@@ -1,11 +1,13 @@
 'use client';
 
-import { ImagePlus, ListPlus, PanelRightClose } from 'lucide-react';
+import { ImagePlus, ListPlus, PanelRightClose, RotateCcw } from 'lucide-react';
 import dynamic from 'next/dynamic';
-import { useRef, useState, type MouseEvent, type RefObject } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
+import { fieldToken, type ReportFieldKey } from '@/lib/report/fields';
 import {
   REPORT_PANEL_DEFAULT_WIDTH,
   REPORT_PANEL_MIN_WIDTH,
@@ -13,18 +15,16 @@ import {
   maxReportPanelWidth,
   saveReportPanelWidth,
 } from '@/lib/report/panelWidth';
-import { keyImageForReport, measurementsForReport } from '@/services/reportService';
+import { keyImageForReport, measurementsForReport, startReport } from '@/services/reportService';
 import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
-import type { ReportEditorApi } from './ReportEditor';
+import type { ReportDocumentApi } from './ReportDocument';
+import { ReportStart } from './ReportStart';
 
-// The editor is a large library: it loads the first time the report is opened, in the browser only.
-const ReportEditor = dynamic(() => import('./ReportEditor').then((m) => m.ReportEditor), {
+// The editor is a large library: it loads the first time a report is started or opened, in the browser only.
+const ReportDocument = dynamic(() => import('./ReportDocument').then((m) => m.ReportDocument), {
   ssr: false,
   loading: () => <p className="p-4 text-[13px] text-fg-muted">Loading the editor…</p>,
 });
-
-/** Keeps the caret in the report while a header button is pressed, so inserts land where it was. */
-const keepCaret = (event: MouseEvent) => event.preventDefault();
 
 /** The CSS variable holding the width the user chose, set on the panel's slot (DicomDeskApp). */
 export const REPORT_PANEL_WIDTH_VAR = '--report-panel-width';
@@ -135,45 +135,73 @@ function ResizeHandle({ panelRef }: { panelRef: RefObject<HTMLElement | null> })
 }
 
 /**
- * The report of the open study, written beside the image: a rich text editor
- * that starts from a template with the patient and exam, and can take the
+ * The report of the open study, written beside the image in the Document
+ * Editor. A new report starts from the standard report or one of the user's
+ * report templates, with the patient and exam filled in; it can take the
  * image on screen (key image) and the study's measurements.
  */
 export function ReportPanel() {
   const open = useViewerStore((s) => s.isReportPanelOpen);
   const setOpen = useViewerStore((s) => s.setReportPanelOpen);
   const study = useViewerStore(selectOpenStudy);
-  const editorApi = useRef<ReportEditorApi | null>(null);
+  const studyUID = study?.studyInstanceUID ?? null;
+  const hasDraft = useViewerStore((s) => (studyUID ? studyUID in s.reports : false));
+  const showToast = useViewerStore((s) => s.showToast);
+  const documentApi = useRef<ReportDocumentApi | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const [addingImage, setAddingImage] = useState(false);
+  const [confirmRestart, setConfirmRestart] = useState(false);
+  /** Per study: the fields to fill as its new report opens, and a counter that remounts it on Start over. */
+  const [starts, setStarts] = useState<Record<string, { fields?: Record<string, string>; run: number }>>({});
   // Once opened the editor stays (hidden with the panel), keeping its caret and undo history.
   const [editorLoaded, setEditorLoaded] = useState(open);
   if (open && !editorLoaded) setEditorLoaded(true);
 
+  const start = async (templateId: string | null) => {
+    if (!studyUID) return;
+    const result = await startReport(studyUID, templateId);
+    if (!result.ok) {
+      showToast(result.message);
+      return;
+    }
+    const fields = Object.fromEntries(Object.entries(result.fields).map(([key, value]) => [fieldToken(key as ReportFieldKey), value]));
+    setStarts((current) => ({ ...current, [studyUID]: { fields, run: (current[studyUID]?.run ?? 0) + 1 } }));
+    useViewerStore.getState().saveReport(studyUID, result.content);
+  };
+
+  const restart = () => {
+    setConfirmRestart(false);
+    if (!studyUID) return;
+    // The open report closes without saving, then the draft goes: back to the choice of template.
+    documentApi.current?.discard();
+    useViewerStore.getState().discardReport(studyUID);
+  };
+
   const insertKeyImage = async () => {
     setAddingImage(true);
     try {
-      const html = await keyImageForReport();
-      if (html) editorApi.current?.insertHtml(html);
+      const sfdt = await keyImageForReport();
+      if (sfdt) documentApi.current?.insertSnippet(sfdt);
     } finally {
       setAddingImage(false);
     }
   };
 
   const insertMeasurements = () => {
-    const html = study && measurementsForReport(study.studyInstanceUID);
-    if (html) editorApi.current?.insertHtml(html);
+    const sfdt = studyUID && measurementsForReport(studyUID);
+    if (sfdt) documentApi.current?.insertSnippet(sfdt);
   };
 
   const patient = study ? (formatPersonName(study.patientName) ?? study.patientID) : null;
   const subtitle = [patient, study && formatDicomDateShort(study.studyDate)].filter(Boolean).join(' · ');
+  const writing = Boolean(study && hasDraft);
 
   return (
     <aside
       ref={panelRef}
       aria-label="Report"
       className={cn(
-        'relative flex h-full shrink-0 flex-col border-l border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60 max-sm:border-l-0',
+        '@container/report relative flex h-full shrink-0 flex-col border-l border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60 max-sm:border-l-0',
         REPORT_PANEL_WIDTH,
       )}
     >
@@ -186,30 +214,32 @@ export function ReportPanel() {
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={ImagePlus}
-            title="Add the image in the active pane, with its measurements"
-            aria-label="Add key image"
-            disabled={!study || addingImage}
-            onMouseDown={keepCaret}
-            onClick={() => void insertKeyImage()}
-          >
-            <span className="max-sm:sr-only">Key image</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={ListPlus}
-            title="Add the measurements drawn on this study"
-            aria-label="Add measurements"
-            disabled={!study}
-            onMouseDown={keepCaret}
-            onClick={insertMeasurements}
-          >
-            <span className="max-sm:sr-only">Measurements</span>
-          </Button>
+          {writing && (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={ImagePlus}
+                title="Add the image in the active pane, with its measurements"
+                aria-label="Add key image"
+                disabled={addingImage}
+                onClick={() => void insertKeyImage()}
+              >
+                <span className="max-sm:sr-only @max-[34rem]/report:sr-only">Key image</span>
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={ListPlus}
+                title="Add the measurements drawn on this study"
+                aria-label="Add measurements"
+                onClick={insertMeasurements}
+              >
+                <span className="max-sm:sr-only @max-[34rem]/report:sr-only">Measurements</span>
+              </Button>
+              <IconButton icon={RotateCcw} label="Start over with another template" onClick={() => setConfirmRestart(true)} />
+            </>
+          )}
           <IconButton icon={PanelRightClose} label="Hide report" onClick={() => setOpen(false)} />
         </div>
       </div>
@@ -217,18 +247,37 @@ export function ReportPanel() {
       <div className="relative min-h-0 flex-1">
         {!study ? (
           <p className="p-4 text-[13px] text-fg-muted">Open a study to write its report.</p>
+        ) : !hasDraft ? (
+          <ReportStart key={study.studyInstanceUID} study={study} onStart={start} />
         ) : (
           editorLoaded && (
-            <div className="report-editor absolute inset-0">
-              <ReportEditor key={study.studyInstanceUID} studyInstanceUID={study.studyInstanceUID} apiRef={editorApi} />
+            <div className="absolute inset-0">
+              <ReportDocument
+                key={`${study.studyInstanceUID}:${starts[study.studyInstanceUID]?.run ?? 0}`}
+                studyInstanceUID={study.studyInstanceUID}
+                fields={starts[study.studyInstanceUID]?.fields}
+                documentName={['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')}
+                apiRef={documentApi}
+              />
             </div>
           )
         )}
       </div>
 
       <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] leading-4 text-fg-faint">
-        The draft is kept while the study is open in this tab, never stored. Print it (or save as PDF) to keep it.
+        The draft is kept while the study is open in this tab, never stored. Print it or export it (File) to keep it.
       </p>
+
+      <ConfirmDialog
+        open={confirmRestart}
+        title="Start the report over?"
+        confirmLabel="Discard and start over"
+        tone="danger"
+        onCancel={() => setConfirmRestart(false)}
+        onConfirm={restart}
+      >
+        This report&rsquo;s draft is discarded, and you choose a template again.
+      </ConfirmDialog>
     </aside>
   );
 }

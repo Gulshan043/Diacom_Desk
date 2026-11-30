@@ -1,0 +1,82 @@
+'use client';
+
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { WordEditor, type WordEditorApi } from '@/components/document/WordEditor';
+import { useViewerStore } from '@/store/viewerStore';
+
+/** Saves the draft this long after the last change, so typing does not serialize the document each key. */
+const SAVE_DELAY_MS = 1000;
+
+/** What the report panel can do to the report. */
+export interface ReportDocumentApi {
+  /** Adds a snippet (key image, measurements) after the caret's paragraph, and saves. */
+  insertSnippet: (sfdt: string) => void;
+  /** Closes without saving: the draft is being discarded. */
+  discard: () => void;
+}
+
+/**
+ * The report of one study, in the Document Editor (the panel remounts it, by
+ * key, for another study or a new start). Opens the study's draft, filling
+ * any `fields` the draft still holds as placeholders, and saves the draft to
+ * the store as the user pauses and when it closes. Loaded in the browser
+ * only, when the report is first opened.
+ */
+export function ReportDocument({
+  studyInstanceUID,
+  fields,
+  documentName,
+  apiRef,
+}: {
+  studyInstanceUID: string;
+  fields?: Readonly<Record<string, string>>;
+  documentName: string;
+  apiRef: RefObject<ReportDocumentApi | null>;
+}) {
+  const editorApi = useRef<WordEditorApi | null>(null);
+  // The editor owns the document once open; this is only where it starts.
+  const [doc] = useState(() => ({ content: useViewerStore.getState().reports[studyInstanceUID] ?? '', key: 1, fields }));
+  const timer = useRef<number | undefined>(undefined);
+  const discarded = useRef(false);
+  const scheduleSave = useRef<() => void>(() => undefined);
+
+  useLayoutEffect(() => {
+    const save = () => {
+      window.clearTimeout(timer.current);
+      const sfdt = editorApi.current?.serialize();
+      if (sfdt && !discarded.current) useViewerStore.getState().saveReport(studyInstanceUID, sfdt);
+    };
+    // Fields filled by the editor as it opened are part of the draft at once.
+    if (fields) timer.current = window.setTimeout(save, 0);
+
+    apiRef.current = {
+      insertSnippet: (sfdt) => {
+        editorApi.current?.insertSnippet(sfdt);
+        save();
+      },
+      discard: () => {
+        discarded.current = true;
+        window.clearTimeout(timer.current);
+      },
+    };
+    scheduleSave.current = () => {
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(save, SAVE_DELAY_MS);
+    };
+    // A layout effect: its cleanup runs before the editor is destroyed, so the document can still be read.
+    return () => {
+      save();
+      apiRef.current = null;
+    };
+  }, [studyInstanceUID, apiRef, fields]);
+
+  return (
+    <WordEditor
+      document={doc}
+      documentName={documentName}
+      fitWidth
+      apiRef={editorApi}
+      onChange={() => scheduleSave.current()}
+    />
+  );
+}

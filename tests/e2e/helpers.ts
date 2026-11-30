@@ -33,6 +33,11 @@ export async function openApp(
       }
     });
   }
+  // Syncfusion's license banner (a key that does not cover the Document Editor) covers the top of the
+  // window, toolbars included; closed whenever it appears, so tests pass with or without a full key.
+  await page.addLocatorHandler(page.locator('.sf-license-validation-banner'), async (banner) => {
+    await banner.locator('.sf-license-validation-close').click();
+  });
   await page.goto('/');
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }

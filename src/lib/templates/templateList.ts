@@ -24,3 +24,21 @@ export function filterTemplates(templates: readonly TemplateSummary[], filters: 
     return words.every((word) => text.includes(word));
   });
 }
+
+/**
+ * Report templates for a study, best first: those for one of its modalities
+ * (suggested), the ones for its body part first among them; then the rest.
+ * Body parts compare without case. The order within each group is kept.
+ */
+export function rankTemplates(
+  templates: readonly TemplateSummary[],
+  modalities: readonly string[],
+  bodyPart: string | null,
+): { suggested: TemplateSummary[]; others: TemplateSummary[] } {
+  const part = bodyPart?.trim().toLowerCase() ?? '';
+  const partMatches = (t: TemplateSummary) => part !== '' && t.bodyPart.trim().toLowerCase() === part;
+  const suggested = templates
+    .filter((t) => modalities.includes(t.modality))
+    .sort((a, b) => Number(partMatches(b)) - Number(partMatches(a)));
+  return { suggested, others: templates.filter((t) => !modalities.includes(t.modality)) };
+}

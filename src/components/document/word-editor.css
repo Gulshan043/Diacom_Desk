@@ -1,0 +1,9 @@
+/*
+ * The Document Editor (Syncfusion, Tailwind 3 theme) inside the template and
+ * report pages. Its colours: syncfusion-theme.css.
+ */
+
+/* The surrounding card or panel draws the frame. */
+.word-editor .e-documenteditorcontainer {
+  border: 0;
+}
