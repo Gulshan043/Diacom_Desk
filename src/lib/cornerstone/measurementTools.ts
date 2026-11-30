@@ -22,8 +22,8 @@ import type { MeasurementTool } from './toolPlan';
  * - Polyline, Closed Polygon, Flexpoly: Spline ROI with straight segments
  *   (open, double-click to finish; or closed) or a B-spline, a smooth curve
  *   shaped by dragging its corner points.
- * - Flatfoot: Angle (3 points). CTR, Goniometry, TT-TG: Cobb Angle (two lines).
- *   Vertebra Angle and Ruler: Length.
+ * - Flatfoot: Angle (3 points). CTR, Goniometry, TT-TG: Cobb Angle (two lines,
+ *   one undo step). Vertebra Angle and Ruler: Length.
  */
 export interface ToolSetup {
   /** The Cornerstone tool it is an instance of, if any. */
@@ -221,5 +221,39 @@ export function showOpenSplineStats(tool: AnnotationTool): void {
       canvasCoordinates: annotation.data.handles.points.map((point) => viewport.worldToCanvas(point)),
       textBoxUID: 'textBox',
     });
+  };
+}
+
+interface ClickDrawnTool {
+  editData?: { newAnnotation?: boolean } | null;
+  doneEditMemo(): void;
+  _endCallback: (...args: unknown[]) => void;
+}
+
+/**
+ * Makes drawing a new outline one undo step. Spline ROI (with Polyline,
+ * Closed Polygon and Flexpoly) and Livewire record a step for each point
+ * clicked, so after a shape was finished Ctrl+Z only removed its last point
+ * and left it unfinished. Here the step recorded as the shape starts stays
+ * open until it is finished (their _endCallback, an instance property) or
+ * cancelled; later edits to a finished shape are steps as before.
+ */
+export function oneUndoStepPerShape(tool: AnnotationTool): void {
+  const drawn = tool as unknown as ClickDrawnTool;
+  const done = drawn.doneEditMemo.bind(drawn);
+  const end = drawn._endCallback;
+  let ending = false;
+  drawn.doneEditMemo = () => {
+    // Between the clicks of a new shape.
+    if (drawn.editData?.newAnnotation && !ending) return;
+    done();
+  };
+  drawn._endCallback = (...args) => {
+    ending = true;
+    try {
+      end(...args);
+    } finally {
+      ending = false;
+    }
   };
 }

@@ -98,6 +98,7 @@ For **signed-in users only**: with **Remember studies on this device** on (the d
 | Slices | Slice scrollbar | ↑ ↓, Page Up/Down (±10), Home/End | Mouse wheel scrolls slices |
 | Erase | Erase | X | Click a measurement to delete it; clicks elsewhere do nothing |
 | Delete measurement | — | Delete / Backspace | Removes the selected measurement |
+| Undo / redo | — | Ctrl+Z / Ctrl+Y or Ctrl+Shift+Z (Cmd on a Mac) | Undoes drawing, moving, editing, erasing or deleting a measurement, on any image. Closing or removing a study clears the history. Not in MPR |
 | MPR | MPR | M | Opens or closes multiplanar reconstruction of the active series (below) |
 | Crosshairs | Crosshairs (MPR only) | C (in MPR) | Click or drag in a plane to move the other two planes to that point |
 

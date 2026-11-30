@@ -169,8 +169,23 @@ describe('commandForKey', () => {
     expect(commandForKey({ key: 'u' })).toEqual({ type: 'tool', tool: 'RectangleROI' });
     // Other keys are the same in MPR.
     expect(commandForKey({ key: 'a' }, 'mpr')).toEqual({ type: 'tool', tool: 'Angle' });
+    expect(commandForKey({ key: 'z', ctrlKey: true }, 'mpr')).toEqual({ type: 'undo' });
     // Ctrl+C stays the browser's copy.
     expect(commandForKey({ key: 'c', ctrlKey: true })).toBeNull();
+  });
+
+  it('maps Ctrl/Cmd+Z to undo, and Ctrl+Y or Ctrl/Cmd+Shift+Z to redo', () => {
+    expect(commandForKey({ key: 'z', ctrlKey: true })).toEqual({ type: 'undo' });
+    expect(commandForKey({ key: 'z', metaKey: true })).toEqual({ type: 'undo' });
+    // Caps Lock on.
+    expect(commandForKey({ key: 'Z', ctrlKey: true })).toEqual({ type: 'undo' });
+    expect(commandForKey({ key: 'Z', ctrlKey: true, shiftKey: true })).toEqual({ type: 'redo' });
+    expect(commandForKey({ key: 'Z', metaKey: true, shiftKey: true })).toEqual({ type: 'redo' });
+    expect(commandForKey({ key: 'y', ctrlKey: true })).toEqual({ type: 'redo' });
+    // Without Ctrl, Z is still the Zoom tool.
+    expect(commandForKey({ key: 'z' })).toEqual({ type: 'tool', tool: 'Zoom' });
+    expect(commandForKey({ key: 'z', ctrlKey: true, altKey: true })).toBeNull();
+    expect(commandForKey({ key: 'Y', ctrlKey: true, shiftKey: true })).toBeNull();
   });
 
   it('leaves modified keys and unknown keys to the browser', () => {

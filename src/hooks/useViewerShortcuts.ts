@@ -5,12 +5,14 @@ import { commandForKey } from '@/lib/shortcuts';
 import {
   deleteSelectedMeasurements,
   goToImage,
+  redoMeasurement,
   resetView,
   stepImage,
   toggleCine,
   toggleInvert,
   toggleTool,
   transformView,
+  undoMeasurement,
 } from '@/services/viewerService';
 import { toggleMpr } from '@/services/mprService';
 import { useViewerStore } from '@/store/viewerStore';
@@ -60,6 +62,13 @@ export function useViewerShortcuts(): void {
           break;
         case 'deleteSelected':
           deleteSelectedMeasurements();
+          break;
+        // A held key repeats the step, as in editors.
+        case 'undo':
+          undoMeasurement();
+          break;
+        case 'redo':
+          redoMeasurement();
           break;
         case 'step':
           stepImage(command.delta);

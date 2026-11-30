@@ -1,7 +1,7 @@
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
 import { requireCornerstone } from './imageIds';
 import { applyMeasurementStyle, showMeasurementHandles } from './measurementStyle';
-import { measurementToolSetup, showOpenSplineStats, showRulerTicks } from './measurementTools';
+import { measurementToolSetup, oneUndoStepPerShape, showOpenSplineStats, showRulerTicks } from './measurementTools';
 import { mprCrosshairsTool } from './mprCrosshairs';
 import {
   DEFAULT_PRIMARY_TOOL,
@@ -20,6 +20,9 @@ export interface CrosshairsOptions {
 }
 
 let toolGroupSequence = 0;
+
+/** Outlines drawn point by point: each is made one undo step (see oneUndoStepPerShape). */
+const CLICK_DRAWN_SHAPES = new Set<string>(['SplineROI', 'Polyline', 'ClosedPolygon', 'Flexpoly', 'LivewireContour']);
 
 interface ProbeStats {
   index?: number[];
@@ -64,6 +67,30 @@ function pointerTool(): typeof import('@cornerstonejs/tools').ProbeTool {
   }
   pointerToolClass = PointerTool;
   return PointerTool;
+}
+
+let cobbAngleToolClass: typeof import('@cornerstonejs/tools').CobbAngleTool | null = null;
+
+/**
+ * Cornerstone's CobbAngleTool (registered under the same name, "CobbAngle"),
+ * as one undo step. Cornerstone records a step as each of its two lines
+ * starts, so Ctrl+Z took two presses (the second did nothing visible) and
+ * redoing both added the angle twice. Here the first line's step stays open
+ * until the second line is drawn, so the angle is one step.
+ */
+function cobbAngleTool(): typeof import('@cornerstonejs/tools').CobbAngleTool {
+  if (cobbAngleToolClass) return cobbAngleToolClass;
+  const { CobbAngleTool } = requireCornerstone().tools;
+  class OneStepCobbAngleTool extends CobbAngleTool {
+    override doneEditMemo(): void {
+      // Between the lines: the first is drawn, the second not yet started.
+      const points = this.editData?.annotation.data.handles?.points?.length ?? 0;
+      if (this.angleStartedNotYetCompleted && points < 4) return;
+      super.doneEditMemo();
+    }
+  }
+  cobbAngleToolClass = OneStepCobbAngleTool;
+  return OneStepCobbAngleTool;
 }
 
 /** Magnify lens: how much larger than the image on screen, and its diameter in CSS pixels. */
@@ -129,8 +156,9 @@ function registerTools(): void {
     tools.LengthTool,
     tools.AngleTool,
     // The Measurement menu's tools: two lines and the angle between them
-    // ("CobbAngle"), and the long axis with the widest width across it.
-    tools.CobbAngleTool,
+    // (registered as "CobbAngle", one undo step), and the long axis with the
+    // widest width across it.
+    cobbAngleTool(),
     tools.BidirectionalTool,
     // Area and pixel statistics inside an ellipse, a rectangle or a circle.
     tools.EllipticalROITool,
@@ -200,6 +228,7 @@ export class ViewportTools {
         if (instance instanceof tools.AnnotationTool) {
           if (name === 'Ruler') showRulerTicks(instance);
           if (name === 'Polyline') showOpenSplineStats(instance);
+          if (CLICK_DRAWN_SHAPES.has(name)) oneUndoStepPerShape(instance);
           showMeasurementHandles(instance);
         }
       } else {
@@ -246,6 +275,19 @@ export class ViewportTools {
       }
     }
     return this.primaryTool;
+  }
+
+  /**
+   * Closes the undo step a tool keeps open while it draws or edits. Call it
+   * after cancelling a drawing: Cornerstone's cancel leaves the step open, so
+   * the tool's next measurement would not get an undo step of its own.
+   */
+  endPendingEdits(): void {
+    if (this.destroyed) return;
+    for (const name of MODE_TOOLS[this.mode]) {
+      const tool = this.group.getToolInstance(name) as { doneEditMemo?: () => void } | undefined;
+      tool?.doneEditMemo?.();
+    }
   }
 
   /** The tool Cornerstone has on the left button, read back from the tool group. */

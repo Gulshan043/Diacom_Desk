@@ -9,6 +9,8 @@ export type ViewerCommand =
   | { type: 'mpr' }
   | { type: 'cine' }
   | { type: 'deleteSelected' }
+  | { type: 'undo' }
+  | { type: 'redo' }
   | { type: 'step'; delta: number }
   | { type: 'first' }
   | { type: 'last' };
@@ -67,17 +69,21 @@ const TRANSFORM_KEYS: Partial<Record<string, TransformAction>> = Object.fromEntr
 
 /**
  * Viewer keyboard shortcuts. Combinations with Ctrl, Cmd or Alt are left to
- * the browser, except Ctrl/Cmd with an arrow key for the Rotate menu.
+ * the browser, except Ctrl/Cmd with an arrow key for the Rotate menu, and
+ * Ctrl/Cmd+Z (undo) and Ctrl+Y or Ctrl/Cmd+Shift+Z (redo) for measurements.
  * Arrow Down / Page Down move forward, matching the mouse wheel.
  * `mode` is whether the panes or MPR are shown.
  */
 export function commandForKey(input: KeyInput, mode: ToolMode = 'stack'): ViewerCommand | null {
-  if ((input.ctrlKey || input.metaKey) && !input.altKey && !input.shiftKey) {
+  const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
+  if ((input.ctrlKey || input.metaKey) && !input.altKey) {
+    if (key === 'z') return { type: input.shiftKey ? 'redo' : 'undo' };
+    if (key === 'y' && !input.shiftKey) return { type: 'redo' };
+    if (input.shiftKey) return null;
     const action = TRANSFORM_KEYS[input.key];
     return action ? { type: 'transform', action } : null;
   }
   if (input.ctrlKey || input.metaKey || input.altKey) return null;
-  const key = input.key.length === 1 ? input.key.toLowerCase() : input.key;
   return (mode === 'mpr' ? MPR_KEYS[key] : undefined) ?? KEYS[key] ?? null;
 }
 

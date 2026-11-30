@@ -115,10 +115,53 @@ export function selectMeasurement(uid: string): void {
   syncMeasurements();
 }
 
+/** Deletes measurements as one undo step: Ctrl+Z brings them all back. */
 export function deleteMeasurements(uids: readonly string[]): void {
   const cs = getCornerstone();
   if (!cs || uids.length === 0) return;
-  for (const uid of uids) cs.tools.annotation.state.removeAnnotation(uid);
+  const { state } = cs.tools.annotation;
+  const found = uids.flatMap((uid) => {
+    const annotation = state.getAnnotation(uid);
+    return annotation ? [{ uid, annotation }] : [];
+  });
+  // Only with something to delete: an empty group would be left in the history.
+  if (found.length > 0) {
+    const history = cs.core.utilities.HistoryMemo.DefaultHistoryMemo;
+    history.startGroupRecording();
+    try {
+      for (const { uid, annotation } of found) {
+        // No element: undo returns the annotation to its own frame of reference, whichever pane shows it.
+        cs.tools.AnnotationTool.createAnnotationMemo(null, annotation, { deleting: true });
+        state.removeAnnotation(uid);
+      }
+    } finally {
+      history.endGroupRecording();
+    }
+  }
+  renderAll();
+  syncMeasurements();
+}
+
+/**
+ * Ctrl+Z: undoes the last change to the measurements (drawn, moved, edited,
+ * erased or deleted), whichever image it was made on. Ctrl+Z while drawing
+ * ends the drawing first; a half-drawn angle or Cobb angle is removed, and
+ * that is the step undone. Not in MPR, where measurements are not shown.
+ */
+export function undoMeasurement(): void {
+  const cs = getCornerstone();
+  if (!cs || isMprOpen()) return;
+  if (!abandonAllDrawing()) cs.core.utilities.HistoryMemo.DefaultHistoryMemo.undo();
+  renderAll();
+  syncMeasurements();
+}
+
+/** Ctrl+Y or Ctrl+Shift+Z: redoes the last undone measurement change. */
+export function redoMeasurement(): void {
+  const cs = getCornerstone();
+  if (!cs || isMprOpen()) return;
+  // Removing a half-drawn measurement is itself an undo; redoing it would bring the half measurement back.
+  if (!abandonAllDrawing()) cs.core.utilities.HistoryMemo.DefaultHistoryMemo.redo();
   renderAll();
   syncMeasurements();
 }
@@ -151,7 +194,7 @@ function isPaneReady(pane: number): boolean {
 
 export function selectTool(tool: PrimaryTool): void {
   const { setActiveTool } = useViewerStore.getState();
-  for (const controller of controllers.values()) abandonActiveDrawing(controller);
+  abandonAllDrawing();
   // Without a viewer the choice is remembered and applied on attach.
   setActiveTool(tools ? tools.setPrimaryTool(tool) : tool);
 }
@@ -159,6 +202,13 @@ export function selectTool(tool: PrimaryTool): void {
 /** Toolbar and keyboard: selects `tool`, or turns it off if it is already active. */
 export function toggleTool(tool: PrimaryTool): void {
   selectTool(nextPrimaryTool(useViewerStore.getState().activeTool, tool));
+}
+
+/** Abandons the drawing in progress on every pane. Returns whether a half-drawn measurement was removed. */
+function abandonAllDrawing(): boolean {
+  let removed = false;
+  for (const controller of controllers.values()) removed = abandonActiveDrawing(controller) || removed;
+  return removed;
 }
 
 /**
@@ -178,20 +228,45 @@ const POINTS_NEEDED: Partial<Record<string, number>> = {
  * Switching tools mid-drawing would leave the half-drawn annotation waiting
  * for input, and later clicks would complete it unexpectedly. A measurement
  * without all its points means nothing: Cornerstone's cancel removes a
- * half-drawn Cobb angle but keeps a half-drawn angle, so that is removed here.
+ * half-drawn Cobb angle but keeps a half-drawn angle, so that is removed
+ * here. Returns whether a half-drawn measurement was removed.
  */
-function abandonActiveDrawing(controller: StackViewportController): void {
+function abandonActiveDrawing(controller: StackViewportController): boolean {
   const cs = getCornerstone();
   const uid = controller.cancelActiveDrawing();
-  if (!cs || !uid) return;
+  if (!cs || !uid) return false;
+  tools?.endPendingEdits();
   const annotation = cs.tools.annotation.state.getAnnotation(uid);
   const needed = POINTS_NEEDED[annotation?.metadata?.toolName ?? ''];
-  if (annotation && needed !== undefined && (annotation.data.handles?.points?.length ?? 0) < needed) {
-    deleteMeasurements([uid]);
-  }
+  const halfDrawn =
+    !annotation || (needed !== undefined && (annotation.data.handles?.points?.length ?? 0) < needed);
+  if (!halfDrawn) return false;
+  // Removed by undoing its own drawing steps, which are the latest ones, so
+  // no undo step is left for it. Without such steps, simply removed.
+  const history = cs.core.utilities.HistoryMemo.DefaultHistoryMemo;
+  const isThis = (item: { id?: string } | { id?: string }[]) =>
+    (Array.isArray(item) ? item : [item]).some((memo) => memo.id === uid);
+  let undone = false;
+  while (history.undoIf(isThis)) undone = true;
+  if (undone) discardRedo(history);
+  else if (annotation) cs.tools.annotation.state.removeAnnotation(uid);
+  renderAll();
+  syncMeasurements();
+  return true;
+}
+
+/**
+ * Drops the steps Ctrl+Y would redo, as a new change does. Only called right
+ * after undoing a half-drawn measurement's own steps: before them there was
+ * nothing to redo, and redoing them would bring the half measurement back.
+ * Cornerstone has no method for this, so its counter is set directly.
+ */
+function discardRedo(history: object): void {
+  (history as { redoAvailable: number }).redoAvailable = 0;
 }
 
 const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
+
 
 /** Copies the image a pane shows (with its measurements, without the text overlay) to the clipboard. */
 export function copyPaneImage(pane?: number): void {

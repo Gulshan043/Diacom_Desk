@@ -60,6 +60,16 @@ export function fileIdForImageId(imageId: string): string | undefined {
 }
 
 /**
+ * Empties the undo history (Ctrl+Z) of measurement changes. Called when images
+ * are released: undo must never bring back a measurement of a closed image.
+ */
+function clearMeasurementHistory(cs: CornerstoneModules): void {
+  const history = cs.core.utilities.HistoryMemo.DefaultHistoryMemo;
+  // Setting the size empties the history (Cornerstone has no clear()).
+  history.size = history.size;
+}
+
+/**
  * Releases the images of the given files: their measurements, decoded pixels,
  * cached data set and the File reference held by the loader. Ids are never
  * reused (see releaseAllImages).
@@ -81,6 +91,7 @@ export function releaseImages(fileIds: readonly string[]): void {
       tools.annotation.state.removeAnnotation(annotation.annotationUID);
     }
   }
+  clearMeasurementHistory(cs);
   for (const imageId of imageIds) {
     if (core.cache.getImageLoadObject(imageId)) core.cache.removeImageLoadObject(imageId, { force: true });
     dicomImageLoader.wadouri.dataSetCacheManager.unload(imageId);
@@ -102,6 +113,7 @@ export function releaseAllImages(): void {
     const { core, dicomImageLoader, metadata, tools } = cs;
     tools.annotation.selection.deselectAnnotation();
     tools.annotation.state.removeAllAnnotations();
+    clearMeasurementHistory(cs);
     core.cache.purgeCache();
     for (const imageId of imageIdByFileId.values()) {
       dicomImageLoader.wadouri.fileManager.remove(Number(imageId.slice(DICOMFILE_PREFIX.length)));
