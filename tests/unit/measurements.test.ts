@@ -31,6 +31,32 @@ describe('summarizeAnnotation', () => {
     expect(summarizeAnnotation(annotation('Angle', { angle: null }))?.value).toBe('Incomplete');
   });
 
+  it('formats a Cobb angle, and marks it incomplete until both lines are drawn', () => {
+    expect(summarizeAnnotation(annotation('CobbAngle', { angle: 23.456 }))).toMatchObject({
+      tool: 'CobbAngle',
+      value: '23.5°',
+      detail: null,
+    });
+    expect(summarizeAnnotation(annotation('CobbAngle', { angle: null }))?.value).toBe('Incomplete');
+  });
+
+  it('formats a bidirectional measurement as long axis × short axis', () => {
+    expect(summarizeAnnotation(annotation('Bidirectional', { length: 42.34, width: 18.06, unit: 'mm', widthUnit: 'mm' }))).toMatchObject({
+      tool: 'Bidirectional',
+      value: '42.3 mm × 18.1 mm',
+      detail: null,
+    });
+    expect(summarizeAnnotation(annotation('Bidirectional', { length: 80, width: 30, unit: '' }))?.value).toBe('80.0 px × 30.0 px');
+    expect(summarizeAnnotation(annotation('Bidirectional', { length: null, width: null, unit: null }))?.value).toBe('…');
+  });
+
+  it.each(['RectangleROI', 'CircleROI'])('summarises %s statistics like the ellipse', (tool) => {
+    const m = summarizeAnnotation(
+      annotation(tool, { mean: 67.84, stdDev: 16.4, min: 1, max: 144, area: 511.2, areaUnit: 'mm²', modalityUnit: '' }),
+    );
+    expect(m).toMatchObject({ tool, value: 'Mean 67.8', detail: 'SD 16.4 · Range 1 to 144 · Area 511 mm²' });
+  });
+
   it('summarises elliptical ROI statistics with modality units', () => {
     const m = summarizeAnnotation(
       annotation('EllipticalROI', {

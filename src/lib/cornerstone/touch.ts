@@ -58,12 +58,13 @@ export function enableViewportTouch(element: HTMLDivElement, { viewportId, rende
   };
 }
 
-/** True while the Angle tool has the left button and one of its angles has only two points. */
+/** True while a three-point angle tool (Angle, Flatfoot) has the left button and one of its angles has only two points. */
 function angleAwaitsThirdPoint(element: HTMLDivElement, viewportId: string, renderingEngineId: string): boolean {
   const { tools } = requireCornerstone();
   const group = tools.ToolGroupManager.getToolGroupForViewport(viewportId, renderingEngineId);
-  if (group?.getActivePrimaryMouseButtonTool() !== 'Angle') return false;
-  const angles = tools.annotation.state.getAnnotations('Angle', element) ?? [];
+  const tool = group?.getActivePrimaryMouseButtonTool();
+  if (tool !== 'Angle' && tool !== 'Flatfoot') return false;
+  const angles = tools.annotation.state.getAnnotations(tool, element) ?? [];
   return angles.some((angle) => (angle.data?.handles?.points?.length ?? 0) === 2);
 }
 

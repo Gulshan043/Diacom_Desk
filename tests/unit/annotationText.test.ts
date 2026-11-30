@@ -3,24 +3,24 @@ import { MAX_ANNOTATION_LENGTH, answerAnnotationText, requestAnnotationText } fr
 
 describe('annotation text requests', () => {
   it('resolves with the trimmed text', async () => {
-    const text = requestAnnotationText({ editing: false, initial: '' });
+    const text = requestAnnotationText({ kind: 'arrow', editing: false, initial: '' });
     answerAnnotationText('  Fracture line  ');
     await expect(text).resolves.toBe('Fracture line');
   });
 
   it('resolves with null for Cancel or an empty answer', async () => {
-    const cancelled = requestAnnotationText({ editing: false, initial: '' });
+    const cancelled = requestAnnotationText({ kind: 'arrow', editing: false, initial: '' });
     answerAnnotationText(null);
     await expect(cancelled).resolves.toBeNull();
 
-    const empty = requestAnnotationText({ editing: true, initial: 'Old' });
+    const empty = requestAnnotationText({ kind: 'arrow', editing: true, initial: 'Old' });
     answerAnnotationText('   ');
     await expect(empty).resolves.toBeNull();
   });
 
   it('cancels a request still open when a newer one arrives', async () => {
-    const first = requestAnnotationText({ editing: false, initial: '' });
-    const second = requestAnnotationText({ editing: true, initial: 'Cyst' });
+    const first = requestAnnotationText({ kind: 'arrow', editing: false, initial: '' });
+    const second = requestAnnotationText({ kind: 'arrow', editing: true, initial: 'Cyst' });
     await expect(first).resolves.toBeNull();
     answerAnnotationText('Cyst, 2 cm');
     await expect(second).resolves.toBe('Cyst, 2 cm');
@@ -28,7 +28,7 @@ describe('annotation text requests', () => {
 
   it('ignores an answer when nothing is asked, and caps the length', async () => {
     expect(() => answerAnnotationText('stray')).not.toThrow();
-    const long = requestAnnotationText({ editing: false, initial: '' });
+    const long = requestAnnotationText({ kind: 'arrow', editing: false, initial: '' });
     answerAnnotationText('x'.repeat(MAX_ANNOTATION_LENGTH + 50));
     await expect(long).resolves.toHaveLength(MAX_ANNOTATION_LENGTH);
   });

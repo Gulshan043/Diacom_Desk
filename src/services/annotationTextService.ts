@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The text of an Annotate arrow, asked for in the app's own dialog instead of
- * the browser's prompt(). Cornerstone's arrow tool asks through a callback;
+ * The text of an Annotate arrow or of a Text label, asked for in the app's own
+ * dialog instead of the browser's prompt(). Cornerstone's tools ask through a callback;
  * the viewer's tool setup turns that into `requestAnnotationText`, and the
  * dialog shows the pending request and answers it.
  */
 export interface AnnotationTextRequest {
-  /** True when changing the text of an existing arrow. */
+  /** An Annotate arrow's text, or a Text label (no arrow). */
+  kind: 'arrow' | 'text';
+  /** True when changing the text of an existing one. */
   editing: boolean;
   initial: string;
 }

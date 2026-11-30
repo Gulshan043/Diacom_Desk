@@ -71,8 +71,8 @@ export function commandForKey(input: KeyInput): ViewerCommand | null {
   return KEYS[key] ?? null;
 }
 
-/** Human-readable key for tooltips. */
-export const SHORTCUT_LABELS: Record<PrimaryTool | 'invert' | 'reset' | 'mpr' | 'cine', string> = {
+/** Human-readable key for tooltips. Most measurement tools have no key. */
+export const SHORTCUT_LABELS: Partial<Record<PrimaryTool, string>> & Record<'invert' | 'reset' | 'mpr' | 'cine', string> = {
   WindowLevel: 'W',
   Zoom: 'Z',
   Pan: 'P',

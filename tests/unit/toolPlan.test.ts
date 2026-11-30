@@ -129,6 +129,10 @@ describe('planToolBindings', () => {
     expect(isMeasurementTool('Magnify')).toBe(false);
     expect(isPrimaryTool('AdvancedMagnify')).toBe(false);
     expect(isMeasurementTool('EllipticalROI')).toBe(true);
+    for (const tool of ['CobbAngle', 'Bidirectional', 'RectangleROI', 'CircleROI']) {
+      expect(isMeasurementTool(tool)).toBe(true);
+      expect(isToolAvailable(tool as never, 'mpr')).toBe(false);
+    }
     expect(isMeasurementTool('Zoom')).toBe(false);
   });
 });

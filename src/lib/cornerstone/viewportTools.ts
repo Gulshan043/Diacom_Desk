@@ -1,7 +1,7 @@
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
-import { requestAnnotationText } from '@/services/annotationTextService';
 import { requireCornerstone } from './imageIds';
 import { applyMeasurementStyle, showMeasurementHandles } from './measurementStyle';
+import { measurementToolSetup, showOpenSplineStats, showRulerTicks } from './measurementTools';
 import { mprCrosshairsTool } from './mprCrosshairs';
 import {
   DEFAULT_PRIMARY_TOOL,
@@ -110,22 +110,6 @@ function magnifyTool(): typeof import('@cornerstonejs/tools').MagnifyTool {
   return LensTool;
 }
 
-/**
- * Annotate's text, asked in the app's dialog instead of the browser's prompt().
- * New arrow: no text (cancel or empty) discards it, as Cornerstone does.
- * Editing (double-click or double-tap on it): no text keeps the old one;
- * Erase or Delete removes the arrow.
- */
-const ARROW_ANNOTATE_CONFIG = {
-  getTextCallback: (done: (text: string | null) => void) => {
-    void requestAnnotationText({ editing: false, initial: '' }).then(done);
-  },
-  changeTextCallback: (annotation: { data?: { label?: string } }, _event: unknown, done: (text: string) => void) => {
-    const current = annotation.data?.label ?? '';
-    void requestAnnotationText({ editing: true, initial: current }).then((text) => done(text ?? current));
-  },
-};
-
 /** Zoom limits, relative to the fitted image (1 = 100%). */
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
@@ -144,7 +128,22 @@ function registerTools(): void {
     magnifyTool(),
     tools.LengthTool,
     tools.AngleTool,
+    // The Measurement menu's tools: two lines and the angle between them
+    // ("CobbAngle"), and the long axis with the widest width across it.
+    tools.CobbAngleTool,
+    tools.BidirectionalTool,
+    // Area and pixel statistics inside an ellipse, a rectangle or a circle.
     tools.EllipticalROITool,
+    tools.RectangleROITool,
+    tools.CircleROITool,
+    // Outlines: freehand, through clicked points (splines), or snapping to edges (livewire).
+    tools.PlanarFreehandROITool,
+    tools.SplineROITool,
+    tools.LivewireContourTool,
+    // Height Difference: the vertical distance between two points.
+    tools.HeightTool,
+    // Registered as "Label": text without an arrow (Text).
+    tools.LabelTool,
     pointerTool(),
     // Registered as "ArrowAnnotate": an arrow with a text label (Annotate).
     tools.ArrowAnnotateTool,
@@ -192,14 +191,19 @@ export class ViewportTools {
       } else if (name === 'Zoom') {
         // 10% to 300% of the fitted size, zooming about the centre so the image stays centred.
         group.addTool(name, { zoomToCenter: true, minZoomScale: MIN_ZOOM, maxZoomScale: MAX_ZOOM });
-      } else if (name === 'ArrowAnnotate') {
-        group.addTool(name, ARROW_ANNOTATE_CONFIG);
+      } else if (isMeasurementTool(name)) {
+        // Some are another Cornerstone tool under their own name (see measurementTools.ts).
+        const { parent, configuration } = measurementToolSetup(name);
+        if (parent) group.addToolInstance(name, parent, configuration);
+        else group.addTool(name, configuration);
+        const instance: unknown = group.getToolInstance(name);
+        if (instance instanceof tools.AnnotationTool) {
+          if (name === 'Ruler') showRulerTicks(instance);
+          if (name === 'Polyline') showOpenSplineStats(instance);
+          showMeasurementHandles(instance);
+        }
       } else {
         group.addTool(name);
-      }
-      if (isMeasurementTool(name)) {
-        const tool: unknown = group.getToolInstance(name);
-        if (tool instanceof tools.AnnotationTool) showMeasurementHandles(tool);
       }
     }
     const instance = new ViewportTools(id, group, mode);

@@ -1,6 +1,8 @@
 import { fileIdForImageId, registeredImageId } from '@/lib/cornerstone/imageIds';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
+import { isDerivedTool } from '@/lib/cornerstone/derivedMeasurements';
 import { summarizeAnnotation, type AnnotationLike } from '@/lib/cornerstone/measurements';
+import { imageGeometry } from '@/lib/cornerstone/measurementTools';
 import type { StackViewportController } from '@/lib/cornerstone/stackViewport';
 import { nextPrimaryTool, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import type { ViewportTools } from '@/lib/cornerstone/viewportTools';
@@ -93,7 +95,10 @@ export function syncMeasurements(): void {
   const instanceByFileId = new Map(Object.values(store.instances).map((i) => [i.fileId, i.id]));
   const measurements: ImageMeasurement[] = [];
   for (const annotation of cs.tools.annotation.state.getAllAnnotations() as AnnotationLike[]) {
-    const measurement = summarizeAnnotation(annotation, selected.has(annotation.annotationUID ?? ''));
+    const { toolName, referencedImageId } = annotation.metadata;
+    // The image's orientation and unit, for the measurements computed here (angles to its rows, distances).
+    const geometry = isDerivedTool(toolName) && referencedImageId ? imageGeometry(referencedImageId) : undefined;
+    const measurement = summarizeAnnotation(annotation, selected.has(annotation.annotationUID ?? ''), geometry);
     if (!measurement) continue;
     const fileId = fileIdForImageId(measurement.imageId);
     measurements.push({ ...measurement, instanceId: (fileId && instanceByFileId.get(fileId)) || null });
@@ -157,17 +162,31 @@ export function toggleTool(tool: PrimaryTool): void {
 }
 
 /**
+ * Points of measurements drawn in more than one step: three-point angles (3)
+ * and the tools drawn as two lines, like the Cobb angle (4).
+ */
+const POINTS_NEEDED: Partial<Record<string, number>> = {
+  Angle: 3,
+  Flatfoot: 3,
+  CobbAngle: 4,
+  CTR: 4,
+  Goniometry: 4,
+  TTTG: 4,
+};
+
+/**
  * Switching tools mid-drawing would leave the half-drawn annotation waiting
- * for input, and later clicks would complete it unexpectedly. Cornerstone's
- * cancel keeps the annotation; an angle without its third point means
- * nothing, so it is removed.
+ * for input, and later clicks would complete it unexpectedly. A measurement
+ * without all its points means nothing: Cornerstone's cancel removes a
+ * half-drawn Cobb angle but keeps a half-drawn angle, so that is removed here.
  */
 function abandonActiveDrawing(controller: StackViewportController): void {
   const cs = getCornerstone();
   const uid = controller.cancelActiveDrawing();
   if (!cs || !uid) return;
   const annotation = cs.tools.annotation.state.getAnnotation(uid);
-  if (annotation?.metadata?.toolName === 'Angle' && (annotation.data.handles?.points?.length ?? 0) < 3) {
+  const needed = POINTS_NEEDED[annotation?.metadata?.toolName ?? ''];
+  if (annotation && needed !== undefined && (annotation.data.handles?.points?.length ?? 0) < needed) {
     deleteMeasurements([uid]);
   }
 }

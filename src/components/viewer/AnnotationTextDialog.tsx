@@ -43,7 +43,7 @@ export function AnnotationTextDialog() {
       {request && (
         <form
           // Re-mounted per request, so the field starts from that request's text.
-          key={`${request.editing}:${request.initial}`}
+          key={`${request.kind}:${request.editing}:${request.initial}`}
           className="flex flex-col gap-3 p-4"
           onSubmit={(event) => {
             event.preventDefault();
@@ -54,7 +54,7 @@ export function AnnotationTextDialog() {
             {request.editing ? 'Edit annotation' : 'Add annotation'}
           </h2>
           <label className="flex flex-col gap-1.5 text-[12px] text-fg-muted">
-            Text shown next to the arrow
+            {request.kind === 'arrow' ? 'Text shown next to the arrow' : 'Text shown on the image'}
             <input
               ref={inputRef}
               autoFocus
@@ -67,7 +67,7 @@ export function AnnotationTextDialog() {
           <p className="text-[11px] text-fg-faint">
             {request.editing
               ? 'To remove the annotation, use Erase or select it and press Delete.'
-              : 'Leave it empty or cancel to discard the arrow.'}
+              : `Leave it empty or cancel to discard the ${request.kind === 'arrow' ? 'arrow' : 'text'}.`}
           </p>
           <div className="flex justify-end gap-2">
             <Button onClick={() => answerAnnotationText(null)}>Cancel</Button>
