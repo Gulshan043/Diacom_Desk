@@ -1,10 +1,12 @@
 import type { Types as ToolTypes } from '@cornerstonejs/tools';
 import { requestAnnotationText } from '@/services/annotationTextService';
 import { requireCornerstone } from './imageIds';
+import { applyMeasurementStyle, showMeasurementHandles } from './measurementStyle';
 import { mprCrosshairsTool } from './mprCrosshairs';
 import {
   DEFAULT_PRIMARY_TOOL,
   MODE_TOOLS,
+  isMeasurementTool,
   isPrimaryTool,
   planToolBindings,
   type InputBinding,
@@ -128,9 +130,11 @@ const ARROW_ANNOTATE_CONFIG = {
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
 
-/** Registers the tool classes with Cornerstone. addTool is idempotent. */
+/** Registers the tool classes and the measurements' style with Cornerstone. Both are idempotent. */
 function registerTools(): void {
   const { tools } = requireCornerstone();
+  // Every measurement looks the same: orange, cyan handles, navy values box (see measurementStyle.ts).
+  applyMeasurementStyle();
   for (const ToolClass of [
     tools.WindowLevelTool,
     tools.ZoomTool,
@@ -192,6 +196,10 @@ export class ViewportTools {
         group.addTool(name, ARROW_ANNOTATE_CONFIG);
       } else {
         group.addTool(name);
+      }
+      if (isMeasurementTool(name)) {
+        const tool: unknown = group.getToolInstance(name);
+        if (tool instanceof tools.AnnotationTool) showMeasurementHandles(tool);
       }
     }
     const instance = new ViewportTools(id, group, mode);
