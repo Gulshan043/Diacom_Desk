@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { SESSION_DAYS } from './accounts';
+import type { AuthUser } from '@/lib/auth/validation';
+import { SESSION_DAYS, userForSession } from './accounts';
 import { AccountsUnavailableError } from './mongo';
 
 /** Request checks and responses shared by the account API routes. */
@@ -75,12 +76,21 @@ export function clearSessionCookie(response: NextResponse): void {
   response.cookies.set(SESSION_COOKIE, '', { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 0 });
 }
 
-/** Turns an unexpected failure into a response the sign-in form can show. */
-export function failure(error: unknown): NextResponse {
+/**
+ * Turns an unexpected failure into a response the form can show. `what` names
+ * the feature for the database-unavailable message ("Accounts", "Templates").
+ */
+export function failure(error: unknown, what = 'Accounts'): NextResponse {
   if (error instanceof AccountsUnavailableError) {
-    console.error('[DICOM Desk] Accounts database unavailable', error.cause ?? error);
-    return errorResponse(503, 'Accounts are unavailable right now. Please try again later.');
+    console.error(`[DICOM Desk] Database unavailable (${what})`, error.cause ?? error);
+    return errorResponse(503, `${what} are unavailable right now. Please try again later.`);
   }
-  console.error('[DICOM Desk] Account request failed', error);
+  console.error(`[DICOM Desk] ${what} request failed`, error);
   return errorResponse(500, 'Something went wrong. Please try again.');
+}
+
+/** The user signed in with this request's session cookie, or null (also for an expired session). */
+export async function signedInUser(request: NextRequest): Promise<AuthUser | null> {
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  return token ? userForSession(token) : null;
 }

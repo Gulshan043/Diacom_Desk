@@ -1,8 +1,9 @@
 import { MongoClient, type Db } from 'mongodb';
 
 /**
- * The MongoDB connection for user accounts. Only accounts and sessions are
- * stored there; DICOM files and study data never leave the browser.
+ * The MongoDB connection for user accounts and report templates. Only
+ * accounts, sessions and templates (which hold no patient data) are stored
+ * there; DICOM files, study data and reports never leave the browser.
  *
  * One client per server process: kept on globalThis so hot reloads in
  * development reuse it instead of opening a new pool each time.
@@ -25,6 +26,15 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection('sessions').createIndex({ userId: 1 }),
     // MongoDB deletes each session once its expiry time has passed.
     db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // Report templates: by who may see them, and by the exam they are for.
+    db.collection('templates').createIndex({ createdBy: 1 }),
+    db.collection('templates').createIndex({ doctorId: 1 }),
+    db.collection('templates').createIndex({ isGeneric: 1 }),
+    db.collection('templates').createIndex({ masterTemplateId: 1 }),
+    db.collection('templates').createIndex(
+      { modality: 1, bodyPart: 1, name: 1 },
+      { collation: { locale: 'en', strength: 2 } },
+    ),
   ]);
 }
 
