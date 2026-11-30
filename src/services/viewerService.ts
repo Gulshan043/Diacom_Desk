@@ -1,3 +1,4 @@
+import { captureViewportImage } from '@/lib/cornerstone/captureImage';
 import { fileIdForImageId, registeredImageId } from '@/lib/cornerstone/imageIds';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
 import { isDerivedTool } from '@/lib/cornerstone/derivedMeasurements';
@@ -267,6 +268,18 @@ function discardRedo(history: object): void {
 
 const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
 
+/**
+ * The image a pane shows, captured as for the clipboard: with its
+ * measurements, without the text overlay. Null when the pane shows no image
+ * or MPR is open (reformatted planes are not captured).
+ */
+export function capturePaneImage(pane?: number): Promise<Blob> | null {
+  if (isMprOpen()) return null;
+  const index = paneOrActive(pane);
+  const controller = controllers.get(index);
+  if (!controller || !isPaneReady(index)) return null;
+  return captureViewportImage(controller.element);
+}
 
 /** Copies the image a pane shows (with its measurements, without the text overlay) to the clipboard. */
 export function copyPaneImage(pane?: number): void {

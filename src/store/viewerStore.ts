@@ -5,6 +5,7 @@ import { DEFAULT_PRIMARY_TOOL, type PrimaryTool } from '@/lib/cornerstone/toolPl
 import { groupInstances } from '@/lib/dicom/groupInstances';
 import { mprEligibility } from '@/lib/dicom/mpr';
 import { SINGLE_LAYOUT, assignSeriesToPanes, clampLayout, paneCount, type GridLayout } from '@/lib/layout';
+import { REPORT_PANEL_MIN_WIDTH, loadReportPanelWidth } from '@/lib/report/panelWidth';
 import type { DicomInstance, DicomSeries, DicomStudy, Orientation } from '@/types/dicom';
 import type { IntakeBatchResult, IntakeIssue, IntakePhase } from '@/types/intake';
 
@@ -158,6 +159,15 @@ interface ViewerState {
   cineFps: number;
   isSeriesPanelOpen: boolean;
   isMetadataPanelOpen: boolean;
+  /** The report editor beside the image, for writing the open study's report. */
+  isReportPanelOpen: boolean;
+  /** The report panel's width as the user chose it, in CSS pixels (the layout may show it narrower). */
+  reportPanelWidth: number;
+  /**
+   * Report drafts (HTML) keyed by Study Instance UID. Kept for the session
+   * only, like the images: they hold patient details and are never stored.
+   */
+  reports: Record<string, string>;
   isImportReportOpen: boolean;
   /** The upload dialog: drop or choose files, folders and ZIP archives. */
   isUploadDialogOpen: boolean;
@@ -216,6 +226,11 @@ interface ViewerActions {
   toggleSeriesPanel: () => void;
   setMetadataPanelOpen: (open: boolean) => void;
   toggleMetadataPanel: () => void;
+  setReportPanelOpen: (open: boolean) => void;
+  toggleReportPanel: () => void;
+  setReportPanelWidth: (width: number) => void;
+  /** Keeps a study's report draft. */
+  saveReport: (studyInstanceUID: string, html: string) => void;
   setImportReportOpen: (open: boolean) => void;
   setUploadDialogOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
@@ -259,6 +274,7 @@ const emptyDataset = {
   issues: [],
   ignoredFileCount: 0,
   measurements: [],
+  reports: {},
   isImportReportOpen: false,
   isUploadDialogOpen: false,
   view: 'studies',
@@ -344,6 +360,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     isSeriesPanelOpen: true,
     // Closed by default so the image gets the width; the toolbar opens it.
     isMetadataPanelOpen: false,
+    isReportPanelOpen: false,
+    reportPanelWidth: loadReportPanelWidth(),
     activeTool: DEFAULT_PRIMARY_TOOL,
     engine: { status: 'idle' },
     error: null,
@@ -556,9 +574,30 @@ export const useViewerStore = create<ViewerStore>()((set) => {
 
     toggleSeriesPanel: () => set((state) => ({ isSeriesPanelOpen: !state.isSeriesPanelOpen })),
 
-    setMetadataPanelOpen: (open) => set({ isMetadataPanelOpen: open }),
+    // One panel at a time on the right (metadata or report), so the image keeps its width.
+    setMetadataPanelOpen: (open) => set(open ? { isMetadataPanelOpen: true, isReportPanelOpen: false } : { isMetadataPanelOpen: false }),
 
-    toggleMetadataPanel: () => set((state) => ({ isMetadataPanelOpen: !state.isMetadataPanelOpen })),
+    toggleMetadataPanel: () =>
+      set((state) =>
+        state.isMetadataPanelOpen ? { isMetadataPanelOpen: false } : { isMetadataPanelOpen: true, isReportPanelOpen: false },
+      ),
+
+    setReportPanelOpen: (open) => set(open ? { isReportPanelOpen: true, isMetadataPanelOpen: false } : { isReportPanelOpen: false }),
+
+    toggleReportPanel: () =>
+      set((state) =>
+        state.isReportPanelOpen ? { isReportPanelOpen: false } : { isReportPanelOpen: true, isMetadataPanelOpen: false },
+      ),
+
+    setReportPanelWidth: (width) => set({ reportPanelWidth: Math.max(REPORT_PANEL_MIN_WIDTH, Math.round(width)) }),
+
+    saveReport: (studyInstanceUID, html) =>
+      set((state) =>
+        // A study removed meanwhile (its editor saving as it closes) gets no draft back.
+        state.reports[studyInstanceUID] === html || !state.studies.some((s) => s.studyInstanceUID === studyInstanceUID)
+          ? {}
+          : { reports: { ...state.reports, [studyInstanceUID]: html } },
+      ),
 
     setImportReportOpen: (open) => set({ isImportReportOpen: open }),
     setUploadDialogOpen: (open) => set({ isUploadDialogOpen: open }),
@@ -589,8 +628,11 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         const instances = { ...state.instances };
         for (const id of removed) delete instances[id];
         const panes = state.panes.map((p) => (p.seriesUID && removedSeries.has(p.seriesUID) ? EMPTY_PANE : p));
+        const reports = { ...state.reports };
+        delete reports[studyInstanceUID];
         return {
           instances,
+          reports,
           instanceOrder: state.instanceOrder.filter((id) => !removed.has(id)),
           studies: state.studies.filter((s) => s !== study),
           measurements: state.measurements.filter((m) => !m.instanceId || !removed.has(m.instanceId)),
