@@ -2,8 +2,8 @@
 
 // The theme first, then the app's adjustments to it.
 import '@syncfusion/ej2-tailwind3-theme/styles/rich-text-editor/index.css';
+import '@/components/ui/syncfusion-theme.css';
 import './report-editor.css';
-import { registerLicense } from '@syncfusion/ej2-base';
 import {
   HtmlEditor,
   Image,
@@ -20,17 +20,16 @@ import {
   type ToolbarSettingsModel,
 } from '@syncfusion/ej2-react-richtexteditor';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { setUpSyncfusion } from '@/lib/syncfusion/setup';
 import { reportForStudy } from '@/services/reportService';
 import { useViewerStore } from '@/store/viewerStore';
 import { installEditorGuards } from './editorGuards';
 
 /*
- * Syncfusion Rich Text Editor. The key is inlined at build time (see
- * .env.example); without one the editor still works, under a license banner.
- * This module is only loaded in the browser, when the report is first opened.
+ * Syncfusion Rich Text Editor. This module is only loaded in the browser,
+ * when the report is first opened.
  */
-const LICENSE_KEY = process.env.NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY;
-if (LICENSE_KEY) registerLicense(LICENSE_KEY);
+setUpSyncfusion();
 // Before any editor is created: its document listeners are bound when it renders.
 installEditorGuards();
 

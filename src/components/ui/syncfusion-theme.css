@@ -1,0 +1,62 @@
+/*
+ * Syncfusion's Tailwind 3 theme (report and template editors) in DICOM
+ * Desk's colours. The theme's dark mode is switched on by the `e-dark-mode`
+ * class on <body> (layout.tsx), where the editors' popups and dialogs live
+ * too; these values replace its palette with the app's tokens (globals.css).
+ * Literal colours: Tailwind only emits the theme variables its own classes use.
+ * Imported by each editor after its theme.
+ */
+body.e-dark-mode {
+  --e-font-name: var(--font-inter), ui-sans-serif, system-ui;
+
+  --color-sf-content-bg-color: #13161a; /* panel */
+  --color-sf-content-bg-color-alt1: #1a1e22; /* raised */
+  --color-sf-content-bg-color-alt2: #21262b; /* hover */
+  --color-sf-content-bg-color-alt3: #23282d;
+  --color-sf-content-bg-color-hover: #1a1e22;
+  --color-sf-content-bg-color-pressed: #21262b;
+  --color-sf-content-bg-color-focus: #1a1e22;
+  --color-sf-content-bg-color-selected: #21262b;
+  --color-sf-content-bg-color-disabled: #13161a;
+
+  --color-sf-flyout-bg-color: #1a1e22;
+  --color-sf-flyout-bg-color-hover: #21262b;
+  --color-sf-flyout-bg-color-pressed: #21262b;
+  --color-sf-flyout-bg-color-focus: #21262b;
+  --color-sf-flyout-bg-color-selected: rgb(95 176 224 / 0.16);
+  --color-sf-flyout-bg-color-disabled: #1a1e22;
+  --color-sf-overlay-bg-color: rgb(0 0 0 / 0.65);
+
+  --color-sf-content-text-color: #e3e6e9; /* fg */
+  --color-sf-content-text-color-alt1: #e3e6e9;
+  --color-sf-content-text-color-alt2: #9aa2aa; /* fg-muted */
+  --color-sf-content-text-color-alt3: #9aa2aa;
+  --color-sf-content-text-color-alt4: #687079; /* fg-faint */
+  --color-sf-content-text-color-disabled: #687079;
+  --color-sf-placeholder-text-color: #687079;
+  --color-sf-icon-color: #9aa2aa;
+  --color-sf-icon-color-hover: #e3e6e9;
+  --color-sf-icon-color-pressed: #e3e6e9;
+
+  --color-sf-border-light: #23282d; /* line */
+  --color-sf-border: #30363c; /* line-strong */
+  --color-sf-border-hover: #687079;
+  --color-sf-border-focus: #5fb0e0;
+  --color-sf-border-selected: #5fb0e0;
+  --color-sf-flyout-border: #30363c;
+  --color-sf-dialog-border: #30363c;
+
+  --color-sf-primary: #5fb0e0; /* accent */
+  --color-sf-primary-text-color: #06131b; /* accent-ink */
+  --color-sf-primary-light: rgb(95 176 224 / 0.35);
+  --color-sf-primary-lighter: rgb(95 176 224 / 0.12);
+  --color-sf-primary-dark: #7fc2ea;
+  --color-sf-primary-darker: #4a9ccc;
+  --color-sf-primary-bg-color: #5fb0e0;
+  --color-sf-primary-border-color: #5fb0e0;
+  --color-sf-primary-text: #06131b;
+  --color-sf-primary-bg-color-hover: #7fc2ea;
+  --color-sf-primary-border-color-hover: #7fc2ea;
+  --color-sf-primary-text-hover: #06131b;
+  --color-sf-primary-bg-color-pressed: #4a9ccc;
+}

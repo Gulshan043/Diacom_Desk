@@ -12,6 +12,7 @@ import { MetadataPanel } from '@/components/metadata/MetadataPanel';
 import { REPORT_PANEL_WIDTH, REPORT_PANEL_WIDTH_VAR, ReportPanel } from '@/components/report/ReportPanel';
 import { SERIES_PANEL_WIDTH, SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
+import { TemplatesView } from '@/components/templates/TemplatesView';
 import { CineBar } from '@/components/viewer/CineBar';
 import { ViewerArea } from '@/components/viewer/ViewerArea';
 import { ViewerToolbar } from '@/components/viewer/ViewerToolbar';
@@ -105,15 +106,29 @@ function StudyListLayout() {
   );
 }
 
+/** The report templates page, under the study list's header. */
+function TemplatesLayout() {
+  return (
+    <>
+      <AppHeader />
+      <main className="relative flex min-h-0 flex-1 flex-col">
+        <TemplatesView />
+      </main>
+    </>
+  );
+}
+
 export function DicomDeskApp() {
   const isViewing = useViewerStore(selectIsViewing);
+  const isTemplates = useViewerStore((s) => s.view === 'templates');
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const isUploadDialogOpen = useViewerStore((s) => s.isUploadDialogOpen);
 
   // Files can also be dropped anywhere in the window; the upload dialog takes its own drops.
+  // Not on the templates page, where a dropped file would import studies out of sight.
   const isDragging = useWindowFileDrop(
     ({ files, roots, name }) => void importFiles(files, { roots, name }),
-    !isImporting && !isUploadDialogOpen,
+    !isImporting && !isUploadDialogOpen && !isTemplates,
   );
 
   useEffect(() => {
@@ -131,7 +146,7 @@ export function DicomDeskApp() {
 
   return (
     <div className="flex h-dvh flex-col">
-      {isViewing ? <ViewerLayout /> : <StudyListLayout />}
+      {isTemplates ? <TemplatesLayout /> : isViewing ? <ViewerLayout /> : <StudyListLayout />}
       <ImportReportDialog />
       <UploadDialog />
       <AnnotationTextDialog />

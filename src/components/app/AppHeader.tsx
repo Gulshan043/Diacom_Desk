@@ -1,8 +1,8 @@
 'use client';
 
-import { FileText, X } from 'lucide-react';
+import { FileText, LayoutTemplate, X } from 'lucide-react';
 import { AccountMenu } from '@/components/auth/AccountMenu';
-import { IconButton } from '@/components/ui/Button';
+import { Button, IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { clearDataset } from '@/services/intakeService';
 import { useViewerStore } from '@/store/viewerStore';
@@ -33,8 +33,26 @@ function ImportReportButton() {
   );
 }
 
+/** Opens the report templates page; pressed while it is shown. */
+function TemplatesButton() {
+  const isOpen = useViewerStore((s) => s.view === 'templates');
+  const showTemplates = useViewerStore((s) => s.showTemplates);
+  return (
+    <Button
+      variant="ghost"
+      icon={LayoutTemplate}
+      aria-pressed={isOpen}
+      title="Report templates"
+      className={cn(isOpen && 'bg-accent-soft text-accent hover:bg-accent-soft hover:text-accent')}
+      onClick={showTemplates}
+    >
+      <span className="max-sm:sr-only">Templates</span>
+    </Button>
+  );
+}
+
 /**
- * Header of the study list. The viewer has no header: its logo sits at the
+ * Header of the study list and the templates page. The viewer has no header: its logo sits at the
  * top of the series column and its actions are in the toolbar.
  */
 export function AppHeader() {
@@ -53,6 +71,7 @@ export function AppHeader() {
             <IconButton icon={X} label="Close all images" className="max-sm:size-7" disabled={isImporting} onClick={clearDataset} />
           </>
         )}
+        <TemplatesButton />
         <span aria-hidden className="mx-1 h-5 w-px bg-line max-sm:hidden" />
         <AccountMenu />
       </div>

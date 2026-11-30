@@ -52,7 +52,8 @@ export type ViewportState =
   | { status: 'error'; message: string; action?: SourceAction };
 
 /** The study list (home) or the viewer for the open study. */
-export type AppView = 'studies' | 'viewer';
+/** The study list, the viewer, or the report templates page. */
+export type AppView = 'studies' | 'viewer' | 'templates';
 
 /** A measurement plus the instance it was drawn on (null if not loaded here). */
 export interface ImageMeasurement extends Measurement {
@@ -190,6 +191,8 @@ interface ViewerActions {
   /** Opens a loaded study in the viewer, its series spread over the panes (unless it is already shown). */
   openStudy: (studyInstanceUID: string) => void;
   showStudyList: () => void;
+  /** Shows the report templates page (the open studies stay loaded). */
+  showTemplates: () => void;
   /** Shows a series in a pane (the active one by default) and makes that pane active. */
   selectSeries: (seriesInstanceUID: string, pane?: number) => void;
   /** Shows a specific instance: in the pane already showing its series, or the active one. */
@@ -417,6 +420,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
 
     showStudyList: () => set({ view: 'studies', isImportReportOpen: false, mpr: null, isCineOpen: false, isCinePlaying: false }),
 
+    showTemplates: () => set({ view: 'templates', isImportReportOpen: false, mpr: null, isCineOpen: false, isCinePlaying: false }),
+
     abortIntake: () => set({ intake: idleIntake }),
 
     selectSeries: (seriesInstanceUID, pane) =>
@@ -639,7 +644,7 @@ export const useViewerStore = create<ViewerStore>()((set) => {
           ...project(panes, state.activePane),
           ...(state.mpr && removedSeries.has(state.mpr.seriesUID) && { mpr: null }),
           // With nothing left on screen, the viewer has nothing to show.
-          ...(panes.every((p) => p.seriesUID === null) && { view: 'studies' as const }),
+          ...(state.view === 'viewer' && panes.every((p) => p.seriesUID === null) && { view: 'studies' as const }),
         };
       }),
   };

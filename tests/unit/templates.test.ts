@@ -6,9 +6,20 @@ import {
   readTemplateInput,
   validateTemplate,
   type TemplateInput,
+  type TemplateSummary,
 } from '@/lib/templates/template';
+import {
+  NEW_TEMPLATE_VALUES,
+  copyValues,
+  formValues,
+  sameValues,
+  toTemplateInput,
+  validateTemplateForm,
+} from '@/lib/templates/templateForm';
+import { NO_TEMPLATE_FILTERS, filterTemplates, type TemplateFilters } from '@/lib/templates/templateList';
 
 const MASTER_ID = '0123456789abcdef01234567';
+const SFDT_DOC = '{"sections":[]}';
 
 const valid = (overrides: Partial<TemplateInput> = {}): TemplateInput => ({
   type: 'Report',
@@ -102,5 +113,75 @@ describe('template input', () => {
     expect(isSfdt('[]')).toBe(false);
     expect(isSfdt('not json')).toBe(false);
     expect(modalityLabel('MR')).toBe('MR - Magnetic Resonance');
+  });
+});
+
+describe('template form values', () => {
+  const summary = (overrides: Partial<TemplateSummary> = {}): TemplateSummary => ({
+    id: 'a'.repeat(24),
+    type: 'Report',
+    doctorId: null,
+    doctorName: null,
+    modality: 'MR',
+    bodyPart: 'abdomen',
+    masterTemplateId: MASTER_ID,
+    masterTemplateName: 'RadPICSAI Master Template',
+    name: 'abdomen',
+    title: 'MRI REPORT - ABDOMEN & PELVIS WITH MRCP',
+    summary: '',
+    subject: '',
+    active: true,
+    isGeneric: true,
+    isInstitute: false,
+    createdBy: 'b'.repeat(24),
+    canEdit: true,
+    canDelete: true,
+    version: 3,
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    ...overrides,
+  });
+
+  it('starts a new template as an active report template with nothing chosen', () => {
+    expect(NEW_TEMPLATE_VALUES).toMatchObject({ type: 'Report', modality: '', masterTemplateId: null, active: true });
+    expect(validateTemplateForm(NEW_TEMPLATE_VALUES)).toEqual({
+      modality: 'Choose the modality.',
+      bodyPart: 'Enter the body part.',
+      name: 'Enter the template name.',
+      masterTemplateId: 'Choose the master template.',
+    });
+  });
+
+  it('turns form values into the API input: trimmed, and a master names no master', () => {
+    const values = { ...formValues(summary()), name: '  abdomen  ', bodyPart: ' abdomen ' };
+    expect(toTemplateInput(values, SFDT_DOC)).toMatchObject({ name: 'abdomen', bodyPart: 'abdomen', content: SFDT_DOC });
+    expect(toTemplateInput({ ...values, type: 'Master' }, '').masterTemplateId).toBeNull();
+    expect(validateTemplateForm(formValues(summary()))).toEqual({});
+  });
+
+  it('compares values, and copies a template as a private one with a new name', () => {
+    const values = formValues(summary());
+    expect(sameValues(values, { ...values })).toBe(true);
+    expect(sameValues(values, { ...values, title: 'Other' })).toBe(false);
+    expect(copyValues(summary())).toMatchObject({ name: 'abdomen (copy)', isGeneric: false, masterTemplateId: MASTER_ID });
+    expect(copyValues(summary({ name: 'x'.repeat(120) })).name).toHaveLength(120);
+  });
+
+  it('filters the list by type, modality, status and every search word', () => {
+    const list = [
+      summary({ id: '1', name: 'MRI Abdomen', bodyPart: 'abdomen' }),
+      summary({ id: '2', name: 'CT Chest', modality: 'CT', bodyPart: 'chest', title: 'CT THORAX', active: false }),
+      summary({ id: '3', name: 'Letterhead', type: 'Master', masterTemplateId: null, masterTemplateName: null }),
+    ];
+    const ids = (filters: Partial<TemplateFilters>) =>
+      filterTemplates(list, { ...NO_TEMPLATE_FILTERS, ...filters }).map((t) => t.id);
+    expect(ids({})).toEqual(['1', '2', '3']);
+    expect(ids({ type: 'Master' })).toEqual(['3']);
+    expect(ids({ modality: 'CT' })).toEqual(['2']);
+    expect(ids({ status: 'inactive' })).toEqual(['2']);
+    // Words in any order and case, across name, body part, title and master.
+    expect(ids({ search: 'thorax ct' })).toEqual(['2']);
+    expect(ids({ search: 'radpicsai ABDOMEN' })).toEqual(['1']);
+    expect(ids({ search: 'knee' })).toEqual([]);
   });
 });
