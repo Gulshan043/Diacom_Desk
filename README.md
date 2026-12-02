@@ -182,7 +182,7 @@ npm run dev       # http://localhost:3000
 
 `.env.local` holds the MongoDB connection string (`MONGODB_URI`) and database name (`MONGODB_DB`, default `medlens`). It is git-ignored: never commit it. Without it the viewer works, but signing in and registering report that accounts are unavailable.
 
-It also holds the Syncfusion license key for the report and template editor (Document Editor), `NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY`. The key must cover the Document Editor (Document SDK or Essential Studio; an RTE-only key does not). It is inlined into the browser bundle when the app is built, so restart `npm run dev` or rebuild after changing it. Without a valid key the editor still works, but Syncfusion shows a license banner across the top of the window. Syncfusion's usage telemetry is turned off (`src/lib/syncfusion/setup.ts`). The editor runs without Syncfusion's document server, so it cannot open .docx files, and text pasted from other applications loses its formatting. The editor's theme (`@syncfusion/ej2-tailwind3-theme`) imports the Inter font from Google Fonts; a small PostCSS plugin (`scripts/postcss-drop-remote-imports.cjs`) removes that import at build time, so the app still loads nothing from other origins.
+It also holds the Syncfusion license key for the report and template editor (Document Editor), `NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY`. The key must cover the Document Editor (Document SDK or Essential Studio; an RTE-only key does not). It is inlined into the browser bundle when the app is built, so restart `npm run dev` or rebuild after changing it. Without a valid key the editor still works, but Syncfusion shows a license banner across the top of the window. Syncfusion's usage telemetry is turned off (`src/lib/syncfusion/setup.ts`). The editor itself runs without Syncfusion's document server, so text pasted from other applications loses its formatting. The editor's theme (`@syncfusion/ej2-tailwind3-theme`) imports the Inter font from Google Fonts; a small PostCSS plugin (`scripts/postcss-drop-remote-imports.cjs`) removes that import at build time, so the app still loads nothing from other origins.
 
 Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
@@ -196,6 +196,14 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 | `npm run test:e2e` | Production build, then browser workflow tests (Playwright) against a throwaway in-memory MongoDB, never the real one |
 | `npm run screenshots` | Production build, then recapture `docs/screenshots` |
 | `npm run samples` | Regenerate the synthetic sample data in `sample-data/synthetic` |
+
+Importing Word files (.docx, .doc) into a template needs Syncfusion's Word Processor server, a Docker container that converts them for the editor. Start it with the license key from `.env.local`, and point the app at it with `WORD_SERVER_URL` (already in `.env.example`):
+
+```bash
+docker compose --env-file .env.local up -d word-processor   # listens on 127.0.0.1:6002
+```
+
+Only the app's server calls it (`POST /api/documents/import`); browsers never do. Without it, Import still takes .sfdt and .txt files, and a Word file gets "Word import is unavailable right now".
 
 ### Sample data
 

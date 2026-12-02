@@ -127,7 +127,24 @@ test.describe('Report templates', () => {
     // A field from the menu, filled with the study's value when a report starts from the template.
     await page.getByLabel('Insert field into Header Body').selectOption({ label: 'Patient name' });
     await page.getByRole('tab', { name: 'Footer Body' }).click();
+    // A Word file goes to the server to be converted (Syncfusion's Word Processor server, not run here: answered by the test).
+    let sentWordFile = '';
+    await page.route('**/api/documents/import', async (route) => {
+      sentWordFile = route.request().postData() ?? '';
+      await route.fulfill({
+        json: { sfdt: JSON.stringify({ sections: [{ blocks: [{ inlines: [{ text: 'Footer from Word' }] }], headersFooters: {} }] }) },
+      });
+    });
+    const wordChooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import into Footer Body' }).click();
+    await (await wordChooser).setFiles({ name: 'letterhead.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK word') });
+    await page.getByRole('dialog', { name: 'Replace the Footer Body?' }).getByRole('button', { name: 'Replace' }).click();
+    await expect(toast(page, 'Imported letterhead.docx into Footer Body.')).toBeVisible();
+    expect(sentWordFile).toContain('filename="letterhead.docx"');
     await editorCanvas(page, 'Footer Body').click({ position: { x: 300, y: 120 } });
+    // After the imported text, in a paragraph of its own.
+    await page.keyboard.press('Control+End');
+    await page.keyboard.press('Enter');
     await page.keyboard.type('Thank you for the referral.');
     await expect(page.getByText('Unsaved changes')).toBeVisible();
     await submit(page).click();
@@ -139,6 +156,7 @@ test.describe('Report templates', () => {
     expect(masterDocs.header).toContain('CITY IMAGING CENTRE');
     expect(masterDocs.header).toContain('{{PatientName}}');
     expect(masterDocs.footer).toContain('Thank you for the referral.');
+    expect(masterDocs.footer).toContain('Footer from Word');
 
     // A report template on it: its own text; reports get the master's header and footer.
     await page.getByRole('button', { name: 'All templates' }).click();

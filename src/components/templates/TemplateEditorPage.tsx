@@ -51,13 +51,14 @@ import {
   // fetchDoctors, type Doctor: for the Doctor Name field, hidden for now.
   fetchTemplate,
   fetchTemplates,
+  importWordFile,
   saveTemplate,
 } from '@/services/templateService';
 import { useViewerStore } from '@/store/viewerStore';
 import { EditorStatus } from '@/components/document/EditorStatus';
 import type { WordEditorApi } from '@/components/document/WordEditor';
 import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
-import { IMPORT_ACCEPT, readImportedDocument } from '@/lib/templates/importDocument';
+import { IMPORT_ACCEPT, checkImportFile, importKind, readImportedDocument } from '@/lib/templates/importDocument';
 import { PanelResizeHandle, TEMPLATE_PANEL_WIDTH_VAR, loadPanelWidth } from './PanelResizeHandle';
 import { CheckTile, SegmentField, SelectField, StatusField, TextField } from './TemplateFields';
 
@@ -126,20 +127,26 @@ function InsertField({ label, onInsert }: { label: string; onInsert: (token: str
   );
 }
 
-/** Picks a .sfdt or .txt file to replace a document with (see importDocument.ts). */
-function ImportButton({ label, onFile }: { label: string; onFile: (file: File) => void }) {
+/** Picks a Word (.docx, .doc), .sfdt or .txt file to replace a document with (see importDocument.ts). */
+function ImportButton({ label, busy, onFile }: { label: string; busy: boolean; onFile: (file: File) => void }) {
   const input = useRef<HTMLInputElement>(null);
   return (
     <>
       <button
         type="button"
         aria-label={label}
-        title="Replace this document with a .sfdt (exported from the editor) or .txt file"
+        title="Replace this document with a Word (.docx, .doc), .sfdt (exported from the editor) or .txt file"
         onClick={() => input.current?.click()}
-        className="flex h-7 items-center gap-1.5 rounded-md border border-line-strong bg-sunken px-2 text-xs text-fg-muted hover:border-fg-faint/50 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        className="flex h-7 items-center gap-1.5 rounded-md border border-line-strong bg-sunken px-2 text-xs text-fg-muted enabled:hover:border-fg-faint/50 enabled:hover:text-fg focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-70"
       >
-        <Upload aria-hidden className="size-3.5 shrink-0" />
-        <span className="whitespace-nowrap @max-[44rem]/editor:sr-only">Import</span>
+        {busy ? (
+          <LoaderCircle aria-hidden className="size-3.5 shrink-0 animate-spin" />
+        ) : (
+          <Upload aria-hidden className="size-3.5 shrink-0" />
+        )}
+        <span className="whitespace-nowrap @max-[44rem]/editor:sr-only">{busy ? 'Importing…' : 'Import'}</span>
       </button>
       <input
         ref={input}
@@ -193,6 +200,8 @@ export function TemplateEditorPage({
   const [confirm, setConfirm] = useState<Confirm>(null);
   /** An imported file waiting for the user to agree to replace the document with it. */
   const [pendingImport, setPendingImport] = useState<{ name: DocumentName; fileName: string; sfdt: string } | null>(null);
+  /** The document a Word file is being converted for, on the server. */
+  const [importing, setImporting] = useState<DocumentName | null>(null);
   /** The settings panel folded to a strip, for a wider editor. */
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   /** A master's document in the editor: its header or its footer. */
@@ -502,9 +511,24 @@ export function TemplateEditorPage({
     showToast(`Imported ${fileName} into ${DOCUMENT_INFO[name].title}.`);
   };
 
-  /** A file picked to import into a document: checked, then (when the document has anything to lose) confirmed. */
+  /** The SFDT of a file picked to import, or why it cannot be imported: Word files are converted on the server. */
+  const readImport = async (file: File): Promise<{ ok: true; sfdt: string } | { ok: false; error: string }> => {
+    const refused = checkImportFile(file.name, file.size);
+    if (refused) return { ok: false, error: refused };
+    if (importKind(file.name) !== 'word') return readImportedDocument(file.name, await file.text(), file.size);
+    const result = await importWordFile(file);
+    return result.ok ? { ok: true, sfdt: result.value } : { ok: false, error: result.message };
+  };
+
+  /** A file picked to import into a document: read, then (when the document has anything to lose) confirmed. */
   const importFile = async (name: DocumentName, file: File) => {
-    const result = readImportedDocument(file.name, await file.text(), file.size);
+    setImporting(name);
+    let result;
+    try {
+      result = await readImport(file);
+    } finally {
+      setImporting(null);
+    }
     if (!result.ok) {
       showToast(result.error);
       return;
@@ -518,7 +542,11 @@ export function TemplateEditorPage({
     <div className="flex min-w-0 items-center gap-3">
       {editing ? (
         <>
-          <ImportButton label={`Import into ${DOCUMENT_INFO[host].title}`} onFile={(file) => void importFile(host, file)} />
+          <ImportButton
+            label={`Import into ${DOCUMENT_INFO[host].title}`}
+            busy={importing === host}
+            onFile={(file) => void importFile(host, file)}
+          />
           <InsertField
             label={`Insert field into ${DOCUMENT_INFO[host].title}`}
             onInsert={(token) => editors[host].current?.insertText(token)}

@@ -7,7 +7,7 @@ import type {
 } from '@/lib/templates/template';
 
 /**
- * The report templates API (/api/templates, /api/doctors) for the browser.
+ * The report templates API (/api/templates, /api/doctors, /api/documents/import) for the browser.
  * Every call returns a result rather than throwing, with the server's
  * message (and field errors) when it refuses.
  */
@@ -29,15 +29,17 @@ export interface Doctor {
 
 const OFFLINE = { ok: false, status: 0, message: 'The server could not be reached. Check your connection.' } as const;
 
+/** `body`: sent as JSON, or as it is when it is a form (a file upload). */
 async function request<T>(path: string, init: { method?: string; body?: unknown }, pick: (body: unknown) => T): Promise<TemplateResult<T>> {
+  const form = init.body instanceof FormData ? init.body : null;
   let response: Response;
   try {
     response = await fetch(path, {
       method: init.method ?? 'GET',
       credentials: 'same-origin',
       cache: 'no-store',
-      headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      headers: init.body === undefined || form ? undefined : { 'Content-Type': 'application/json' },
+      body: form ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
     });
   } catch {
     return OFFLINE;
@@ -100,4 +102,11 @@ export function deleteTemplate(id: string): Promise<TemplateResult<null>> {
 
 export function fetchDoctors(): Promise<TemplateResult<Doctor[]>> {
   return request('/api/doctors', {}, (body) => (body as { doctors: Doctor[] }).doctors);
+}
+
+/** A Word file (.doc, .docx) converted to SFDT on the server, for Import. */
+export function importWordFile(file: File): Promise<TemplateResult<string>> {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  return request('/api/documents/import', { method: 'POST', body: form }, (body) => (body as { sfdt: string }).sfdt);
 }

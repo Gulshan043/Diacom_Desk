@@ -1,0 +1,16 @@
+# Services that run beside DICOM Desk.
+#
+# word-processor: Syncfusion's Word Processor server, which converts Word files
+# (.doc, .docx) to the Document Editor's format for a template's Import. Only
+# the app's server calls it (WORD_SERVER_URL in .env.local); it listens on this
+# machine only. Start it with the license key from .env.local:
+#
+#   docker compose --env-file .env.local up -d word-processor
+services:
+  word-processor:
+    image: syncfusion/word-processor-server:latest
+    restart: unless-stopped
+    environment:
+      SYNCFUSION_LICENSE_KEY: ${NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY:-}
+    ports:
+      - '127.0.0.1:6002:80'
