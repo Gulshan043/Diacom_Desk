@@ -2,30 +2,20 @@
 
 import {
   ArrowLeft,
-  BookOpen,
   Braces,
-  Building2,
   ChevronUp,
-  ClipboardList,
   Copy,
   Eraser,
-  FileStack,
   FileText,
-  Globe,
-  Heading,
   LoaderCircle,
-  Mail,
   PanelLeftClose,
   PanelLeftOpen,
   Pencil,
   Plus,
   RotateCcw,
   Save,
-  ScanLine,
-  Stethoscope,
   Tag,
   Trash2,
-  UserRound,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -57,18 +47,17 @@ import {
 import {
   createTemplate,
   deleteTemplate,
-  fetchDoctors,
+  // fetchDoctors, type Doctor: for the Doctor Name field, hidden for now.
   fetchTemplate,
   fetchTemplates,
   saveTemplate,
-  type Doctor,
 } from '@/services/templateService';
 import { useViewerStore } from '@/store/viewerStore';
 import { EditorStatus } from '@/components/document/EditorStatus';
 import type { WordEditorApi } from '@/components/document/WordEditor';
 import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
 import { PanelResizeHandle, TEMPLATE_PANEL_WIDTH_VAR, loadPanelWidth } from './PanelResizeHandle';
-import { CheckTile, SelectField, StatusField, TextField } from './TemplateFields';
+import { CheckTile, SegmentField, SelectField, StatusField, TextField } from './TemplateFields';
 
 // The editor is a large library: it loads the first time a template is opened, in the browser only.
 const WordEditor = dynamic(() => import('@/components/document/WordEditor').then((m) => m.WordEditor), {
@@ -165,7 +154,8 @@ export function TemplateEditorPage({
   const [docs, setDocs] = useState<Documents>({ ...NO_DOCUMENTS, key: 0 });
   const [docDirty, setDocDirty] = useState(false);
   const [masters, setMasters] = useState<TemplateSummary[]>([]);
-  const [doctors, setDoctors] = useState<Doctor[]>([]);
+  // For the Doctor Name field, hidden for now.
+  // const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [confirm, setConfirm] = useState<Confirm>(null);
   /** The settings panel folded to a strip, for a wider editor. */
   const [panelCollapsed, setPanelCollapsed] = useState(false);
@@ -222,9 +212,10 @@ export function TemplateEditorPage({
     void fetchTemplates({ type: 'Master' }).then((result) => {
       if (result.ok) setMasters(result.value);
     });
-    void fetchDoctors().then((result) => {
-      if (result.ok) setDoctors(result.value);
-    });
+    // For the Doctor Name field, hidden for now.
+    // void fetchDoctors().then((result) => {
+    //   if (result.ok) setDoctors(result.value);
+    // });
     if (target.kind === 'open') {
       void fetchTemplate(target.id).then((result) => {
         if (result.ok) showTemplate(result.value);
@@ -363,10 +354,11 @@ export function TemplateEditorPage({
   if (values.masterTemplateId && !masterOptions.some((o) => o.value === values.masterTemplateId)) {
     masterOptions.push({ value: values.masterTemplateId, label: template?.masterTemplateName ?? 'Unknown master' });
   }
-  const doctorOptions = doctors.map((d) => ({ value: d.id, label: d.name }));
-  if (values.doctorId && !doctorOptions.some((o) => o.value === values.doctorId)) {
-    doctorOptions.push({ value: values.doctorId, label: template?.doctorName ?? 'Unknown doctor' });
-  }
+  // The Doctor Name field is hidden for now (see the form).
+  // const doctorOptions = doctors.map((d) => ({ value: d.id, label: d.name }));
+  // if (values.doctorId && !doctorOptions.some((o) => o.value === values.doctorId)) {
+  //   doctorOptions.push({ value: values.doctorId, label: template?.doctorName ?? 'Unknown doctor' });
+  // }
 
   const formTitle = isNew ? 'Add Template' : editing ? 'Edit Template' : 'Template';
   // Submit and Clear are at the bottom; the card's header has what applies to a saved template.
@@ -613,19 +605,20 @@ export function TemplateEditorPage({
                   if (editing) void save();
                 }}
               >
-                <SelectField
+                <SegmentField
                   label="Template Type"
-                  icon={FileStack}
                   required
                   value={values.type}
-                  onValue={(value) => chooseType(value as TemplateType)}
+                  onValue={chooseType}
                   options={TYPE_OPTIONS}
                   disabled={disabled}
                   error={errors.type}
                 />
+                {/*
+                  Doctor Name: hidden until we decide what a template's doctor is for.
+                  A template that has one keeps it when saved (values.doctorId is unchanged).
                 <SelectField
                   label="Doctor Name"
-                  icon={Stethoscope}
                   value={values.doctorId ?? ''}
                   onValue={(value) => set('doctorId', value || null)}
                   options={doctorOptions}
@@ -633,9 +626,9 @@ export function TemplateEditorPage({
                   disabled={disabled}
                   error={errors.doctorId}
                 />
+                */}
                 <TextField
                   label="Template Name"
-                  icon={FileText}
                   required
                   value={values.name}
                   onValue={(value) => set('name', value)}
@@ -649,7 +642,6 @@ export function TemplateEditorPage({
                   <>
                     <SelectField
                       label="Modality"
-                      icon={ScanLine}
                       required
                       value={values.modality}
                       onValue={(value) => set('modality', value as TemplateModality | '')}
@@ -660,7 +652,6 @@ export function TemplateEditorPage({
                     />
                     <TextField
                       label="Body Part"
-                      icon={UserRound}
                       required
                       value={values.bodyPart}
                       onValue={(value) => set('bodyPart', value)}
@@ -671,7 +662,6 @@ export function TemplateEditorPage({
                     />
                     <SelectField
                       label="Master Template"
-                      icon={BookOpen}
                       required
                       value={values.masterTemplateId ?? ''}
                       onValue={(value) => set('masterTemplateId', value || null)}
@@ -684,7 +674,6 @@ export function TemplateEditorPage({
                 )}
                 <TextField
                   label="Template Title"
-                  icon={Heading}
                   value={values.title}
                   onValue={(value) => set('title', value)}
                   placeholder="Enter Template Title"
@@ -694,7 +683,6 @@ export function TemplateEditorPage({
                 />
                 <TextField
                   label="Template Summary"
-                  icon={ClipboardList}
                   value={values.summary}
                   onValue={(value) => set('summary', value)}
                   placeholder="Enter Template Summary"
@@ -704,7 +692,6 @@ export function TemplateEditorPage({
                 />
                 <TextField
                   label="Template Subject"
-                  icon={Mail}
                   value={values.subject}
                   onValue={(value) => set('subject', value)}
                   placeholder="Enter Template Subject"
@@ -717,7 +704,6 @@ export function TemplateEditorPage({
                   <CheckTile
                     label="Is_Generic"
                     hint="Generic: every signed-in user can see and use this template (only you and its doctor can change it)."
-                    icon={Globe}
                     checked={values.isGeneric}
                     onChecked={(checked) => set('isGeneric', checked)}
                     disabled={disabled}
@@ -725,7 +711,6 @@ export function TemplateEditorPage({
                   <CheckTile
                     label="Is_Institute"
                     hint="Institute template. Saved with the template; it has no effect until institutes are set up."
-                    icon={Building2}
                     checked={values.isInstitute}
                     onChecked={(checked) => set('isInstitute', checked)}
                     disabled={disabled}

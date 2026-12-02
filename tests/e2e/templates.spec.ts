@@ -95,7 +95,7 @@ test.describe('Report templates', () => {
     await expect(page.getByText('Enter the template name.')).toBeVisible();
 
     // A master: no modality, body part or master; a Header Body and a Footer Body instead of content.
-    await page.getByLabel('Template Type').selectOption('Master');
+    await page.getByRole('radiogroup', { name: 'Template Type' }).getByRole('radio', { name: 'Master' }).click();
     await expect(page.getByLabel('Modality')).toHaveCount(0);
     await expect(page.getByLabel('Master Template')).toHaveCount(0);
     await expect(card(page, 'Template Content')).toHaveCount(0);
@@ -113,7 +113,7 @@ test.describe('Report templates', () => {
     await page.getByRole('button', { name: 'Clear', exact: true }).click();
     await page.getByRole('dialog', { name: 'Clear the template?' }).getByRole('button', { name: 'Clear' }).click();
     await expect(page.getByLabel('Template Name')).toHaveValue('');
-    await expect(page.getByLabel('Template Type')).toHaveValue('Master');
+    await expect(page.getByRole('radio', { name: 'Master' })).toBeChecked();
 
     await page.getByLabel('Template Name').fill('RadPICSAI Master Template');
     // One editor at a time, on the whole height: the header, then the footer on its tab.

@@ -1,10 +1,10 @@
 'use client';
 
-import { ChevronDown, type LucideIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { useId, useRef, type ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-/** The template form's controls: a label above, an icon cell at the left, the error below. */
+/** The template form's controls: a label above, the error below. */
 
 interface ShellProps {
   label: string;
@@ -46,17 +46,8 @@ const frame = (error: string | undefined, disabled: boolean | undefined) =>
     disabled ? 'opacity-70' : 'hover:border-fg-faint/50',
   );
 
-function IconCell({ icon: Icon }: { icon: LucideIcon }) {
-  return (
-    <span aria-hidden className="flex w-10 shrink-0 items-center justify-center border-r border-line bg-raised text-fg-faint">
-      <Icon className="size-4" strokeWidth={1.6} />
-    </span>
-  );
-}
-
 interface TextFieldProps {
   label: string;
-  icon: LucideIcon;
   value: string;
   onValue: (value: string) => void;
   placeholder?: string;
@@ -67,12 +58,11 @@ interface TextFieldProps {
   className?: string;
 }
 
-export function TextField({ label, icon, value, onValue, placeholder, required, disabled, error, maxLength, className }: TextFieldProps) {
+export function TextField({ label, value, onValue, placeholder, required, disabled, error, maxLength, className }: TextFieldProps) {
   return (
     <FieldShell label={label} required={required} error={error} className={className}>
       {(ids) => (
         <div className={frame(error, disabled)}>
-          <IconCell icon={icon} />
           <input
             id={ids.input}
             value={value}
@@ -98,7 +88,6 @@ export interface SelectOption {
 
 interface SelectFieldProps {
   label: string;
-  icon: LucideIcon;
   value: string;
   onValue: (value: string) => void;
   options: readonly SelectOption[];
@@ -110,12 +99,11 @@ interface SelectFieldProps {
   className?: string;
 }
 
-export function SelectField({ label, icon, value, onValue, options, placeholder, required, disabled, error, className }: SelectFieldProps) {
+export function SelectField({ label, value, onValue, options, placeholder, required, disabled, error, className }: SelectFieldProps) {
   return (
     <FieldShell label={label} required={required} error={error} className={className}>
       {(ids) => (
         <div className={cn(frame(error, disabled), 'relative')}>
-          <IconCell icon={icon} />
           <select
             id={ids.input}
             value={value}
@@ -147,7 +135,116 @@ export function SelectField({ label, icon, value, onValue, options, placeholder,
   );
 }
 
-/** Active / In-Active, as a two-way switch. */
+/**
+ * A choice of a few, side by side (radio buttons): the chosen one is marked by
+ * a thumb that slides to it. Arrow keys move the choice, as in any radio group.
+ */
+export function SegmentField<T extends string | boolean>({
+  label,
+  value,
+  onValue,
+  options,
+  required,
+  disabled,
+  error,
+  className,
+}: {
+  label: string;
+  value: T;
+  onValue: (value: T) => void;
+  options: readonly { value: T; label: string }[];
+  required?: boolean;
+  disabled?: boolean;
+  error?: string;
+  className?: string;
+}) {
+  const labelId = useId();
+  const errorId = useId();
+  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
+  const chosen = options.findIndex((option) => option.value === value);
+  const choose = (index: number) => {
+    const next = (index + options.length) % options.length;
+    const option = options[next];
+    if (!option) return;
+    onValue(option.value);
+    buttons.current[next]?.focus();
+  };
+  return (
+    <div className={cn('min-w-0', className)}>
+      <span id={labelId} className="mb-1.5 block text-xs font-medium text-fg-muted">
+        {label}
+        {required && (
+          <span aria-hidden className="text-danger">
+            {' '}
+            *
+          </span>
+        )}
+      </span>
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        aria-describedby={error ? errorId : undefined}
+        aria-disabled={disabled || undefined}
+        className={cn(
+          'relative flex h-10 rounded-lg border bg-sunken p-1',
+          error ? 'border-danger/70' : 'border-line-strong',
+          disabled && 'opacity-70',
+        )}
+      >
+        {chosen >= 0 && (
+          <span
+            aria-hidden
+            className="absolute inset-y-1 left-1 rounded-md bg-accent shadow-sm transition-transform duration-200 ease-out motion-reduce:transition-none"
+            style={{ width: `calc((100% - 0.5rem) / ${options.length})`, transform: `translateX(${chosen * 100}%)` }}
+          />
+        )}
+        {options.map((option, index) => {
+          const checked = index === chosen;
+          return (
+            <button
+              key={String(option.value)}
+              ref={(element) => {
+                buttons.current[index] = element;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              // One stop in the tab order: the chosen option (the first when none is).
+              tabIndex={checked || (chosen < 0 && index === 0) ? 0 : -1}
+              disabled={disabled}
+              onClick={() => onValue(option.value)}
+              onKeyDown={(event) => {
+                const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+                if (step === undefined) return;
+                event.preventDefault();
+                choose(index + step);
+              }}
+              className={cn(
+                'relative z-10 flex-1 truncate rounded-md px-2 text-xs font-semibold transition-colors duration-200',
+                'focus-visible:outline-2 focus-visible:outline-accent',
+                checked ? 'text-accent-ink' : 'text-fg-muted enabled:hover:text-fg',
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      {error && (
+        <p id={errorId} className="mt-1 text-xs text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const STATUS_OPTIONS = [
+  { value: true, label: 'Active' },
+  { value: false, label: 'In-Active' },
+] as const;
+
+/** Active / In-Active. */
 export function StatusField({
   value,
   onValue,
@@ -157,55 +254,19 @@ export function StatusField({
   onValue: (active: boolean) => void;
   disabled?: boolean;
 }) {
-  const labelId = useId();
-  const option = (active: boolean, text: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={value === active}
-      disabled={disabled}
-      onClick={() => onValue(active)}
-      className={cn(
-        'flex-1 rounded-md text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-accent',
-        value === active ? 'bg-accent text-accent-ink' : 'text-fg-muted enabled:hover:text-fg',
-      )}
-    >
-      {text}
-    </button>
-  );
-  return (
-    <div className="min-w-0">
-      <span id={labelId} className="mb-1.5 block text-xs font-medium text-fg-muted">
-        Status
-        <span aria-hidden className="text-danger">
-          {' '}
-          *
-        </span>
-      </span>
-      <div
-        role="radiogroup"
-        aria-labelledby={labelId}
-        className={cn('flex h-10 gap-1 rounded-lg border border-line-strong bg-sunken p-1', disabled && 'opacity-70')}
-      >
-        {option(true, 'Active')}
-        {option(false, 'In-Active')}
-      </div>
-    </div>
-  );
+  return <SegmentField label="Status" required value={value} onValue={onValue} options={STATUS_OPTIONS} disabled={disabled} />;
 }
 
 /** A tick box in a tile: Is_Generic, Is_Institute. */
 export function CheckTile({
   label,
   hint,
-  icon: Icon,
   checked,
   onChecked,
   disabled,
 }: {
   label: string;
   hint: string;
-  icon: LucideIcon;
   checked: boolean;
   onChecked: (checked: boolean) => void;
   disabled?: boolean;
@@ -225,7 +286,6 @@ export function CheckTile({
         onChange={(event) => onChecked(event.target.checked)}
         className="size-4 accent-[var(--color-accent)]"
       />
-      <Icon aria-hidden className="size-4 text-fg-faint" strokeWidth={1.6} />
       <span className="truncate">{label}</span>
     </label>
   );
