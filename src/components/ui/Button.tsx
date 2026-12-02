@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
 import { cn } from '@/lib/cn';
 
-type Variant = 'primary' | 'secondary' | 'ghost';
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type Size = 'sm' | 'md';
 
 const base =
@@ -14,6 +14,7 @@ const variants: Record<Variant, string> = {
   primary: 'bg-accent text-accent-ink hover:bg-accent-strong',
   secondary: 'border border-line-strong bg-raised text-fg hover:border-fg-faint/60 hover:bg-hover',
   ghost: 'text-fg-muted hover:bg-raised hover:text-fg',
+  danger: 'bg-danger text-black hover:bg-danger/85',
 };
 
 const sizes: Record<Size, string> = {

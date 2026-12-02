@@ -6,12 +6,55 @@
 /* The surrounding card or panel draws the frame. */
 .word-editor .e-documenteditorcontainer {
   border: 0;
+  /* Sized by the page's layout (the theme's 320px minimum overflows short panels). */
+  min-height: 0;
 }
 
 /* Tools left out of the ribbon (ribbon.ts). */
 .word-editor .e-ribbon .word-editor-hidden,
 .word-editor .e-ribbon .e-ribbon-group:not(:has(.e-ribbon-item:not(.word-editor-hidden))) {
   display: none !important;
+}
+
+/*
+ * The page's own controls at the right end of the ribbon's tab line (38px,
+ * the theme's tab header), never over the tabs themselves (about 270px).
+ */
+.word-editor .word-editor-ribbon-end {
+  position: absolute;
+  top: 0;
+  right: 6px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 38px;
+  max-width: calc(100% - 280px - var(--word-editor-ribbon-start, 0px));
+}
+
+/* A title before File (a slot of ours; empty, it takes no room). */
+.word-editor .word-editor-ribbon-start {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  height: 38px;
+}
+
+.word-editor .word-editor-ribbon-start:empty {
+  display: none;
+}
+
+/* File and the tabs, moved right by the title's width (--word-editor-ribbon-start, set by WordEditor). */
+.word-editor .e-ribbon-tab > .e-ribbon-file-menu {
+  left: var(--word-editor-ribbon-start, 0px);
+}
+
+/* As specific as the theme's own rule (.e-ribbon.e-rbn:not(.e-rtl) .e-tab-header), and later. */
+.word-editor .e-ribbon.e-rbn:not(.e-rtl) .e-ribbon-tab > .e-tab-header {
+  left: calc(var(--fileMenuWidth) + var(--word-editor-ribbon-start, 0px));
+  width: calc(100% - var(--fileMenuWidth) - var(--helpTemplateWidth) - var(--word-editor-ribbon-start, 0px)) !important;
 }
 
 /* The ribbon stays in its simplified (one row) layout: no button to switch or collapse it. */

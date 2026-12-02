@@ -142,10 +142,10 @@ function TemplateList({
                     </span>
                   </td>
                   <td className="px-3 py-2 text-fg-muted">{t.type}</td>
-                  <td className="px-3 py-2 text-fg-muted" title={TEMPLATE_MODALITIES[t.modality]}>
-                    {t.modality}
+                  <td className="px-3 py-2 text-fg-muted" title={t.modality ? TEMPLATE_MODALITIES[t.modality] : 'Every modality'}>
+                    {t.modality ?? '—'}
                   </td>
-                  <td className="px-3 py-2 text-fg-muted">{t.bodyPart}</td>
+                  <td className="px-3 py-2 text-fg-muted">{t.bodyPart || '—'}</td>
                   <td className="max-w-48 truncate px-3 py-2 text-fg-muted">{t.masterTemplateName ?? '—'}</td>
                   <td className="px-3 py-2 text-fg-muted">{t.doctorName ?? '—'}</td>
                   <td className="px-3 py-2">

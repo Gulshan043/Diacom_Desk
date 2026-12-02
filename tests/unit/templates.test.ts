@@ -35,6 +35,8 @@ const valid = (overrides: Partial<TemplateInput> = {}): TemplateInput => ({
   isGeneric: false,
   isInstitute: false,
   content: '{"sections":[]}',
+  header: '',
+  footer: '',
   ...overrides,
 });
 
@@ -68,14 +70,36 @@ describe('template input', () => {
       isInstitute: false,
       // The document is kept as sent.
       content: ' {"a":1} ',
+      // A report template has no header or footer of its own.
+      header: '',
+      footer: '',
     });
     expect(readTemplateInput(null).name).toBe('');
+  });
+
+  it('reads a master as a header and footer, for every modality and body part, on no master', () => {
+    expect(
+      readTemplateInput({
+        type: 'Master',
+        modality: 'MR',
+        bodyPart: 'abdomen',
+        masterTemplateId: MASTER_ID,
+        name: 'Letterhead',
+        content: SFDT_DOC,
+        header: '{"h":1}',
+        footer: '{"f":1}',
+      }),
+    ).toMatchObject({ modality: null, bodyPart: '', masterTemplateId: null, content: '', header: '{"h":1}', footer: '{"f":1}' });
   });
 
   it('accepts a complete report template and a master without a master', () => {
     expect(validateTemplate(valid())).toEqual({});
     expect(validateTemplate(valid({ type: 'Master', masterTemplateId: null }))).toEqual({});
     expect(validateTemplate(valid({ content: '' }))).toEqual({});
+    // A master needs no modality or body part.
+    expect(
+      validateTemplate(valid({ type: 'Master', modality: null, bodyPart: '', masterTemplateId: null, content: '', header: SFDT_DOC })),
+    ).toEqual({});
   });
 
   it('reports each required field', () => {
@@ -104,8 +128,12 @@ describe('template input', () => {
       'Use at most 120 characters.',
     );
     expect(validateTemplate(valid({ content: '<p>html</p>' })).content).toMatch(/not a Document Editor document/);
+    expect(validateTemplate(valid({ footer: '<p>html</p>' })).content).toMatch(/not a Document Editor document/);
     const huge = `{"t":"${'x'.repeat(TEMPLATE_LIMITS.contentBytes)}"}`;
     expect(validateTemplate(valid({ content: huge })).content).toMatch(/too large/);
+    // The limit is for the documents together.
+    const half = `{"t":"${'x'.repeat(TEMPLATE_LIMITS.contentBytes / 2)}"}`;
+    expect(validateTemplate(valid({ header: half, footer: half })).content).toMatch(/too large/);
   });
 
   it('recognises SFDT as a JSON object, and labels modalities', () => {
@@ -152,11 +180,28 @@ describe('template form values', () => {
     });
   });
 
-  it('turns form values into the API input: trimmed, and a master names no master', () => {
+  it('turns form values into the API input: trimmed; a master has a header and footer, and no modality, body part or master', () => {
     const values = { ...formValues(summary()), name: '  abdomen  ', bodyPart: ' abdomen ' };
-    expect(toTemplateInput(values, SFDT_DOC)).toMatchObject({ name: 'abdomen', bodyPart: 'abdomen', content: SFDT_DOC });
-    expect(toTemplateInput({ ...values, type: 'Master' }, '').masterTemplateId).toBeNull();
+    const documents = { content: SFDT_DOC, header: '{"h":1}', footer: '{"f":1}' };
+    expect(toTemplateInput(values, documents)).toMatchObject({
+      name: 'abdomen',
+      bodyPart: 'abdomen',
+      content: SFDT_DOC,
+      header: '',
+      footer: '',
+    });
+    expect(toTemplateInput({ ...values, type: 'Master' }, documents)).toMatchObject({
+      modality: null,
+      bodyPart: '',
+      masterTemplateId: null,
+      content: '',
+      header: '{"h":1}',
+      footer: '{"f":1}',
+    });
     expect(validateTemplateForm(formValues(summary()))).toEqual({});
+    expect(validateTemplateForm({ ...NEW_TEMPLATE_VALUES, type: 'Master', name: 'Letterhead' })).toEqual({});
+    // A master listed without a modality shows none in the form.
+    expect(formValues(summary({ type: 'Master', modality: null })).modality).toBe('');
   });
 
   it('compares values, and copies a template as a private one with a new name', () => {

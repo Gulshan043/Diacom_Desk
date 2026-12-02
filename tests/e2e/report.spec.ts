@@ -37,6 +37,21 @@ async function reportDocument(page: Page): Promise<{ sfdt: string; text: string 
   return { sfdt, text: runs.join('\n') };
 }
 
+/** The text in a document's page headers and footers (full or optimized SFDT). */
+function headerFooterText(sfdt: string): string {
+  const doc = JSON.parse(sfdt || '{}') as { sections?: object[]; sec?: object[] };
+  const parts = (doc.sections ?? doc.sec ?? []).map((s) => {
+    const section = s as { headersFooters?: object; hf?: object };
+    return section.headersFooters ?? section.hf ?? {};
+  });
+  const runs: string[] = [];
+  JSON.parse(JSON.stringify(parts), (key, value: unknown) => {
+    if ((key === 'text' || key === 'tlp') && typeof value === 'string') runs.push(value);
+    return value;
+  });
+  return runs.join('\n');
+}
+
 const waitForEditor = (page: Page) =>
   expect(reportPanel(page).locator('.e-documenteditor').first()).toBeVisible({ timeout: 60_000 });
 
@@ -72,11 +87,16 @@ test.describe('Report editor', () => {
   test('starts from a saved template with the study filled in, and takes key images and measurements', async ({ page }) => {
     await signUp(page);
     const master = await page.request.post('/api/templates', {
-      data: { type: 'Master', modality: 'CT', bodyPart: 'all', name: 'Letterhead', content: sfdt('CITY IMAGING') },
+      data: {
+        type: 'Master',
+        name: 'Letterhead',
+        header: sfdt('CITY IMAGING', 'Patient ID {{PatientID}}'),
+        footer: sfdt('City Imaging footer'),
+      },
     });
     const masterTemplateId = ((await master.json()) as { template: { id: string } }).template.id;
     for (const [modality, bodyPart, name, lines] of [
-      ['CT', 'chest', 'CT Chest', ['CITY IMAGING', 'Patient: {{PatientName}} ({{PatientID}})', 'Exam: {{Modality}} {{BodyPart}}', 'Reported by {{Doctor}}']],
+      ['CT', 'chest', 'CT Chest', ['Patient: {{PatientName}} ({{PatientID}})', 'Exam: {{Modality}} {{BodyPart}}', 'Reported by {{Doctor}}']],
       ['MR', 'knee', 'MR Knee', ['MR KNEE']],
     ] as const) {
       const created = await page.request.post('/api/templates', {
@@ -100,6 +120,11 @@ test.describe('Report editor', () => {
     expect(started).toContain('Exam: CT CHEST');
     expect(started).toContain('Reported by Test User');
     expect(started).not.toContain('{{');
+    // The master's header and footer are the report's page header and footer, their fields filled too.
+    const letterhead = headerFooterText((await reportDocument(page)).sfdt);
+    expect(letterhead).toContain('CITY IMAGING');
+    expect(letterhead).toContain('Patient ID DD-0001');
+    expect(letterhead).toContain('City Imaging footer');
 
     // Typing goes into the report, not to the viewer's shortcuts ("l" is Length, "e" Ellipse).
     await reportPanel(page).locator('.e-documenteditor').first().click({ position: { x: 200, y: 140 } });

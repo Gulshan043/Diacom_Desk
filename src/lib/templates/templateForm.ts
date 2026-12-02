@@ -7,13 +7,18 @@ import {
 } from './template';
 
 /**
- * The template form's values (everything but the document), and how they
+ * The template form's values (everything but the documents), and how they
  * become the API's input. Pure, so the form's rules can be tested without a
  * browser.
  */
 
 /** As the form holds them: no modality until one is chosen. */
-export type TemplateFormValues = Omit<TemplateInput, 'content' | 'modality'> & { modality: TemplateModality | '' };
+export type TemplateFormValues = Omit<TemplateInput, TemplateDocuments | 'modality'> & { modality: TemplateModality | '' };
+
+type TemplateDocuments = 'content' | 'header' | 'footer';
+
+/** The documents a template is saved with: a report template's content, a master's header and footer. */
+export type TemplateDocumentValues = Partial<Pick<TemplateInput, TemplateDocuments>>;
 
 export const NEW_TEMPLATE_VALUES: TemplateFormValues = {
   type: 'Report',
@@ -34,7 +39,7 @@ export function formValues(template: TemplateSummary): TemplateFormValues {
   return {
     type: template.type,
     doctorId: template.doctorId,
-    modality: template.modality,
+    modality: template.modality ?? '',
     bodyPart: template.bodyPart,
     masterTemplateId: template.masterTemplateId,
     name: template.name,
@@ -47,24 +52,31 @@ export function formValues(template: TemplateSummary): TemplateFormValues {
   };
 }
 
-/** The values with surrounding spaces removed, as the API stores them. A master names no master. */
-export function toTemplateInput(values: TemplateFormValues, content: string): TemplateInput {
+/**
+ * The values with surrounding spaces removed, as the API stores them. A
+ * master has no modality, body part or master, and a header and footer
+ * rather than content.
+ */
+export function toTemplateInput(values: TemplateFormValues, documents: TemplateDocumentValues = {}): TemplateInput {
+  const master = values.type === 'Master';
   return {
     ...values,
-    modality: values.modality as TemplateModality,
-    bodyPart: values.bodyPart.trim(),
-    masterTemplateId: values.type === 'Master' ? null : values.masterTemplateId,
+    modality: master ? null : values.modality || null,
+    bodyPart: master ? '' : values.bodyPart.trim(),
+    masterTemplateId: master ? null : values.masterTemplateId,
     name: values.name.trim(),
     title: values.title.trim(),
     summary: values.summary.trim(),
     subject: values.subject.trim(),
-    content,
+    content: master ? '' : (documents.content ?? ''),
+    header: master ? (documents.header ?? '') : '',
+    footer: master ? (documents.footer ?? '') : '',
   };
 }
 
 /** The form's field errors, as the API would report them (the document is checked when saved). */
 export function validateTemplateForm(values: TemplateFormValues): TemplateFieldErrors {
-  const errors = validateTemplate(toTemplateInput(values, ''));
+  const errors = validateTemplate(toTemplateInput(values));
   delete errors.content;
   return errors;
 }

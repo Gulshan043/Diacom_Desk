@@ -15,6 +15,9 @@ interface Saved {
   version: number;
   title: string;
   content: string;
+  header: string;
+  footer: string;
+  letterhead: { header: string; footer: string } | null;
 }
 
 async function apiCreate(page: Page, body: Record<string, unknown>): Promise<Saved> {
@@ -35,10 +38,17 @@ async function apiList(page: Page): Promise<(Saved & { name: string })[]> {
 }
 
 const openTemplates = async (page: Page) => page.getByRole('button', { name: 'Templates', exact: true }).click();
-const editorCanvas = (page: Page) => page.locator('.word-editor .e-documenteditor').first();
-const editorRibbonTabs = (page: Page) => page.locator('.word-editor').getByRole('tab');
-/** The save state in the editor's status bar. */
-const editorSaveState = (page: Page) => page.locator('.word-editor-status').getByRole('status');
+/** A card of the template page: the form, or one of the template's documents. */
+const card = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
+/** Where a document is edited: the Template Content card, or a master's Header Body or Footer Body tab. */
+const documentArea = (page: Page, title: string) =>
+  title === 'Template Content' ? card(page, title) : page.getByRole('tabpanel', { name: title });
+const editorCanvas = (page: Page, title = 'Template Content') => documentArea(page, title).locator('.e-documenteditor').first();
+/** The ribbon's own tabs (the line also holds the page's controls, a master's document tabs among them). */
+const editorRibbonTabs = (page: Page, title: string) => documentArea(page, title).locator('.e-tab-header').getByRole('tab');
+/** The save state in a document's status bar. */
+const editorSaveState = (page: Page, title: string) => documentArea(page, title).locator('.word-editor-status').getByRole('status');
+const submit = (page: Page) => page.getByRole('button', { name: 'Submit' });
 const toast = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text });
 // Filtered: Next.js's route announcer is an (empty) alert too.
 const alert = (page: Page, text: string) => page.getByRole('alert').filter({ hasText: text });
@@ -78,49 +88,77 @@ test.describe('Report templates', () => {
 
     // Required fields are reported before anything is sent.
     await page.getByRole('button', { name: 'New template' }).first().click();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(card(page, 'Add Template')).toBeVisible();
+    await submit(page).click();
     await expect(alert(page, 'Please check the highlighted fields.')).toBeVisible();
     await expect(page.getByText('Choose the modality.')).toBeVisible();
     await expect(page.getByText('Enter the template name.')).toBeVisible();
 
+    // A master: no modality, body part or master; a Header Body and a Footer Body instead of content.
     await page.getByLabel('Template Type').selectOption('Master');
-    await page.getByLabel('Modality').selectOption('MR');
-    await page.getByLabel('Body Part').fill('all');
+    await expect(page.getByLabel('Modality')).toHaveCount(0);
+    await expect(page.getByLabel('Master Template')).toHaveCount(0);
+    await expect(card(page, 'Template Content')).toHaveCount(0);
+
+    // The details panel's width is adjustable: its edge, dragged or with the arrow keys.
+    const edge = page.getByRole('separator', { name: 'Template details width' });
+    await expect(edge).toHaveAttribute('aria-valuenow', '320');
+    await edge.focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(edge).toHaveAttribute('aria-valuenow', '352');
+    await expect(card(page, 'Add Template')).toHaveJSProperty('offsetWidth', 352);
+
+    // Clear empties the form, after asking, and keeps the type.
+    await page.getByLabel('Template Name').fill('Mistake');
+    await page.getByRole('button', { name: 'Clear', exact: true }).click();
+    await page.getByRole('dialog', { name: 'Clear the template?' }).getByRole('button', { name: 'Clear' }).click();
+    await expect(page.getByLabel('Template Name')).toHaveValue('');
+    await expect(page.getByLabel('Template Type')).toHaveValue('Master');
+
     await page.getByLabel('Template Name').fill('RadPICSAI Master Template');
-    await editorCanvas(page).waitFor({ timeout: 60_000 });
+    // One editor at a time, on the whole height: the header, then the footer on its tab.
+    await editorCanvas(page, 'Header Body').waitFor({ timeout: 60_000 });
+    await expect(page.getByRole('tabpanel', { name: 'Footer Body' })).toHaveCount(0);
     // The editor's ribbon: File, then the Home Tools, Insert and View tabs only.
-    await expect(editorRibbonTabs(page)).toHaveText(['Home Tools', 'Insert', 'View']);
-    await expect(editorSaveState(page)).toHaveText('Not saved');
-    await editorCanvas(page).click({ position: { x: 300, y: 120 } });
+    await expect(editorRibbonTabs(page, 'Header Body')).toHaveText(['Home Tools', 'Insert', 'View']);
+    await expect(editorSaveState(page, 'Header Body')).toHaveText('Not saved');
+    await editorCanvas(page, 'Header Body').click({ position: { x: 300, y: 120 } });
     await page.keyboard.type('CITY IMAGING CENTRE ');
     // A field from the menu, filled with the study's value when a report starts from the template.
-    await page.getByLabel('Insert field').selectOption({ label: 'Patient name' });
+    await page.getByLabel('Insert field into Header Body').selectOption({ label: 'Patient name' });
+    await page.getByRole('tab', { name: 'Footer Body' }).click();
+    await editorCanvas(page, 'Footer Body').click({ position: { x: 300, y: 120 } });
+    await page.keyboard.type('Thank you for the referral.');
     await expect(page.getByText('Unsaved changes')).toBeVisible();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submit(page).click();
     await expect(toast(page, 'Template created.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Edit' })).toBeVisible();
-    await expect(editorSaveState(page)).toHaveText('Saved');
-    await expect(page.getByRole('button', { name: 'Save template' })).toBeDisabled();
+    await expect(editorSaveState(page, 'Footer Body')).toHaveText('Saved');
+    const savedMaster = (await apiList(page)).find((t) => t.name === 'RadPICSAI Master Template')!;
+    const masterDocs = await apiGet(page, savedMaster.id);
+    expect(masterDocs.header).toContain('CITY IMAGING CENTRE');
+    expect(masterDocs.header).toContain('{{PatientName}}');
+    expect(masterDocs.footer).toContain('Thank you for the referral.');
 
-    // A report template on it starts from the master's document.
+    // A report template on it: its own text; reports get the master's header and footer.
     await page.getByRole('button', { name: 'All templates' }).click();
     await page.getByRole('button', { name: 'New template' }).first().click();
     await page.getByLabel('Modality').selectOption('MR');
     await page.getByLabel('Body Part').fill('abdomen');
     await page.getByLabel('Template Name').fill('MRI Abdomen');
     await page.getByLabel('Template Title').fill('MRI REPORT - ABDOMEN & PELVIS WITH MRCP');
-    await editorCanvas(page).waitFor();
     await page.getByLabel('Master Template').selectOption({ label: 'RadPICSAI Master Template' });
-    await expect(page.getByText('Started from the master template "RadPICSAI Master Template".')).toBeVisible();
-    // Saved from the editor's status bar this time.
-    await page.getByRole('button', { name: 'Save template' }).click();
+    await editorCanvas(page).click({ position: { x: 300, y: 120 } });
+    await page.keyboard.type('FINDINGS:');
+    await submit(page).click();
     await expect(toast(page, 'Template created.')).toBeVisible();
 
     const saved = await apiList(page);
-    const report = saved.find((t) => t.name === 'MRI Abdomen')!;
-    const reportContent = (await apiGet(page, report.id)).content;
-    expect(reportContent).toContain('CITY IMAGING CENTRE');
-    expect(reportContent).toContain('{{PatientName}}');
+    const report = await apiGet(page, saved.find((t) => t.name === 'MRI Abdomen')!.id);
+    expect(report.content).toContain('FINDINGS:');
+    expect(report.content).not.toContain('CITY IMAGING CENTRE');
+    expect(report.letterhead?.header).toContain('CITY IMAGING CENTRE');
+    expect(report.letterhead?.footer).toContain('Thank you for the referral.');
 
     // The list, with its filters.
     await page.getByRole('button', { name: 'All templates' }).click();
@@ -137,13 +175,7 @@ test.describe('Report templates', () => {
 
   test('opens read-only, saves edits, refuses a stale save, duplicates and deletes', async ({ page }) => {
     await signUp(page);
-    const master = await apiCreate(page, {
-      type: 'Master',
-      modality: 'CT',
-      bodyPart: 'all',
-      name: 'Letterhead',
-      content: sfdt('LETTERHEAD'),
-    });
+    const master = await apiCreate(page, { type: 'Master', name: 'Letterhead', header: sfdt('LETTERHEAD') });
     const report = await apiCreate(page, {
       type: 'Report',
       modality: 'CT',
@@ -151,7 +183,7 @@ test.describe('Report templates', () => {
       masterTemplateId: master.id,
       name: 'CT Chest',
       title: 'CT CHEST',
-      content: sfdt('LETTERHEAD', 'FINDINGS:'),
+      content: sfdt('FINDINGS:'),
     });
     await openApp(page);
     await openTemplates(page);
@@ -172,7 +204,7 @@ test.describe('Report templates', () => {
     await expect(discard).toBeVisible();
     await discard.getByRole('button', { name: 'Keep editing' }).click();
     await expect(discard).toBeHidden();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submit(page).click();
     await expect(toast(page, 'Template saved.')).toBeVisible();
     expect(await apiGet(page, report.id)).toMatchObject({ title: 'CT THORAX', version: 2 });
 
@@ -184,7 +216,7 @@ test.describe('Report templates', () => {
     expect(put.status()).toBe(200);
     await page.getByRole('button', { name: 'Edit' }).click();
     await title.fill('MY TITLE');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submit(page).click();
     await expect(alert(page, 'Someone saved this template after you opened it.')).toBeVisible();
     await page.getByRole('button', { name: 'Reload their version' }).click();
     await expect(title).toHaveValue('THEIR TITLE');
@@ -193,7 +225,7 @@ test.describe('Report templates', () => {
     // Duplicate: a new template with the same settings and document.
     await page.getByRole('button', { name: 'Duplicate' }).click();
     await expect(page.getByLabel('Template Name')).toHaveValue('CT Chest (copy)');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await submit(page).click();
     await expect(toast(page, 'Template created.')).toBeVisible();
     const copy = (await apiList(page)).find((t) => t.name === 'CT Chest (copy)')!;
     expect((await apiGet(page, copy.id)).content).toContain('THEIRS');

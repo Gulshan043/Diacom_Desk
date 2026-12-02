@@ -26,17 +26,28 @@ export interface ReportDocumentApi {
 export function ReportDocument({
   studyInstanceUID,
   fields,
+  header,
+  footer,
   documentName,
   apiRef,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
+  /** The page header and footer of a new report (its template's letterhead), SFDT. */
+  header?: string;
+  footer?: string;
   documentName: string;
   apiRef: RefObject<ReportDocumentApi | null>;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
-  const [doc] = useState(() => ({ content: useViewerStore.getState().reports[studyInstanceUID] ?? '', key: 1, fields }));
+  const [doc] = useState(() => ({
+    content: useViewerStore.getState().reports[studyInstanceUID] ?? '',
+    key: 1,
+    fields,
+    header,
+    footer,
+  }));
   const timer = useRef<number | undefined>(undefined);
   const discarded = useRef(false);
   const scheduleSave = useRef<() => void>(() => undefined);
@@ -47,8 +58,8 @@ export function ReportDocument({
       const sfdt = editorApi.current?.serialize();
       if (sfdt && !discarded.current) useViewerStore.getState().saveReport(studyInstanceUID, sfdt);
     };
-    // Fields filled by the editor as it opened are part of the draft at once.
-    if (fields) timer.current = window.setTimeout(save, 0);
+    // Fields and letterhead the editor put in as it opened are part of the draft at once.
+    if (fields || header || footer) timer.current = window.setTimeout(save, 0);
 
     apiRef.current = {
       insertSnippet: (sfdt) => {
@@ -69,7 +80,7 @@ export function ReportDocument({
       save();
       apiRef.current = null;
     };
-  }, [studyInstanceUID, apiRef, fields]);
+  }, [studyInstanceUID, apiRef, fields, header, footer]);
 
   return (
     <WordEditor

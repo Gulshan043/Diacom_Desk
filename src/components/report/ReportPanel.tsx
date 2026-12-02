@@ -151,8 +151,10 @@ export function ReportPanel() {
   const panelRef = useRef<HTMLElement>(null);
   const [addingImage, setAddingImage] = useState(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
-  /** Per study: the fields to fill as its new report opens, and a counter that remounts it on Start over. */
-  const [starts, setStarts] = useState<Record<string, { fields?: Record<string, string>; run: number }>>({});
+  /** Per study, for its new report: the fields and letterhead to put in as it opens, and a counter that remounts it on Start over. */
+  const [starts, setStarts] = useState<
+    Record<string, { fields?: Record<string, string>; header?: string; footer?: string; run: number }>
+  >({});
   // Once opened the editor stays (hidden with the panel), keeping its caret and undo history.
   const [editorLoaded, setEditorLoaded] = useState(open);
   if (open && !editorLoaded) setEditorLoaded(true);
@@ -165,7 +167,10 @@ export function ReportPanel() {
       return;
     }
     const fields = Object.fromEntries(Object.entries(result.fields).map(([key, value]) => [fieldToken(key as ReportFieldKey), value]));
-    setStarts((current) => ({ ...current, [studyUID]: { fields, run: (current[studyUID]?.run ?? 0) + 1 } }));
+    setStarts((current) => ({
+      ...current,
+      [studyUID]: { fields, header: result.header, footer: result.footer, run: (current[studyUID]?.run ?? 0) + 1 },
+    }));
     useViewerStore.getState().saveReport(studyUID, result.content);
   };
 
@@ -256,6 +261,8 @@ export function ReportPanel() {
                 key={`${study.studyInstanceUID}:${starts[study.studyInstanceUID]?.run ?? 0}`}
                 studyInstanceUID={study.studyInstanceUID}
                 fields={starts[study.studyInstanceUID]?.fields}
+                header={starts[study.studyInstanceUID]?.header}
+                footer={starts[study.studyInstanceUID]?.footer}
                 documentName={['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')}
                 apiRef={documentApi}
               />

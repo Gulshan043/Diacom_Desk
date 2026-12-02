@@ -37,8 +37,7 @@ export function rankTemplates(
 ): { suggested: TemplateSummary[]; others: TemplateSummary[] } {
   const part = bodyPart?.trim().toLowerCase() ?? '';
   const partMatches = (t: TemplateSummary) => part !== '' && t.bodyPart.trim().toLowerCase() === part;
-  const suggested = templates
-    .filter((t) => modalities.includes(t.modality))
-    .sort((a, b) => Number(partMatches(b)) - Number(partMatches(a)));
-  return { suggested, others: templates.filter((t) => !modalities.includes(t.modality)) };
+  const forStudy = (t: TemplateSummary) => t.modality !== null && modalities.includes(t.modality);
+  const suggested = templates.filter(forStudy).sort((a, b) => Number(partMatches(b)) - Number(partMatches(a)));
+  return { suggested, others: templates.filter((t) => !forStudy(t)) };
 }

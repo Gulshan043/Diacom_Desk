@@ -1,6 +1,7 @@
 import { ObjectId, type Filter } from 'mongodb';
 import {
   validateTemplate,
+  type Letterhead,
   type ReportTemplate,
   type TemplateFieldErrors,
   type TemplateInput,
@@ -24,7 +25,7 @@ interface TemplateDoc {
   _id: ObjectId;
   type: TemplateType;
   doctorId: ObjectId | null;
-  modality: TemplateModality;
+  modality: TemplateModality | null;
   bodyPart: string;
   masterTemplateId: ObjectId | null;
   name: string;
@@ -35,6 +36,9 @@ interface TemplateDoc {
   isGeneric: boolean;
   isInstitute: boolean;
   content: string;
+  /** A master's header and footer. Masters saved before they had these keep their one document in `content`. */
+  header?: string;
+  footer?: string;
   createdBy: ObjectId;
   version: number;
   createdAt: Date;
@@ -78,6 +82,9 @@ export class TemplateValidationError extends Error {
 const templates = async () => (await getDb()).collection<TemplateDoc>('templates');
 const users = async () => (await getDb()).collection<UserNameDoc>('users');
 
+/** Everything but the documents, for lists and checks. */
+const NO_DOCUMENTS = { content: 0, header: 0, footer: 0 } as const;
+
 const toObjectId = (id: string) => (ObjectId.isValid(id) && /^[0-9a-f]{24}$/i.test(id) ? new ObjectId(id) : null);
 
 /** The templates `userId` may see. */
@@ -109,7 +116,7 @@ export async function listTemplates(userId: string, filters: TemplateFilters = {
   if (filters.bodyPart) query.bodyPart = filters.bodyPart;
   if (filters.active !== undefined) query.active = filters.active;
   const docs = await (await templates())
-    .find(query, { projection: { content: 0 }, collation: CASE_INSENSITIVE })
+    .find(query, { projection: NO_DOCUMENTS, collation: CASE_INSENSITIVE })
     .sort({ name: 1 })
     .toArray();
   const names = await namesFor(docs);
@@ -122,7 +129,7 @@ export async function getTemplate(userId: string, id: string): Promise<ReportTem
   if (!user || !templateId) return null;
   const doc = await (await templates()).findOne({ _id: templateId, ...visibleTo(user) });
   if (!doc) return null;
-  return { ...summarize(doc, user, await namesFor([doc])), content: doc.content };
+  return withDocuments(doc, user);
 }
 
 export async function createTemplate(userId: string, input: TemplateInput): Promise<ReportTemplate> {
@@ -132,7 +139,7 @@ export async function createTemplate(userId: string, input: TemplateInput): Prom
   const now = new Date();
   const doc: TemplateDoc = { _id: new ObjectId(), ...fields, createdBy: user, version: 1, createdAt: now, updatedAt: now };
   await (await templates()).insertOne(doc);
-  return { ...summarize(doc, user, await namesFor([doc])), content: doc.content };
+  return withDocuments(doc, user);
 }
 
 /**
@@ -149,7 +156,7 @@ export async function updateTemplate(
   const [user, templateId] = [toObjectId(userId), toObjectId(id)];
   if (!user || !templateId) throw new TemplateNotFoundError();
   const collection = await templates();
-  const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: { content: 0 } });
+  const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: NO_DOCUMENTS });
   if (!current) throw new TemplateNotFoundError();
   if (!canEdit(current, user)) {
     throw new TemplateForbiddenError('Only its creator or its doctor can change this template. Save a copy instead.');
@@ -165,7 +172,7 @@ export async function updateTemplate(
   if (!updated) {
     throw new TemplateConflictError('Someone saved this template after you opened it. Reopen it to see their changes.');
   }
-  return { ...summarize(updated, user, await namesFor([updated])), content: updated.content };
+  return withDocuments(updated, user);
 }
 
 /** Deletes a template its creator no longer wants. A master still used by report templates is kept. */
@@ -173,7 +180,7 @@ export async function deleteTemplate(userId: string, id: string): Promise<void> 
   const [user, templateId] = [toObjectId(userId), toObjectId(id)];
   if (!user || !templateId) throw new TemplateNotFoundError();
   const collection = await templates();
-  const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: { content: 0 } });
+  const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: NO_DOCUMENTS });
   if (!current) throw new TemplateNotFoundError();
   if (!current.createdBy.equals(user)) throw new TemplateForbiddenError('Only its creator can delete this template.');
   if (current.type === 'Master') await refuseIfMasterInUse(templateId, 'delete it');
@@ -231,7 +238,31 @@ async function checkInput(
     isGeneric: input.isGeneric,
     isInstitute: input.isInstitute,
     content: input.content,
+    header: input.header,
+    footer: input.footer,
   };
+}
+
+/**
+ * A template with its documents. A master saved before masters had a header
+ * and a footer shows its one document as the header. A report template comes
+ * with its master's letterhead, which travels with it: whoever may use the
+ * report template gets it, even without access to the master itself.
+ */
+async function withDocuments(doc: TemplateDoc, user: ObjectId): Promise<ReportTemplate> {
+  const summary = summarize(doc, user, await namesFor([doc]));
+  if (doc.type === 'Master') {
+    return { ...summary, content: '', header: doc.header ?? doc.content, footer: doc.footer ?? '', letterhead: null };
+  }
+  let letterhead: Letterhead | null = null;
+  if (doc.masterTemplateId) {
+    const master = await (await templates()).findOne(
+      { _id: doc.masterTemplateId, type: 'Master' },
+      { projection: { content: 1, header: 1, footer: 1 } },
+    );
+    if (master) letterhead = { header: master.header ?? master.content, footer: master.footer ?? '' };
+  }
+  return { ...summary, content: doc.content, header: '', footer: '', letterhead };
 }
 
 async function refuseIfMasterInUse(masterId: ObjectId, action: string): Promise<void> {
@@ -269,7 +300,7 @@ async function namesFor(docs: readonly Pick<TemplateDoc, 'doctorId' | 'masterTem
   };
 }
 
-function summarize(doc: Omit<TemplateDoc, 'content'> & { content?: string }, user: ObjectId, names: Names): TemplateSummary {
+function summarize(doc: Omit<TemplateDoc, 'content'>, user: ObjectId, names: Names): TemplateSummary {
   const doctorId = doc.doctorId?.toHexString() ?? null;
   const masterTemplateId = doc.masterTemplateId?.toHexString() ?? null;
   return {
@@ -277,8 +308,9 @@ function summarize(doc: Omit<TemplateDoc, 'content'> & { content?: string }, use
     type: doc.type,
     doctorId,
     doctorName: (doctorId && names.doctors.get(doctorId)) ?? null,
-    modality: doc.modality,
-    bodyPart: doc.bodyPart,
+    // Masters saved before they were for every modality kept one.
+    modality: doc.type === 'Master' ? null : doc.modality,
+    bodyPart: doc.type === 'Master' ? '' : doc.bodyPart,
     masterTemplateId,
     masterTemplateName: (masterTemplateId && names.masters.get(masterTemplateId)) ?? null,
     name: doc.name,

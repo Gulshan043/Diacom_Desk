@@ -38,12 +38,23 @@ export function reportFieldsForStudy(studyInstanceUID: string, now = new Date())
   return reportFieldValues({ study, patient, bodyPart, doctor: useAuthStore.getState().user?.name ?? null, now });
 }
 
-export type StartResult = { ok: true; content: string; fields: ReportFieldValues } | { ok: false; message: string };
+export type StartResult =
+  | {
+      ok: true;
+      content: string;
+      fields: ReportFieldValues;
+      /** The page header and footer (SFDT, fields filled): the letterhead of the template's master. */
+      header?: string;
+      footer?: string;
+    }
+  | { ok: false; message: string };
 
 /**
  * The document a study's report starts from: `templateId`'s (a saved report
  * template), or the standard report for null, with the study's values in
- * its fields. `fields` is returned too, for placeholders the editor fills.
+ * its fields. `fields` is returned too, for placeholders the editor fills;
+ * and the template's master's header and footer, for the editor to put in
+ * the page header and footer.
  */
 export async function startReport(studyInstanceUID: string, templateId: string | null): Promise<StartResult> {
   const fields = reportFieldsForStudy(studyInstanceUID);
@@ -51,7 +62,14 @@ export async function startReport(studyInstanceUID: string, templateId: string |
   if (templateId === null) return { ok: true, content: fillFields(standardReport(), fields), fields };
   const result = await fetchTemplate(templateId);
   if (!result.ok) return { ok: false, message: result.message };
-  return { ok: true, content: fillFields(result.value.content, fields), fields };
+  const { header, footer } = result.value.letterhead ?? {};
+  return {
+    ok: true,
+    content: fillFields(result.value.content, fields),
+    fields,
+    header: header ? fillFields(header, fields) : undefined,
+    footer: footer ? fillFields(footer, fields) : undefined,
+  };
 }
 
 interface ReportImage {

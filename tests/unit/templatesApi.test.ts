@@ -48,6 +48,8 @@ function request(who: Who, path: string, init: { method?: string; body?: unknown
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const SFDT = '{"sections":[{"blocks":[{"inlines":[{"text":"MRI REPORT"}]}]}]}';
+const HEADER = '{"sections":[{"blocks":[{"inlines":[{"text":"CITY IMAGING"}]}]}]}';
+const FOOTER = '{"sections":[{"blocks":[{"inlines":[{"text":"Page footer"}]}]}]}';
 
 async function create(who: Who, body: Record<string, unknown>) {
   const response = await POST(request(who, '/api/templates', { method: 'POST', body }));
@@ -61,13 +63,20 @@ async function list(who: Who, query = '') {
 
 const master = (overrides: Record<string, unknown> = {}) => ({
   type: 'Master',
+  // Ignored for a master: it is for every modality and body part.
   modality: 'MR',
   bodyPart: 'all',
   name: 'RadPICSAI Master Template',
   isGeneric: true,
-  content: SFDT,
+  header: HEADER,
+  footer: FOOTER,
   ...overrides,
 });
+
+async function get(who: Who, id: string) {
+  const response = await getRoute(request(who, `/api/templates/${id}`), params(id));
+  return ((await response.json()) as { template: ReportTemplate }).template;
+}
 
 describe('template API', () => {
   it('needs a signed-in user', async () => {
@@ -80,7 +89,18 @@ describe('template API', () => {
     const created = await create('ada', master());
     expect(created.status).toBe(201);
     const masterId = created.body.template.id;
-    expect(created.body.template).toMatchObject({ type: 'Master', masterTemplateId: null, version: 1, canEdit: true });
+    expect(created.body.template).toMatchObject({
+      type: 'Master',
+      modality: null,
+      bodyPart: '',
+      masterTemplateId: null,
+      content: '',
+      header: HEADER,
+      footer: FOOTER,
+      letterhead: null,
+      version: 1,
+      canEdit: true,
+    });
 
     const report = await create('ada', {
       type: 'Report',
@@ -102,9 +122,29 @@ describe('template API', () => {
     const listed = await list('ada', '?type=Report');
     expect(listed.templates.map((t) => t.name)).toEqual(['MRI Abdomen & Pelvis with MRCP']);
     expect(listed.templates[0]).not.toHaveProperty('content');
+    expect(listed.templates[0]).not.toHaveProperty('header');
 
-    const one = await getRoute(request('ada', `/api/templates/${report.body.template.id}`), params(report.body.template.id));
-    expect(((await one.json()) as { template: ReportTemplate }).template.content).toBe(SFDT);
+    // A report template comes with its master's header and footer, for the reports started from it.
+    expect(await get('ada', report.body.template.id)).toMatchObject({
+      content: SFDT,
+      header: '',
+      footer: '',
+      letterhead: { header: HEADER, footer: FOOTER },
+    });
+  });
+
+  it('shows a master saved with one document as its header', async () => {
+    const holder = globalThis as unknown as { __medlensMongo?: Promise<MongoClient> };
+    const db = (await holder.__medlensMongo!).db(process.env.MONGODB_DB);
+    const created = await create('ada', master({ name: 'Old letterhead', isGeneric: false }));
+    const id = created.body.template.id;
+    // As masters were stored before they had a header and footer.
+    await db.collection('templates').updateOne(
+      { name: 'Old letterhead' },
+      { $set: { content: HEADER, modality: 'CT', bodyPart: 'all' }, $unset: { header: '', footer: '' } },
+    );
+    expect(await get('ada', id)).toMatchObject({ modality: null, bodyPart: '', content: '', header: HEADER, footer: '' });
+    expect((await DELETE(request('ada', '/', { method: 'DELETE' }), params(id))).status).toBe(200);
   });
 
   it('checks the fields and what they refer to', async () => {

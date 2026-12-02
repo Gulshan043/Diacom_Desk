@@ -51,6 +51,9 @@ function TemplatesButton() {
   );
 }
 
+/** The element in the header beside the logo where a page shows what it is about (a portal target). */
+export const APP_HEADER_SLOT_ID = 'app-header-context';
+
 /**
  * Header of the study list and the templates page. The viewer has no header: its logo sits at the
  * top of the series column and its actions are in the toolbar.
@@ -62,6 +65,8 @@ export function AppHeader() {
   return (
     <header className="flex h-12 shrink-0 items-center gap-3 border-b border-line bg-panel px-3 max-sm:gap-2 max-sm:px-2">
       <Logo />
+      {/* What the page is about (the template being edited), put here by the page. */}
+      <div id={APP_HEADER_SLOT_ID} className="flex min-w-0 items-center gap-2" />
       {/* The upload options sit below the list itself. */}
       <div className="ml-auto flex min-w-0 items-center gap-1.5 max-sm:gap-0.5">
         <EngineStatusBadge />
