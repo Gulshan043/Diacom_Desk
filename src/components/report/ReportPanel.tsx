@@ -7,7 +7,7 @@ import { Button, IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
-import { fieldToken, type ReportFieldKey } from '@/lib/report/fields';
+import { fieldSearches } from '@/lib/report/fields';
 import {
   REPORT_PANEL_DEFAULT_WIDTH,
   REPORT_PANEL_MIN_WIDTH,
@@ -166,7 +166,8 @@ export function ReportPanel() {
       showToast(result.message);
       return;
     }
-    const fields = Object.fromEntries(Object.entries(result.fields).map(([key, value]) => [fieldToken(key as ReportFieldKey), value]));
+    // Every spelling of every field, for those the text pass could not fill (split across runs of text).
+    const fields = fieldSearches(result.fields);
     setStarts((current) => ({
       ...current,
       [studyUID]: { fields, header: result.header, footer: result.footer, run: (current[studyUID]?.run ?? 0) + 1 },

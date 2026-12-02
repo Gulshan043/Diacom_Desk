@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NOT_RECORDED,
   REPORT_FIELDS,
+  fieldSearches,
   fieldToken,
   fillFields,
+  resolveField,
   reportFieldValues,
   seriesNames,
   type ReportFieldValues,
@@ -81,7 +83,7 @@ describe('report fields', () => {
   const values = () =>
     reportFieldValues({
       study: study(),
-      patient: { patientAge: '031Y', patientSex: 'M', patientBirthDate: '19950302' },
+      patient: { patientAge: '031Y', patientSex: 'M', patientBirthDate: '19950302', referringPhysicianName: 'Rao^Meera' },
       bodyPart: 'KNEE',
       doctor: 'Dr Ada',
       now: NOW,
@@ -93,6 +95,7 @@ describe('report fields', () => {
       PatientID: 'PID-1',
       PatientAge: '31 years',
       PatientSex: 'Male',
+      PatientAgeSex: '31 years / Male',
       PatientBirthDate: expect.stringContaining('1995'),
       StudyDate: expect.stringMatching(/2026.*10:39/),
       StudyDescription: 'LT KNEE',
@@ -102,6 +105,7 @@ describe('report fields', () => {
       Series: 'Axial PD FS, Series 8',
       ReportDate: '1 Dec 2026',
       Doctor: 'Dr Ada',
+      ReferringDoctor: 'Rao, Meera',
     });
     // Every field the template editor offers has a value.
     expect(Object.keys(values()).sort()).toEqual(REPORT_FIELDS.map((f) => f.key).sort());
@@ -115,7 +119,8 @@ describe('report fields', () => {
       doctor: null,
       now: NOW,
     });
-    for (const key of ['PatientName', 'PatientID', 'PatientAge', 'PatientSex', 'StudyDate', 'BodyPart', 'Doctor'] as const) {
+    const keys = ['PatientName', 'PatientID', 'PatientAge', 'PatientSex', 'PatientAgeSex', 'StudyDate', 'BodyPart', 'Doctor', 'ReferringDoctor'] as const;
+    for (const key of keys) {
       expect(empty[key]).toBe(NOT_RECORDED);
     }
   });
@@ -133,6 +138,33 @@ describe('report fields', () => {
     ]);
     const filled = fillFields(doc, { ...values(), PatientName: 'O"Brien \\ <b>Pat</b>' } as ReportFieldValues);
     expect(texts(filled)).toEqual(['Patient: O"Brien \\ <b>Pat</b> (PID-1)', '{{Unknown}} and Dr Ada']);
+  });
+
+  it('fills single-brace placeholders and the names other reporting systems use, in any case', () => {
+    const doc = sfdtDocument([
+      paragraph('{PatientName} | {PatientId} | {Age/Sex} | {RefDocName} | {Study} | {ReportDate}'),
+      paragraph('{patient_name} {AGE} {Impression} {{Unknown}} {}'),
+    ]);
+    expect(texts(fillFields(doc, values()))).toEqual([
+      'Doe, Jane | PID-1 | 31 years / Male | Rao, Meera | LT KNEE | 1 Dec 2026',
+      // Names it does not know stay, for the doctor to fill.
+      'Doe, Jane 31 years {Impression} {{Unknown}} {}',
+    ]);
+    expect(['PatientId', 'Age/Sex', 'RefDocName', 'patient name', 'Impression'].map(resolveField)).toEqual([
+      'PatientID',
+      'PatientAgeSex',
+      'ReferringDoctor',
+      'PatientName',
+      null,
+    ]);
+  });
+
+  it('gives the editor every spelling, double braces first so {Key} does not match inside {{Key}}', () => {
+    const searches = Object.entries(fieldSearches(values()));
+    const at = (token: string) => searches.findIndex(([t]) => t === token);
+    expect(searches.find(([t]) => t === '{refdocname}')?.[1]).toBe('Rao, Meera');
+    expect(at('{Modality}')).toBeGreaterThan(at('{{Modality}}'));
+    expect(at('{{Modality}}')).toBeGreaterThan(-1);
   });
 });
 
