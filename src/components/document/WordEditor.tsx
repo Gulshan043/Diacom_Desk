@@ -5,8 +5,10 @@ import '@syncfusion/ej2-tailwind3-theme/styles/document-editor-container/index.c
 import '@/components/ui/syncfusion-theme.css';
 import './word-editor.css';
 import { DocumentEditorContainerComponent, Ribbon } from '@syncfusion/ej2-react-documenteditor';
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { setUpSyncfusion } from '@/lib/syncfusion/setup';
+import { shapeRibbon } from './ribbon';
 
 /*
  * Syncfusion Document Editor (Word-like: pages, fonts, ribbon) for report
@@ -14,7 +16,9 @@ import { setUpSyncfusion } from '@/lib/syncfusion/setup';
  * runs without Syncfusion's server: opening .docx files and pasting formatted
  * text from other applications need that server, so the File menu offers New,
  * Export (.docx, .sfdt, .txt) and Print, and pasted text keeps its formatting
- * only when it was copied inside the editor.
+ * only when it was copied inside the editor. The ribbon is trimmed (see
+ * ribbon.ts); the status bar under the page shows the page, the layout and
+ * the zoom, then what the page passes as `status`.
  */
 setUpSyncfusion();
 DocumentEditorContainerComponent.Inject(Ribbon);
@@ -52,6 +56,8 @@ interface WordEditorProps {
   apiRef: RefObject<WordEditorApi | null>;
   /** The user changed the document (not called while a document is loaded). */
   onChange: () => void;
+  /** Shown in the status bar after the zoom: whether the document is saved, a Save button. */
+  status?: ReactNode;
 }
 
 type Container = DocumentEditorContainerComponent;
@@ -79,8 +85,18 @@ function load(container: Container, { content, fields }: WordDocument): void {
   }
 }
 
-export function WordEditor({ document: doc, readOnly = false, documentName, fitWidth, apiRef, onChange }: WordEditorProps) {
+export function WordEditor({
+  document: doc,
+  readOnly = false,
+  documentName,
+  fitWidth,
+  apiRef,
+  onChange,
+  status,
+}: WordEditorProps) {
   const containerRef = useRef<Container>(null);
+  /** Where `status` goes: an element of ours at the end of the container's status bar. */
+  const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const loading = useRef(false);
   /** Whether the user has placed the caret since the document loaded. */
@@ -175,10 +191,20 @@ export function WordEditor({ document: doc, readOnly = false, documentName, fitW
         showPropertiesPane={false}
         enableLocalPaste
         enableSpellCheck={false}
+        created={() => {
+          const container = containerRef.current;
+          if (!container) return;
+          shapeRibbon(container);
+          const slot = document.createElement('div');
+          slot.className = 'word-editor-status';
+          container.statusBarElement.appendChild(slot);
+          setStatusSlot(slot);
+        }}
         contentChange={() => {
           if (!loading.current) onChangeRef.current();
         }}
       />
+      {statusSlot && status ? createPortal(status, statusSlot) : null}
     </div>
   );
 }

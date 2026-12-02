@@ -58,6 +58,7 @@ import {
   type Doctor,
 } from '@/services/templateService';
 import { useViewerStore } from '@/store/viewerStore';
+import { EditorStatus } from '@/components/document/EditorStatus';
 import type { WordEditorApi } from '@/components/document/WordEditor';
 import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
 import { CheckTile, SelectField, StatusField, TextField } from './TemplateFields';
@@ -560,6 +561,14 @@ export function TemplateEditorPage({
               documentName={values.name}
               apiRef={documentApi}
               onChange={() => setDocDirty(true)}
+              status={
+                <EditorStatus
+                  state={saving ? 'saving' : isNew ? 'new' : dirty ? 'unsaved' : 'saved'}
+                  onSave={() => void save()}
+                  saveLabel="Save template"
+                  canSave={editing && dirty && !saving}
+                />
+              }
             />
           </div>
         </Card>

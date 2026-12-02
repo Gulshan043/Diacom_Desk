@@ -7,3 +7,85 @@
 .word-editor .e-documenteditorcontainer {
   border: 0;
 }
+
+/* Tools left out of the ribbon (ribbon.ts). */
+.word-editor .e-ribbon .word-editor-hidden,
+.word-editor .e-ribbon .e-ribbon-group:not(:has(.e-ribbon-item:not(.word-editor-hidden))) {
+  display: none !important;
+}
+
+/* The ribbon stays in its simplified (one row) layout: no button to switch or collapse it. */
+.word-editor .e-ribbon .e-ribbon-collapse-btn {
+  display: none;
+}
+
+/* The arrows that scroll the row of tools when it does not fit. */
+.word-editor .e-ribbon .e-scroll-nav {
+  border: 1px solid var(--color-line-strong);
+  border-radius: 6px;
+  margin-block: 4px;
+}
+
+/* The arrows sit beside the row, not over its first and last tools. */
+.word-editor .e-ribbon .e-hscroll:has(> .e-scroll-nav) {
+  padding-inline: 26px;
+}
+
+/* Both arrows show while the row scrolls; the one with nothing further that way is dimmed. */
+.word-editor .e-ribbon .e-scroll-nav.e-overlay {
+  display: flex !important;
+  opacity: 0.4;
+}
+
+/*
+ * Status bar, left to right: page, print and web layout, zoom, then the
+ * page's status (word-editor-status: save state, Save at the far right).
+ */
+.word-editor .e-de-status-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-inline-end: 8px;
+  border-top: 1px solid var(--color-line);
+}
+
+.word-editor .e-de-status-bar > * {
+  float: none !important;
+  position: static !important;
+  margin-block: 0 !important;
+}
+
+/* "Page 1 of 1": as wide as its text (the theme stretches it to push the rest right). */
+.word-editor .e-de-status-bar > .e-de-ctnr-pg-no-spellout {
+  width: auto !important;
+  flex: none;
+}
+
+/* A rule before the layout buttons, the zoom and the status. */
+.word-editor .e-de-status-bar > .e-de-statusbar-pageweb:first-of-type,
+.word-editor .e-de-status-bar > .e-de-statusbar-zoom,
+.word-editor .word-editor-status {
+  margin-inline-start: 8px !important;
+  position: relative !important;
+}
+
+.word-editor .e-de-status-bar > .e-de-statusbar-pageweb:first-of-type::before,
+.word-editor .e-de-status-bar > .e-de-statusbar-zoom::before,
+.word-editor .word-editor-status::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: -7px;
+  top: 50%;
+  height: 16px;
+  translate: 0 -50%;
+  border-inline-start: 1px solid var(--color-line-strong);
+}
+
+.word-editor .word-editor-status {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  padding-inline-start: 6px;
+}

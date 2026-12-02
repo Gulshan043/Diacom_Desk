@@ -159,6 +159,9 @@ test.describe('Report editor', () => {
     await waitForEditor(page);
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Radiology report');
     expect((await reportDocument(page)).text).toContain('Reported by — on');
+    // The ribbon offers Home Tools, Insert and View; the status bar says where the draft is kept.
+    await expect(reportPanel(page).getByRole('tab')).toHaveText(['Home Tools', 'Insert', 'View']);
+    await expect(reportPanel(page).locator('.word-editor-status').getByRole('status')).toHaveText('Draft kept in this tab');
   });
 
   test('is resized by dragging its edge or with the keyboard, and keeps its width', async ({ page }) => {

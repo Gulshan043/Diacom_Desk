@@ -1,6 +1,7 @@
 'use client';
 
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { EditorStatus } from '@/components/document/EditorStatus';
 import { WordEditor, type WordEditorApi } from '@/components/document/WordEditor';
 import { useViewerStore } from '@/store/viewerStore';
 
@@ -77,6 +78,7 @@ export function ReportDocument({
       fitWidth
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
+      status={<EditorStatus state="draft" />}
     />
   );
 }
