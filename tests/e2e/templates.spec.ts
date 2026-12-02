@@ -149,13 +149,25 @@ test.describe('Report templates', () => {
     await page.getByLabel('Template Title').fill('MRI REPORT - ABDOMEN & PELVIS WITH MRCP');
     await page.getByLabel('Master Template').selectOption({ label: 'RadPICSAI Master Template' });
     await editorCanvas(page).click({ position: { x: 300, y: 120 } });
-    await page.keyboard.type('FINDINGS:');
+    await page.keyboard.type('Draft to replace');
+    // Import replaces the document with a .txt (or .sfdt) file, after asking: the document has text.
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import into Template Content' }).click();
+    await (await chooser).setFiles({
+      name: 'mri-abdomen.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('FINDINGS:\r\nLiver is normal in size.'),
+    });
+    await page.getByRole('dialog', { name: 'Replace the Template Content?' }).getByRole('button', { name: 'Replace' }).click();
+    await expect(toast(page, 'Imported mri-abdomen.txt into Template Content.')).toBeVisible();
     await submit(page).click();
     await expect(toast(page, 'Template created.')).toBeVisible();
 
     const saved = await apiList(page);
     const report = await apiGet(page, saved.find((t) => t.name === 'MRI Abdomen')!.id);
     expect(report.content).toContain('FINDINGS:');
+    expect(report.content).toContain('Liver is normal in size.');
+    expect(report.content).not.toContain('Draft to replace');
     expect(report.content).not.toContain('CITY IMAGING CENTRE');
     expect(report.letterhead?.header).toContain('CITY IMAGING CENTRE');
     expect(report.letterhead?.footer).toContain('Thank you for the referral.');

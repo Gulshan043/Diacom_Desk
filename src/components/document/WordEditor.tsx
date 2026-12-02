@@ -34,6 +34,8 @@ export interface WordEditorApi {
   insertSnippet: (sfdt: string) => void;
   /** Types text at the caret (a template field). */
   insertText: (value: string) => void;
+  /** Replaces the document with an imported one (SFDT): a change of the user's, reported to onChange. */
+  replaceDocument: (sfdt: string) => void;
 }
 
 export interface WordDocument {
@@ -152,6 +154,20 @@ export function WordEditor({
         const editor = containerRef.current?.documentEditor;
         if (!editor || editor.isReadOnly) return;
         editor.editor.insertText(value);
+        editor.focusIn();
+      },
+      replaceDocument: (sfdt) => {
+        const editor = containerRef.current?.documentEditor;
+        if (!editor || editor.isReadOnly) return;
+        loading.current = true;
+        try {
+          editor.open(sfdt);
+          editor.selection.moveToDocumentStart();
+        } finally {
+          loading.current = false;
+        }
+        caretPlaced.current = false;
+        onChangeRef.current();
         editor.focusIn();
       },
     };

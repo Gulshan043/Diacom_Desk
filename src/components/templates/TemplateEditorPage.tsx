@@ -16,6 +16,7 @@ import {
   Save,
   Tag,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
@@ -56,6 +57,7 @@ import { useViewerStore } from '@/store/viewerStore';
 import { EditorStatus } from '@/components/document/EditorStatus';
 import type { WordEditorApi } from '@/components/document/WordEditor';
 import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
+import { IMPORT_ACCEPT, readImportedDocument } from '@/lib/templates/importDocument';
 import { PanelResizeHandle, TEMPLATE_PANEL_WIDTH_VAR, loadPanelWidth } from './PanelResizeHandle';
 import { CheckTile, SegmentField, SelectField, StatusField, TextField } from './TemplateFields';
 
@@ -124,6 +126,38 @@ function InsertField({ label, onInsert }: { label: string; onInsert: (token: str
   );
 }
 
+/** Picks a .sfdt or .txt file to replace a document with (see importDocument.ts). */
+function ImportButton({ label, onFile }: { label: string; onFile: (file: File) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={label}
+        title="Replace this document with a .sfdt (exported from the editor) or .txt file"
+        onClick={() => input.current?.click()}
+        className="flex h-7 items-center gap-1.5 rounded-md border border-line-strong bg-sunken px-2 text-xs text-fg-muted hover:border-fg-faint/50 hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <Upload aria-hidden className="size-3.5 shrink-0" />
+        <span className="whitespace-nowrap @max-[44rem]/editor:sr-only">Import</span>
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept={IMPORT_ACCEPT}
+        hidden
+        tabIndex={-1}
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          // The same file can be picked again.
+          event.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </>
+  );
+}
+
 /**
  * One template: its settings (the Add / Edit Template form) and its
  * documents: a report template's Template Content, or a master's Header Body
@@ -157,6 +191,8 @@ export function TemplateEditorPage({
   // For the Doctor Name field, hidden for now.
   // const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [confirm, setConfirm] = useState<Confirm>(null);
+  /** An imported file waiting for the user to agree to replace the document with it. */
+  const [pendingImport, setPendingImport] = useState<{ name: DocumentName; fileName: string; sfdt: string } | null>(null);
   /** The settings panel folded to a strip, for a wider editor. */
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   /** A master's document in the editor: its header or its footer. */
@@ -461,14 +497,33 @@ export function TemplateEditorPage({
     </div>
   );
 
-  /** The report fields to insert into the document in `host`'s editor, at the right end of its ribbon's tab line. */
+  const applyImport = (name: DocumentName, fileName: string, sfdt: string) => {
+    editors[name].current?.replaceDocument(sfdt);
+    showToast(`Imported ${fileName} into ${DOCUMENT_INFO[name].title}.`);
+  };
+
+  /** A file picked to import into a document: checked, then (when the document has anything to lose) confirmed. */
+  const importFile = async (name: DocumentName, file: File) => {
+    const result = readImportedDocument(file.name, await file.text(), file.size);
+    if (!result.ok) {
+      showToast(result.error);
+      return;
+    }
+    if (docDirty || docs[name]) setPendingImport({ name, fileName: file.name, sfdt: result.sfdt });
+    else applyImport(name, file.name, result.sfdt);
+  };
+
+  /** Import and the report fields for the document in `host`'s editor, at the right end of its ribbon's tab line. */
   const ribbonTools = (host: DocumentName) => (
-    <div className="flex min-w-0 items-center">
+    <div className="flex min-w-0 items-center gap-3">
       {editing ? (
-        <InsertField
-          label={`Insert field into ${DOCUMENT_INFO[host].title}`}
-          onInsert={(token) => editors[host].current?.insertText(token)}
-        />
+        <>
+          <ImportButton label={`Import into ${DOCUMENT_INFO[host].title}`} onFile={(file) => void importFile(host, file)} />
+          <InsertField
+            label={`Insert field into ${DOCUMENT_INFO[host].title}`}
+            onInsert={(token) => editors[host].current?.insertText(token)}
+          />
+        </>
       ) : (
         <span className="flex min-w-0 items-center gap-1.5 text-xs text-fg-faint">
           <Tag aria-hidden className="size-3.5 shrink-0" />
@@ -775,6 +830,21 @@ export function TemplateEditorPage({
         onConfirm={clear}
       >
         Every field and the {isMaster ? 'header and footer' : 'template content'} are emptied.
+        {!isNew && ' The saved template changes only when you submit.'}
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title={`Replace the ${pendingImport ? DOCUMENT_INFO[pendingImport.name].title : ''}?`}
+        confirmLabel="Replace"
+        cancelLabel="Keep it"
+        tone="danger"
+        onCancel={() => setPendingImport(null)}
+        onConfirm={() => {
+          if (pendingImport) applyImport(pendingImport.name, pendingImport.fileName, pendingImport.sfdt);
+          setPendingImport(null);
+        }}
+      >
+        What it holds now is replaced by &ldquo;{pendingImport?.fileName}&rdquo;.
         {!isNew && ' The saved template changes only when you submit.'}
       </ConfirmDialog>
       <ConfirmDialog
