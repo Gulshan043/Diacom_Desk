@@ -97,7 +97,7 @@ test.describe('Report templates', () => {
     // A master: no modality, body part or master; a Header Body and a Footer Body instead of content.
     await page.getByRole('radiogroup', { name: 'Template Type' }).getByRole('radio', { name: 'Master' }).click();
     await expect(page.getByLabel('Modality')).toHaveCount(0);
-    await expect(page.getByLabel('Master Template')).toHaveCount(0);
+    await expect(page.getByLabel(/^Master Template/)).toHaveCount(0);
     await expect(card(page, 'Template Content')).toHaveCount(0);
 
     // The details panel's width is adjustable: its edge, dragged or with the arrow keys.
@@ -126,21 +126,28 @@ test.describe('Report templates', () => {
     await page.keyboard.type('CITY IMAGING CENTRE ');
     // A field from the menu, filled with the study's value when a report starts from the template.
     await page.getByLabel('Insert field into Header Body').selectOption({ label: 'Patient name' });
-    await page.getByRole('tab', { name: 'Footer Body' }).click();
-    // A Word file goes to the server to be converted (Syncfusion's Word Processor server, not run here: answered by the test).
+    // A Word file goes to the server to be converted (Syncfusion's Word Processor server, not run here: answered by
+    // the test). This one is a letterhead with a page footer and no page header.
     let sentWordFile = '';
     await page.route('**/api/documents/import', async (route) => {
       sentWordFile = route.request().postData() ?? '';
+      const footer = { blocks: [{ inlines: [{ text: 'Footer from Word' }] }] };
       await route.fulfill({
-        json: { sfdt: JSON.stringify({ sections: [{ blocks: [{ inlines: [{ text: 'Footer from Word' }] }], headersFooters: {} }] }) },
+        json: { sfdt: JSON.stringify({ sections: [{ blocks: [{ inlines: [{ text: 'Letter body' }] }], headersFooters: { footer } }] }) },
       });
     });
     const wordChooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Import into Footer Body' }).click();
+    await page.getByRole('button', { name: 'Import into the master template' }).filter({ visible: true }).click();
     await (await wordChooser).setFiles({ name: 'letterhead.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK word') });
-    await page.getByRole('dialog', { name: 'Replace the Footer Body?' }).getByRole('button', { name: 'Replace' }).click();
-    await expect(toast(page, 'Imported letterhead.docx into Footer Body.')).toBeVisible();
     expect(sentWordFile).toContain('filename="letterhead.docx"');
+    // A master asks where the file goes: its own page header and footer are offered (and chosen) first.
+    const importInto = page.getByRole('dialog', { name: 'Import “letterhead.docx” into' });
+    await expect(importInto.getByRole('radio')).toHaveCount(3);
+    await expect(importInto.getByRole('radio', { name: /^Header Body and Footer Body/ })).toBeChecked();
+    await expect(importInto).toContainText('The file has no page header: Header Body stays as it is');
+    await importInto.getByRole('button', { name: 'Import' }).click();
+    await expect(toast(page, 'Imported letterhead.docx into Footer Body.')).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Footer Body' }).filter({ visible: true })).toHaveAttribute('aria-selected', 'true');
     await editorCanvas(page, 'Footer Body').click({ position: { x: 300, y: 120 } });
     // After the imported text, in a paragraph of its own.
     await page.keyboard.press('Control+End');
@@ -157,6 +164,9 @@ test.describe('Report templates', () => {
     expect(masterDocs.header).toContain('{{PatientName}}');
     expect(masterDocs.footer).toContain('Thank you for the referral.');
     expect(masterDocs.footer).toContain('Footer from Word');
+    // The letter's body went nowhere, and the header typed before stayed.
+    expect(masterDocs.footer).not.toContain('Letter body');
+    expect(masterDocs.header).not.toContain('Letter body');
 
     // A report template on it: its own text; reports get the master's header and footer.
     await page.getByRole('button', { name: 'All templates' }).click();
@@ -165,7 +175,7 @@ test.describe('Report templates', () => {
     await page.getByLabel('Body Part').fill('abdomen');
     await page.getByLabel('Template Name').fill('MRI Abdomen');
     await page.getByLabel('Template Title').fill('MRI REPORT - ABDOMEN & PELVIS WITH MRCP');
-    await page.getByLabel('Master Template').selectOption({ label: 'RadPICSAI Master Template' });
+    await page.getByLabel(/^Master Template/).selectOption({ label: 'RadPICSAI Master Template' });
     await editorCanvas(page).click({ position: { x: 300, y: 120 } });
     await page.keyboard.type('Draft to replace');
     // Import replaces the document with a .txt (or .sfdt) file, after asking: the document has text.

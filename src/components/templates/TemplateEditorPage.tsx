@@ -59,7 +59,9 @@ import { EditorStatus } from '@/components/document/EditorStatus';
 import type { WordEditorApi } from '@/components/document/WordEditor';
 import { REPORT_FIELDS, fieldToken, type ReportFieldKey } from '@/lib/report/fields';
 import { IMPORT_ACCEPT, checkImportFile, importKind, readImportedDocument } from '@/lib/templates/importDocument';
+import { splitDocument } from '@/lib/templates/letterhead';
 import { PanelResizeHandle, TEMPLATE_PANEL_WIDTH_VAR, loadPanelWidth } from './PanelResizeHandle';
+import { ImportTargetDialog, type ImportTarget } from './ImportTargetDialog';
 import { CheckTile, SegmentField, SelectField, StatusField, TextField } from './TemplateFields';
 
 // The editor is a large library: it loads the first time a template is opened, in the browser only.
@@ -201,6 +203,17 @@ export function TemplateEditorPage({
   const [confirm, setConfirm] = useState<Confirm>(null);
   /** An imported file waiting for the user to agree to replace the document with it. */
   const [pendingImport, setPendingImport] = useState<{ name: DocumentName; fileName: string; sfdt: string } | null>(null);
+  /**
+   * A file imported into a master, waiting for the user to choose where it goes: its body (as Header Body or
+   * Footer Body), or its own page header and footer (as both).
+   */
+  const [masterImport, setMasterImport] = useState<{
+    fileName: string;
+    body: string;
+    header: string | null;
+    footer: string | null;
+    target: ImportTarget;
+  } | null>(null);
   /** The document a Word file is being converted for, on the server. */
   const [importing, setImporting] = useState<DocumentName | null>(null);
   /** The settings panel folded to a strip, for a wider editor. */
@@ -532,8 +545,39 @@ export function TemplateEditorPage({
       showToast(result.error);
       return;
     }
+    if (name !== 'content') {
+      // A master: Header Body, Footer Body, or both from the file's page header and footer (the dialog asks).
+      const parts = await splitDocument(result.sfdt);
+      const letterhead = Boolean(parts?.header || parts?.footer);
+      setMasterImport({
+        fileName: file.name,
+        // Without its own page header and footer: a letterhead's document is what goes into the report's.
+        body: parts?.body ?? result.sfdt,
+        header: parts?.header ?? null,
+        footer: parts?.footer ?? null,
+        target: letterhead ? 'both' : name,
+      });
+      return;
+    }
     if (docDirty || docs[name]) setPendingImport({ name, fileName: file.name, sfdt: result.sfdt });
     else applyImport(name, file.name, result.sfdt);
+  };
+
+  /** The master import, where the user chose. */
+  const applyMasterImport = (target: ImportTarget) => {
+    const pending = masterImport;
+    setMasterImport(null);
+    if (!pending) return;
+    if (target === 'both') {
+      if (pending.header) editors.header.current?.replaceDocument(pending.header);
+      if (pending.footer) editors.footer.current?.replaceDocument(pending.footer);
+      const filled = [pending.header && DOCUMENT_INFO.header.title, pending.footer && DOCUMENT_INFO.footer.title].filter(Boolean);
+      setMasterDocument(pending.header ? 'header' : 'footer');
+      showToast(`Imported ${pending.fileName} into ${filled.join(' and ')}.`);
+      return;
+    }
+    setMasterDocument(target);
+    applyImport(target, pending.fileName, pending.body);
   };
 
   /** Import and the report fields for the document in `host`'s editor, at the right end of its ribbon's tab line. */
@@ -542,7 +586,8 @@ export function TemplateEditorPage({
       {editing ? (
         <>
           <ImportButton
-            label={`Import into ${DOCUMENT_INFO[host].title}`}
+            // A master's import asks where the file goes (ImportTargetDialog).
+            label={host === 'content' ? `Import into ${DOCUMENT_INFO.content.title}` : 'Import into the master template'}
             busy={importing === host}
             onFile={(file) => void importFile(host, file)}
           />
@@ -861,6 +906,15 @@ export function TemplateEditorPage({
         Every field and the {isMaster ? 'header and footer' : 'template content'} are emptied.
         {!isNew && ' The saved template changes only when you submit.'}
       </ConfirmDialog>
+      <ImportTargetDialog
+        fileName={masterImport?.fileName ?? null}
+        hasHeader={Boolean(masterImport?.header)}
+        hasFooter={Boolean(masterImport?.footer)}
+        target={masterImport?.target ?? 'header'}
+        onTarget={(target) => setMasterImport((current) => (current ? { ...current, target } : current))}
+        onImport={applyMasterImport}
+        onCancel={() => setMasterImport(null)}
+      />
       <ConfirmDialog
         open={pendingImport !== null}
         title={`Replace the ${pendingImport ? DOCUMENT_INFO[pendingImport.name].title : ''}?`}
