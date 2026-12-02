@@ -20,6 +20,7 @@ export const Tag = {
   AccessionNumber: 'x00080050',
   Modality: 'x00080060',
   Manufacturer: 'x00080070',
+  ReferringPhysicianName: 'x00080090',
   StudyDescription: 'x00081030',
   SeriesDescription: 'x0008103e',
 

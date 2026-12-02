@@ -41,6 +41,8 @@ export interface ExtractedMetadata {
   studyDescription: string | null;
   studyID: string | null;
   accessionNumber: string | null;
+  /** Referring Physician's Name, a person name (Family^Given). */
+  referringPhysicianName: string | null;
 
   // Series
   modality: string | null;

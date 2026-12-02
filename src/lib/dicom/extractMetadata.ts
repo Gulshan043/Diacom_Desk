@@ -61,6 +61,7 @@ export function extractMetadata(dataSet: DataSet): ExtractedMetadata {
     studyDescription: r.text(Tag.StudyDescription),
     studyID: r.text(Tag.StudyID),
     accessionNumber: r.text(Tag.AccessionNumber),
+    referringPhysicianName: r.text(Tag.ReferringPhysicianName),
 
     modality: r.string(Tag.Modality),
     seriesDescription: r.text(Tag.SeriesDescription),

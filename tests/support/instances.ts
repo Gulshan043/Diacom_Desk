@@ -19,6 +19,7 @@ const BASE: DicomInstanceMetadata = {
   studyDescription: 'CT Chest',
   studyID: null,
   accessionNumber: null,
+  referringPhysicianName: null,
   modality: 'CT',
   seriesDescription: 'Axial',
   seriesNumber: 1,
