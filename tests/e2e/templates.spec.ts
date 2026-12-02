@@ -223,7 +223,7 @@ test.describe('Report templates', () => {
     const title = page.getByLabel('Template Title');
     await expect(title).toHaveValue('CT CHEST');
     await expect(title).toBeDisabled();
-    await expect(page.getByText('Read only. Choose Edit to change it.')).toBeVisible();
+    await expect(page.getByText('Read only. Choose Edit to change it.').filter({ visible: true })).toBeVisible();
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(title).toBeEnabled();
 

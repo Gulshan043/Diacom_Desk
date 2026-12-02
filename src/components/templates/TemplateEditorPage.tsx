@@ -89,6 +89,7 @@ interface Documents {
 type DocumentName = Exclude<keyof Documents, 'key'>;
 
 const NO_DOCUMENTS = { content: '', header: '', footer: '' } as const;
+const DOCUMENT_NAMES: readonly DocumentName[] = ['content', 'header', 'footer'];
 
 /** Each document's name and what it is for. */
 const DOCUMENT_INFO: Record<DocumentName, { title: string; hint: string }> = {
@@ -289,10 +290,9 @@ export function TemplateEditorPage({
   };
 
   /** Another type shows other documents: those being edited are kept (as they are now) for switching back. */
+  // Every document's editor stays open whatever the type (see documentsCard): switching only shows others.
   const chooseType = (type: TemplateType) => {
-    if (type === values.type) return;
-    setDocs((current) => ({ ...current, ...currentDocuments() }));
-    set('type', type);
+    if (type !== values.type) set('type', type);
   };
 
   const discardChanges = () => {
@@ -437,7 +437,6 @@ export function TemplateEditorPage({
    * report template's content, or a master's header and footer on two tabs
    * (both stay open, keeping their caret and undo history).
    */
-  const documentNames: DocumentName[] = isMaster ? ['header', 'footer'] : ['content'];
   const shown: DocumentName = isMaster ? masterDocument : 'content';
   /** The template's name and state, shown in the app's header. */
   const pageInfo = (
@@ -460,7 +459,7 @@ export function TemplateEditorPage({
    */
   const ribbonTitle = (host: DocumentName) => (
     <div className="flex h-full items-center border-r border-line pr-2 pl-2">
-      {isMaster ? (
+      {host !== 'content' ? (
         <div
           role="tablist"
           aria-label="Master documents"
@@ -568,20 +567,22 @@ export function TemplateEditorPage({
     >
       {/* The editors fill this box exactly (its size comes from the layout, not from the editors). */}
       <div className="relative max-lg:h-144 lg:min-h-0 lg:flex-1">
-        {documentNames.map((name) => (
-          // The other tab's editor stays laid out at full size, only invisible: its ribbon then fits when shown.
+        {DOCUMENT_NAMES.map((name) => (
+          // All three editors are made once, with the page, and stay laid out at full size; the others are only
+          // invisible. Switching the type or the master's tab then makes no editor (which takes the page about
+          // half a second, frozen), and an editor's ribbon fits as soon as it is shown.
           <div
             key={name}
-            id={isMaster ? `template-document-${name}` : undefined}
-            role={isMaster ? 'tabpanel' : undefined}
-            aria-labelledby={isMaster ? `template-tab-${name}-in-${name}` : undefined}
+            id={name !== 'content' ? `template-document-${name}` : undefined}
+            role={name !== 'content' ? 'tabpanel' : undefined}
+            aria-labelledby={name !== 'content' ? `template-tab-${name}-in-${name}` : undefined}
             inert={name !== shown}
             className={cn('absolute inset-0', name !== shown && 'invisible')}
           >
             <WordEditor
               document={{ content: docs[name], key: docs.key }}
               readOnly={!editing}
-              documentName={[values.name || 'Template', isMaster ? DOCUMENT_INFO[name].title : ''].filter(Boolean).join(' - ')}
+              documentName={[values.name || 'Template', name !== 'content' ? DOCUMENT_INFO[name].title : ''].filter(Boolean).join(' - ')}
               apiRef={editors[name]}
               onChange={() => setDocDirty(true)}
               status={<EditorStatus state={saveState} />}
