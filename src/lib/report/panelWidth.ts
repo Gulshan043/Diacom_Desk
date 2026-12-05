@@ -5,7 +5,13 @@
  */
 
 export const REPORT_PANEL_MIN_WIDTH = 360;
-export const REPORT_PANEL_DEFAULT_WIDTH = 640;
+/**
+ * Until the user chooses, the panel takes this share of the window, and at
+ * least REPORT_PANEL_DEFAULT_MIN_WIDTH: room for an A4 page at the report's
+ * 77% zoom, without scrolling sideways.
+ */
+const REPORT_PANEL_DEFAULT_SHARE = 0.45;
+const REPORT_PANEL_DEFAULT_MIN_WIDTH = 680;
 /**
  * Room kept beside the panel for the series column and the image, from lg
  * (1024px) where the panel sits beside the image. REPORT_PANEL_WIDTH
@@ -25,15 +31,21 @@ export function clampReportPanelWidth(width: number, viewportWidth: number): num
   return Math.min(Math.max(Math.round(width), REPORT_PANEL_MIN_WIDTH), maxReportPanelWidth(viewportWidth));
 }
 
+/** The panel's width until the user chooses one, in a viewport this wide. */
+export function defaultReportPanelWidth(viewportWidth: number): number {
+  const width = Math.max(REPORT_PANEL_DEFAULT_MIN_WIDTH, viewportWidth * REPORT_PANEL_DEFAULT_SHARE);
+  return Number.isFinite(width) ? clampReportPanelWidth(width, viewportWidth) : REPORT_PANEL_DEFAULT_MIN_WIDTH;
+}
+
 /** The width chosen last time, or the default. */
 export function loadReportPanelWidth(): number {
   try {
     const saved = Number(localStorage.getItem(STORAGE_KEY));
-    return Number.isFinite(saved) && saved >= REPORT_PANEL_MIN_WIDTH ? Math.round(saved) : REPORT_PANEL_DEFAULT_WIDTH;
+    if (Number.isFinite(saved) && saved >= REPORT_PANEL_MIN_WIDTH) return Math.round(saved);
   } catch {
     // No storage (server rendering, tests, storage disabled).
-    return REPORT_PANEL_DEFAULT_WIDTH;
   }
+  return defaultReportPanelWidth(typeof window === 'undefined' ? Number.POSITIVE_INFINITY : window.innerWidth);
 }
 
 export function saveReportPanelWidth(width: number): void {

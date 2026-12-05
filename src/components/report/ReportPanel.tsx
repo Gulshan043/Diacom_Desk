@@ -9,9 +9,9 @@ import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
 import { fieldSearches } from '@/lib/report/fields';
 import {
-  REPORT_PANEL_DEFAULT_WIDTH,
   REPORT_PANEL_MIN_WIDTH,
   clampReportPanelWidth,
+  defaultReportPanelWidth,
   maxReportPanelWidth,
   saveReportPanelWidth,
 } from '@/lib/report/panelWidth';
@@ -105,7 +105,7 @@ function ResizeHandle({ panelRef }: { panelRef: RefObject<HTMLElement | null> })
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       onLostPointerCapture={endDrag}
-      onDoubleClick={() => keep(REPORT_PANEL_DEFAULT_WIDTH)}
+      onDoubleClick={() => keep(defaultReportPanelWidth(viewportWidth()))}
       onKeyDown={(event) => {
         const step = event.shiftKey ? 128 : 32;
         const next =

@@ -57,8 +57,8 @@ interface WordEditorProps {
   readOnly?: boolean;
   /** File name for Export. */
   documentName: string;
-  /** Zoom to the page width whenever the editor's size changes (narrow panels). */
-  fitWidth?: boolean;
+  /** The zoom each document opens at (1 = 100%); the user can change it in the status bar. */
+  zoom?: number;
   apiRef: RefObject<WordEditorApi | null>;
   /** The user changed the document (not called while a document is loaded). */
   onChange: () => void;
@@ -114,7 +114,7 @@ export function WordEditor({
   document: doc,
   readOnly = false,
   documentName,
-  fitWidth,
+  zoom,
   apiRef,
   onChange,
   status,
@@ -188,7 +188,7 @@ export function WordEditor({
       loading.current = false;
     }
     caretPlaced.current = false;
-    if (fitWidth) container.documentEditor.fitPage('FitPageWidth');
+    if (zoom !== undefined) container.documentEditor.zoomFactor = zoom;
     // Only a new key reloads: `content` alone changes as a draft is saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.key]);
@@ -220,7 +220,6 @@ export function WordEditor({
         const container = containerRef.current;
         if (!container || box.clientWidth === 0 || box.clientHeight === 0) return;
         container.resize();
-        if (fitWidth) container.documentEditor.fitPage('FitPageWidth');
       });
     });
     observer.observe(box);
@@ -228,7 +227,7 @@ export function WordEditor({
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [fitWidth]);
+  }, []);
 
   return (
     <div

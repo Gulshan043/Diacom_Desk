@@ -11,10 +11,10 @@ import {
   type ReportFieldValues,
 } from '@/lib/report/fields';
 import {
-  REPORT_PANEL_DEFAULT_WIDTH,
   REPORT_PANEL_MIN_WIDTH,
   REPORT_PANEL_RESERVED_WIDTH,
   clampReportPanelWidth,
+  defaultReportPanelWidth,
   loadReportPanelWidth,
   maxReportPanelWidth,
 } from '@/lib/report/panelWidth';
@@ -232,9 +232,18 @@ describe('report panel width', () => {
     expect(maxReportPanelWidth(300)).toBe(REPORT_PANEL_MIN_WIDTH);
   });
 
+  it('starts at 45% of the window, wide enough for the page, and never past what leaves the image room', () => {
+    expect(defaultReportPanelWidth(1600)).toBe(720);
+    // At least room for an A4 page at the report's zoom.
+    expect(defaultReportPanelWidth(1280)).toBe(680);
+    expect(defaultReportPanelWidth(1100)).toBe(1100 - REPORT_PANEL_RESERVED_WIDTH);
+    // No window (server rendering): the least default.
+    expect(defaultReportPanelWidth(Number.POSITIVE_INFINITY)).toBe(680);
+  });
+
   it('starts at the default without a saved width, and keeps a width the user chose', () => {
-    // No localStorage in these tests: the default.
-    expect(loadReportPanelWidth()).toBe(REPORT_PANEL_DEFAULT_WIDTH);
+    // No window or localStorage in these tests: the default.
+    expect(loadReportPanelWidth()).toBe(defaultReportPanelWidth(Number.POSITIVE_INFINITY));
     state().setReportPanelWidth(812.6);
     expect(state().reportPanelWidth).toBe(813);
     state().setReportPanelWidth(10);

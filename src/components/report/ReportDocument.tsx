@@ -8,6 +8,9 @@ import { useViewerStore } from '@/store/viewerStore';
 /** Saves the draft this long after the last change, so typing does not serialize the document each key. */
 const SAVE_DELAY_MS = 1000;
 
+/** The zoom a report opens at. */
+const REPORT_ZOOM = 0.77;
+
 /** What the report panel can do to the report. */
 export interface ReportDocumentApi {
   /** Adds a snippet (key image, measurements) after the caret's paragraph, and saves. */
@@ -86,7 +89,7 @@ export function ReportDocument({
     <WordEditor
       document={doc}
       documentName={documentName}
-      fitWidth
+      zoom={REPORT_ZOOM}
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
       status={<EditorStatus state="draft" />}
