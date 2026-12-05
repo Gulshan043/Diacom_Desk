@@ -255,7 +255,8 @@ export function WordEditor({
   return (
     <div
       ref={boxRef}
-      className="word-editor @container/editor size-full"
+      // White, with the controls the page puts in it (globals.css).
+      className="word-editor theme-light @container/editor size-full"
       // A click or key in the page places the caret: snippets go there from now on.
       onPointerDown={() => (caretPlaced.current = true)}
       onKeyDown={() => (caretPlaced.current = true)}

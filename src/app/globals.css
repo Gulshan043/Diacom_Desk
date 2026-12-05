@@ -1,9 +1,10 @@
 @import 'tailwindcss';
 
 /*
- * DICOM Desk design tokens. The interface is dark-only by design: radiology
+ * DICOM Desk design tokens. The interface is dark by design: radiology
  * workstations keep surroundings dark so images are judged against a
- * consistent low-luminance background.
+ * consistent low-luminance background. The report and template editors are
+ * the exception (.theme-light, below): white, like the page being written.
  */
 @theme {
   --color-canvas: #0d0f11;
@@ -34,6 +35,36 @@
 }
 
 @layer base {
+  /*
+   * The same tokens in light values, for everything inside: the editors and
+   * the report panel. Our blue is darkened to read on white (same hue).
+   */
+  .theme-light {
+    color-scheme: light;
+    --color-canvas: #eef1f4;
+    --color-sunken: #e6eaee;
+    --color-panel: #ffffff;
+    --color-raised: #f6f8fa;
+    --color-hover: #eef1f4;
+    --color-line: #e3e7eb;
+    --color-line-strong: #cfd6dd;
+
+    --color-fg: #1f2328;
+    --color-fg-muted: #57606a;
+    --color-fg-faint: #6e7781;
+
+    --color-accent: #1b75b0;
+    --color-accent-strong: #155d8c;
+    --color-accent-ink: #ffffff;
+    --color-accent-soft: rgb(27 117 176 / 0.1);
+
+    --color-ok: #1f8a5b;
+    --color-warn: #9a6700;
+    --color-danger: #d1453b;
+
+    color: var(--color-fg);
+  }
+
   html {
     color-scheme: dark;
     -webkit-font-smoothing: antialiased;
