@@ -8,7 +8,7 @@ import { useViewerStore } from '@/store/viewerStore';
 /** Saves the draft this long after the last change, so typing does not serialize the document each key. */
 const SAVE_DELAY_MS = 1000;
 
-/** The zoom a report opens at. */
+/** The zoom a report opens at, until its page is fitted to the panel's width (and then refitted as it is resized). */
 const REPORT_ZOOM = 0.77;
 
 /** What the report panel can do to the report. */
@@ -93,6 +93,7 @@ export function ReportDocument({
       document={doc}
       documentName={documentName}
       zoom={REPORT_ZOOM}
+      fitWidth
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
       status={<EditorStatus state="draft" />}

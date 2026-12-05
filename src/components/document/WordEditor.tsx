@@ -73,6 +73,13 @@ interface WordEditorProps {
   documentName: string;
   /** The zoom each document opens at (1 = 100%); the user can change it in the status bar. */
   zoom?: number;
+  /**
+   * The page fills the editor's width, with a narrow gap each side, as a
+   * document opens and as the editor is resized, however narrow (`zoom` is
+   * kept only while there is no width to fit). Until the user picks a zoom
+   * of their own in the status bar.
+   */
+  fitWidth?: boolean;
   apiRef: RefObject<WordEditorApi | null>;
   /** The user changed the document (not called while a document is loaded). */
   onChange: () => void;
@@ -92,6 +99,28 @@ interface WordEditorProps {
 
 type Container = DocumentEditorContainerComponent;
 
+/** Room around the pages, in CSS pixels: above, between and (beside a page wider than the view) to its left. */
+const PAGE_GAP = 12;
+
+/** The parts of the editor's page layout used to fit the page to the width (not in its typings). */
+interface EditorLayout {
+  documentHelper: { pages: { boundingRectangle: { width: number } }[]; viewerContainer: HTMLElement };
+  viewer: { pageLeft: number };
+}
+
+/**
+ * The zoom at which the first page fills the view's width less PAGE_GAP each
+ * side (the editor's own fit leaves 40px), or null before there is a page or
+ * a width. The editor centres a page in a width that includes its scrollbar.
+ */
+function pageWidthZoom(container: Container): number | null {
+  const layout = container.documentEditor as unknown as EditorLayout;
+  const pageWidth = layout.documentHelper.pages[0]?.boundingRectangle.width ?? 0;
+  const viewWidth = layout.documentHelper.viewerContainer.clientWidth;
+  if (pageWidth <= 0 || viewWidth <= 2 * PAGE_GAP) return null;
+  return (viewWidth - 2 * PAGE_GAP) / pageWidth;
+}
+
 /** The file name Export offers. */
 function nameDocument(container: Container | null, name: string): void {
   if (container) container.documentEditor.documentName = name || 'Document';
@@ -101,10 +130,12 @@ function nameDocument(container: Container | null, name: string): void {
  * Loads a document, puts in its page header and footer, and fills the
  * placeholders the text pass could not. Leaves nothing to undo.
  */
-function load(container: Container, { content, fields, header, footer }: WordDocument): void {
+function load(container: Container, { content, fields, header, footer }: WordDocument, opened: () => void): void {
   const editor = container.documentEditor;
   if (content) editor.open(content);
   else editor.openBlank();
+  // Before the page header and footer are visited: a change of zoom as the ribbon leaves their tab garbles it.
+  opened();
   if (editor.isReadOnly || !(fields || header || footer)) return;
   if (header || footer) {
     if (header) {
@@ -135,6 +166,7 @@ export function WordEditor({
   readOnly = false,
   documentName,
   zoom,
+  fitWidth = false,
   apiRef,
   onChange,
   status,
@@ -155,6 +187,25 @@ export function WordEditor({
   const caretPlaced = useRef(false);
   const onChangeRef = useRef(onChange);
   const insertToolsRef = useRef(insertTools);
+  const fitWidthRef = useRef(fitWidth);
+  /** The zoom last set here; another one is the user's own, which then stays. */
+  const zoomSet = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    fitWidthRef.current = fitWidth;
+  });
+
+  /** With fitWidth: fits the page to the width, unless the user has picked a zoom since the last fit. */
+  const fitPage = (container: Container) => {
+    const editor = container.documentEditor;
+    if (!fitWidthRef.current || editor.zoomFactor !== zoomSet.current) return;
+    // The editor's page layout (another for Web Layout) starts pages 30px from the left: this gap instead.
+    (editor as unknown as EditorLayout).viewer.pageLeft = PAGE_GAP;
+    const fitted = pageWidthZoom(container);
+    if (fitted === null) return;
+    editor.zoomFactor = fitted;
+    zoomSet.current = editor.zoomFactor;
+  };
+
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
     insertToolsRef.current = insertTools;
@@ -205,13 +256,17 @@ export function WordEditor({
     if (!container) return;
     loading.current = true;
     try {
-      load(container, doc);
+      load(container, doc, () => {
+        if (zoom !== undefined) container.documentEditor.zoomFactor = zoom;
+        // A new document fits the width again, whatever zoom the last one had.
+        zoomSet.current = container.documentEditor.zoomFactor;
+        fitPage(container);
+      });
     } finally {
       // Content events of the load itself arrive synchronously; later ones are the user's.
       loading.current = false;
     }
     caretPlaced.current = false;
-    if (zoom !== undefined) container.documentEditor.zoomFactor = zoom;
     // Only a new key reloads: `content` alone changes as a draft is saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.key]);
@@ -243,6 +298,7 @@ export function WordEditor({
         const container = containerRef.current;
         if (!container || box.clientWidth === 0 || box.clientHeight === 0) return;
         container.resize();
+        fitPage(container);
       });
     });
     observer.observe(box);
@@ -300,6 +356,8 @@ export function WordEditor({
             container.ribbon?.addGroup('Insert', group, 0);
           }
           shapeRibbon(container);
+          // Less room above and between the pages than the editor's 20px.
+          container.documentEditor.pageGap = PAGE_GAP;
           const slot = document.createElement('div');
           slot.className = 'word-editor-status';
           container.statusBarElement.appendChild(slot);

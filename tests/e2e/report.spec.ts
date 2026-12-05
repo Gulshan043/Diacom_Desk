@@ -146,6 +146,22 @@ test.describe('Report editor', () => {
     expect((await reportDocument(page)).text).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
     await page.screenshot({ path: test.info().outputPath('report-editor.png') });
 
+    // The page fills the panel's width, however narrow: narrowed, the page zooms out below
+    // the 77% it opened at; widened past where it started, it zooms in.
+    const zoom = async () => parseInt(await reportPanel(page).locator('.e-de-statusbar-zoom').innerText(), 10);
+    const zoomBefore = await zoom();
+    const dragWidthEdge = async (dx: number) => {
+      const edge = (await page.getByRole('separator', { name: 'Report width' }).boundingBox())!;
+      await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(edge.x + edge.width / 2 + dx, edge.y + edge.height / 2, { steps: 10 });
+      await page.mouse.up();
+    };
+    await dragWidthEdge(280);
+    await expect.poll(zoom).toBeLessThan(77);
+    await dragWidthEdge(-430);
+    await expect.poll(zoom).toBeGreaterThan(zoomBefore);
+
     // Hidden and shown again, then replaced by the metadata panel and back: the draft is still there.
     await page.getByRole('button', { name: 'Hide report' }).first().click();
     await expect(reportPanel(page)).toHaveCount(0);
