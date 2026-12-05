@@ -211,15 +211,16 @@ test.describe('Report editor', () => {
       await page.mouse.up();
     };
 
-    await expect.poll(width).toBe(640);
+    // 45% of the 1440px window is 648px: the default is the least, 680px, room for the page at 77%.
+    await expect.poll(width).toBe(680);
     const imageBefore = await imageWidth();
 
     // Dragged to the left, the panel widens and the image narrows by as much.
     await dragEdge(-200);
-    await expect.poll(width).toBe(840);
-    await expect(edge).toHaveAttribute('aria-valuenow', '840');
+    await expect.poll(width).toBe(880);
+    await expect(edge).toHaveAttribute('aria-valuenow', '880');
     await expect.poll(imageWidth).toBe(imageBefore - 200);
-    expect(await page.evaluate(() => localStorage.getItem('dicom-desk:report-panel-width'))).toBe('840');
+    expect(await page.evaluate(() => localStorage.getItem('dicom-desk:report-panel-width'))).toBe('880');
 
     // Never so wide that the series column and the image get less than 480px of the 1440px window.
     await dragEdge(-1000);
@@ -243,15 +244,15 @@ test.describe('Report editor', () => {
 
     // Double-click: back to the default.
     await edge.dblclick();
-    await expect.poll(width).toBe(640);
+    await expect.poll(width).toBe(680);
 
     // The width is kept when the report is hidden and shown again.
     await dragEdge(-100);
-    await expect.poll(width).toBe(740);
+    await expect.poll(width).toBe(780);
     await page.getByRole('button', { name: 'Hide report' }).first().click();
     await expect(panel).toHaveCount(0);
     await expect.poll(imageWidth).toBeGreaterThan(imageBefore);
     await page.getByRole('button', { name: 'Write report' }).click();
-    await expect.poll(width).toBe(740);
+    await expect.poll(width).toBe(780);
   });
 });
