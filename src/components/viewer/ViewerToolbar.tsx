@@ -37,6 +37,7 @@ import { MeasurementMenu } from './MeasurementMenu';
 import { EllipseRoiIcon } from './measurementIcons';
 import { RotateMenu } from './RotateMenu';
 import { ToolbarButton } from './ToolbarButton';
+import { ToolScroller } from './ToolScroller';
 
 interface ToolDefinition {
   tool: PrimaryTool;
@@ -83,7 +84,7 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line max-sm:hidden @max-[68rem]:mx-0.5" />;
+const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line max-sm:hidden" />;
 
 /** Opens and closes the report editor beside the image. */
 function ReportButton() {
@@ -188,8 +189,8 @@ export function ViewerToolbar() {
           <Logo />
         </button>
       </div>
-      {/* The tools scroll sideways when the toolbar is too narrow for them (a side panel open); the name stays. */}
-      <div className="flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden scrollbar-thin max-sm:contents">
+      {/* The tools slide sideways when the toolbar is too narrow for them (a side panel open); the name stays. */}
+      <ToolScroller>
         <Group label="Navigation">
           <ToolbarButton
             icon={PanelLeft}
@@ -278,7 +279,7 @@ export function ViewerToolbar() {
           />
         </Group>
 
-        <div className="ml-auto flex h-full items-center pl-2 max-sm:contents @max-[68rem]:pl-0.5">
+        <div className="ml-auto flex h-full items-center pl-2 max-sm:contents">
           <Divider />
           <Group label="Studies and files">
             <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
@@ -302,7 +303,7 @@ export function ViewerToolbar() {
             onClick={toggleMetadataPanel}
           />
         </div>
-      </div>
+      </ToolScroller>
     </div>
   );
 }
