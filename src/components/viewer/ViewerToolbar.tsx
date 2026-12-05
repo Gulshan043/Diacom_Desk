@@ -104,7 +104,7 @@ function ReportButton() {
 
 /**
  * The import report, while some files could not be loaded (it is always on
- * the study list's header). The Report button beside it is the study's report.
+ * the study list's header). The Report button, at the toolbar's right end, is the study's report.
  */
 function ImportIssuesButton() {
   const issueCount = useViewerStore((s) => s.issues.length);
@@ -292,16 +292,17 @@ export function ViewerToolbar() {
               onClick={() => setUploadDialogOpen(true)}
             />
             <ImportIssuesButton />
-            <ReportButton />
+            <ToolbarButton
+              icon={Info}
+              label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
+              text="Metadata"
+              pressed={isMetadataPanelOpen}
+              onClick={toggleMetadataPanel}
+            />
           </Group>
           <Divider />
-          <ToolbarButton
-            icon={Info}
-            label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
-            text="Metadata"
-            pressed={isMetadataPanelOpen}
-            onClick={toggleMetadataPanel}
-          />
+          {/* The report last, at the right end, beside the panel it opens. */}
+          <ReportButton />
         </div>
       </ToolScroller>
     </div>
