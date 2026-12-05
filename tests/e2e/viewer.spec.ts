@@ -63,6 +63,24 @@ test.describe('DICOM Desk main workflow', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test('shows the study list loading, not empty, until it knows whether a saved list comes back', async ({ page }) => {
+    // Who is signed in (and so whether there is a saved list) is held back for a moment.
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => (answer = resolve));
+    await page.route('**/api/auth/me', async (route) => {
+      await answered;
+      await route.continue();
+    });
+    await openApp(page);
+    await expect(page.getByText('Loading your saved studies…').filter({ visible: true })).toBeVisible();
+    await expect(page.getByText('Loading your studies…')).toBeVisible();
+    await expect(page.getByText('No studies loaded yet')).toHaveCount(0);
+
+    answer();
+    await expect(page.getByText('No studies loaded yet')).toBeVisible();
+    await expect(page.getByText('Loading your saved studies…')).toHaveCount(0);
+  });
+
   test('opens a whole folder, lists its studies and explains rejected files', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, SAMPLE_DATA, { folder: true });

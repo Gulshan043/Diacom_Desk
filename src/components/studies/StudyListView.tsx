@@ -1,6 +1,6 @@
 'use client';
 
-import { HardDrive, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
+import { HardDrive, LoaderCircle, Search, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { FileChoosers } from '@/components/intake/FileChoosers';
 import { plural } from '@/lib/path';
@@ -105,6 +105,7 @@ export function StudyListView() {
   const openStudy = useViewerStore((s) => s.openStudy);
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const setImportReportOpen = useViewerStore((s) => s.setImportReportOpen);
+  const isRestoring = useViewerStore((s) => s.isRestoringLibrary);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<StudySort>(DEFAULT_STUDY_SORT);
 
@@ -125,7 +126,11 @@ export function StudyListView() {
           <div>
             <h1 className="text-xl font-semibold tracking-tight">Study list</h1>
             <p className="mt-0.5 text-[13px] text-fg-muted">
-              {allRows.length > 0 ? plural(allRows.length, 'study', 'studies') : 'No studies loaded yet'}
+              {allRows.length > 0
+                ? plural(allRows.length, 'study', 'studies')
+                : isRestoring
+                  ? 'Loading your studies…'
+                  : 'No studies loaded yet'}
             </p>
           </div>
           <label className="relative block w-full sm:w-72">
@@ -163,9 +168,17 @@ export function StudyListView() {
           onRemove={(row) => removeStudy(row.studyInstanceUID)}
           removeDisabled={isImporting}
           emptyMessage={
-            allRows.length === 0
-              ? 'No studies yet. Choose DICOM files, a folder or a ZIP archive below.'
-              : `No studies match "${query}".`
+            allRows.length > 0 ? (
+              `No studies match "${query}".`
+            ) : isRestoring ? (
+              // Not "no studies" while the saved list is still being read: that reads as if it were lost.
+              <span role="status" className="inline-flex items-center gap-2">
+                <LoaderCircle aria-hidden className="size-4 animate-spin text-accent motion-reduce:animate-none" />
+                Loading your saved studies…
+              </span>
+            ) : (
+              'No studies yet. Choose DICOM files, a folder or a ZIP archive below.'
+            )
           }
         />
 

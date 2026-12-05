@@ -136,8 +136,14 @@ let wantedOwner: string | null = null;
  */
 export function openLibraryFor(userId: string | null): Promise<void> {
   wantedOwner = userId;
+  useViewerStore.getState().setRestoringLibrary(true);
   // Queued: signing in and out quickly must not interleave two restores.
-  opening = opening.then(() => restoreFor(userId));
+  opening = opening
+    .then(() => restoreFor(userId))
+    .finally(() => {
+      // Done when the list being restored is the one wanted; a later sign-in's restore is still to come.
+      if (wantedOwner === userId) useViewerStore.getState().setRestoringLibrary(false);
+    });
   return opening;
 }
 

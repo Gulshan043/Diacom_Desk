@@ -149,6 +149,12 @@ interface ViewerState {
   /** Save the study list in this browser (IndexedDB) so it survives a reload. Signed-in users only. */
   rememberStudies: boolean;
   /**
+   * The signed-in user's saved study list is still being read (from the page
+   * load until it is listed, or until it is known there is none): the study
+   * list shows it is loading rather than empty.
+   */
+  isRestoringLibrary: boolean;
+  /**
    * Changes when files that could not be read may be readable now (access
    * renewed, folder relinked, files imported again): panes and previews retry.
    */
@@ -210,6 +216,7 @@ interface ViewerActions {
   /** Adds instances restored from the saved library (those not already loaded). */
   restoreLibrary: (instances: readonly DicomInstance[]) => void;
   setRememberStudies: (remember: boolean) => void;
+  setRestoringLibrary: (restoring: boolean) => void;
   bumpFileAccessRevision: () => void;
   setActivePane: (pane: number) => void;
   /** Changes the number of panes. Remaining panes keep their series; new ones take unseen series of the study. */
@@ -372,6 +379,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
     error: null,
     toast: null,
     rememberStudies: false,
+    // Who is signed in, and so whether there is a list to restore, is found out as the page loads.
+    isRestoringLibrary: true,
     fileAccessRevision: 0,
 
     beginIntake: (total) => set({ intake: { status: 'running', phase: 'reading', processed: 0, total }, error: null }),
@@ -516,6 +525,8 @@ export const useViewerStore = create<ViewerStore>()((set) => {
       }),
 
     setRememberStudies: (remember) => set({ rememberStudies: remember }),
+
+    setRestoringLibrary: (restoring) => set({ isRestoringLibrary: restoring }),
 
     bumpFileAccessRevision: () => set((state) => ({ fileAccessRevision: state.fileAccessRevision + 1 })),
 
