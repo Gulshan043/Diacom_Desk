@@ -44,6 +44,8 @@ function ImportingOverlay() {
 /**
  * Viewer layout: the toolbar spans the top; below it the series panel (logo,
  * study and series) slides in and out beside the image and the metadata panel.
+ * The report slides in on the right at the window's full height, the toolbar
+ * narrowing beside it.
  */
 function ViewerLayout() {
   const isSeriesPanelOpen = useViewerStore((s) => s.isSeriesPanelOpen);
@@ -52,43 +54,46 @@ function ViewerLayout() {
   const reportPanelWidth = useViewerStore((s) => s.reportPanelWidth);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <ViewerToolbar />
-      <div className="relative flex min-h-0 flex-1 overflow-hidden">
-        <SidePanelSlot
-          side="left"
-          open={isSeriesPanelOpen}
-          width={SERIES_PANEL_WIDTH}
-          closedWidth={`${SERIES_PANEL_WIDTH} lg:w-0`}
-        >
-          <SeriesPanel />
-        </SidePanelSlot>
-        <div className="relative flex min-w-0 flex-1 overflow-hidden">
-          <main className="relative flex min-w-0 flex-1 flex-col">
-            <ErrorBanner />
-            <ViewerArea />
-            <CineBar />
-            <ImportingOverlay />
-          </main>
+    <div className="relative flex min-h-0 flex-1 overflow-hidden">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <ViewerToolbar />
+        <div className="relative flex min-h-0 flex-1 overflow-hidden">
           <SidePanelSlot
-            side="right"
-            open={isMetadataPanelOpen}
-            width="w-80 max-sm:w-full xl:w-[22rem]"
-            closedWidth="w-80 max-sm:w-full lg:w-0"
+            side="left"
+            open={isSeriesPanelOpen}
+            width={SERIES_PANEL_WIDTH}
+            closedWidth={`${SERIES_PANEL_WIDTH} lg:w-0`}
           >
-            <MetadataPanel />
+            <SeriesPanel />
           </SidePanelSlot>
-          <SidePanelSlot
-            side="right"
-            open={isReportPanelOpen}
-            width={REPORT_PANEL_WIDTH}
-            closedWidth={`${REPORT_PANEL_WIDTH} lg:w-0`}
-            style={{ [REPORT_PANEL_WIDTH_VAR]: `${reportPanelWidth}px` } as CSSProperties}
-          >
-            <ReportPanel />
-          </SidePanelSlot>
+          <div className="relative flex min-w-0 flex-1 overflow-hidden">
+            <main className="relative flex min-w-0 flex-1 flex-col">
+              <ErrorBanner />
+              <ViewerArea />
+              <CineBar />
+              <ImportingOverlay />
+            </main>
+            <SidePanelSlot
+              side="right"
+              open={isMetadataPanelOpen}
+              width="w-80 max-sm:w-full xl:w-[22rem]"
+              closedWidth="w-80 max-sm:w-full lg:w-0"
+            >
+              <MetadataPanel />
+            </SidePanelSlot>
+          </div>
         </div>
       </div>
+      {/* The report takes the window's full height, beside the toolbar too, so the editor gets the most room. */}
+      <SidePanelSlot
+        side="right"
+        open={isReportPanelOpen}
+        width={REPORT_PANEL_WIDTH}
+        closedWidth={`${REPORT_PANEL_WIDTH} lg:w-0`}
+        style={{ [REPORT_PANEL_WIDTH_VAR]: `${reportPanelWidth}px` } as CSSProperties}
+      >
+        <ReportPanel />
+      </SidePanelSlot>
     </div>
   );
 }

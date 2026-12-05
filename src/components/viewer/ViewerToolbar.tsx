@@ -161,8 +161,8 @@ export function ViewerToolbar() {
       role="toolbar"
       aria-label="Image tools"
       className={cn(
-        '@container flex h-12 shrink-0 items-center overflow-x-auto border-b border-line bg-panel px-1.5 py-1',
-        'max-sm:order-last max-sm:grid max-sm:h-auto max-sm:auto-cols-[4.25rem] max-sm:auto-rows-[2.75rem] max-sm:grid-flow-col max-sm:grid-rows-2 max-sm:justify-start max-sm:gap-0.5 max-sm:border-t max-sm:border-b-0 max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))] max-sm:[container-type:normal]',
+        '@container flex h-12 shrink-0 items-center border-b border-line bg-panel px-1.5 py-1',
+        'max-sm:order-last max-sm:grid max-sm:overflow-x-auto max-sm:h-auto max-sm:auto-cols-[4.25rem] max-sm:auto-rows-[2.75rem] max-sm:grid-flow-col max-sm:grid-rows-2 max-sm:justify-start max-sm:gap-0.5 max-sm:border-t max-sm:border-b-0 max-sm:pb-[max(0.25rem,env(safe-area-inset-bottom))] max-sm:[container-type:normal]',
       )}
     >
       {/*
@@ -188,117 +188,120 @@ export function ViewerToolbar() {
           <Logo />
         </button>
       </div>
-      <Group label="Navigation">
-        <ToolbarButton
-          icon={PanelLeft}
-          label={isSeriesPanelOpen ? 'Hide series panel' : 'Show series panel'}
-          text="Series"
-          pressed={isSeriesPanelOpen}
-          onClick={toggleSeriesPanel}
-        />
-      </Group>
-      <Divider />
-      {[
-        { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION },
-        { label: 'Measurement tools', tools: MEASUREMENT },
-      ].map((group) => (
-        <div key={group.label} className="flex h-full items-center max-sm:contents">
-          <Group label={group.label}>
-            {group.tools.map((item) => {
-              if (item === MEASUREMENT_MENU) return <MeasurementMenu key={item} />;
-              const { tool, label, text, icon } = item;
-              // Measuring and the Magnify lens on reformatted planes are not supported yet.
-              const unavailable = isMprOpen && !isToolAvailable(tool, 'mpr');
-              return (
-                <ToolbarButton
-                  key={tool}
-                  icon={icon}
-                  label={label}
-                  text={text}
-                  shortcut={SHORTCUT_LABELS[tool]}
-                  pressed={activeTool === tool}
-                  disabled={unavailable}
-                  hint={unavailable ? 'Not available in MPR' : undefined}
-                  onClick={() => toggleTool(tool)}
-                />
-              );
-            })}
-          </Group>
-          <Divider />
-        </div>
-      ))}
-      <Group label="Layout">
-        <LayoutPicker />
-        <ToolbarButton
-          icon={Axis3d}
-          label="MPR"
-          text="MPR"
-          shortcut={SHORTCUT_LABELS.mpr}
-          pressed={isMprOpen}
-          disabled={mprUnavailable !== null}
-          hint={mprUnavailable ?? undefined}
-          onClick={toggleMpr}
-        />
-      </Group>
-      <Divider />
-      <Group label="Cine">
-        <ToolbarButton
-          icon={Play}
-          label="Cine mode"
-          text="Cine"
-          shortcut={SHORTCUT_LABELS.cine}
-          pressed={isCineOpen}
-          disabled={!canCine && !isCineOpen}
-          hint={isMprOpen ? 'Not available in MPR' : 'Cine needs a series with at least 2 images'}
-          onClick={toggleCineBar}
-        />
-      </Group>
-      <Divider />
-      <Group label="View actions">
-        {/* Rotation and flips on reformatted planes are not supported yet. */}
-        <RotateMenu disabled={!isReady || isMprOpen} hint={isMprOpen ? 'Not available in MPR' : undefined} />
-        <ToolbarButton
-          icon={Contrast}
-          label="Invert"
-          text="Invert"
-          shortcut={SHORTCUT_LABELS.invert}
-          pressed={inverted}
-          disabled={!isReady}
-          onClick={() => toggleInvert()}
-        />
-        <ToolbarButton
-          icon={RotateCcw}
-          label="Reset view"
-          text="Reset View"
-          shortcut={SHORTCUT_LABELS.reset}
-          disabled={!isReady}
-          onClick={() => resetView()}
-        />
-      </Group>
-
-      <div className="ml-auto flex h-full items-center pl-2 max-sm:contents @max-[68rem]:pl-0.5">
-        <Divider />
-        <Group label="Studies and files">
-          <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
+      {/* The tools scroll sideways when the toolbar is too narrow for them (a side panel open); the name stays. */}
+      <div className="flex h-full min-w-0 flex-1 items-center overflow-x-auto overflow-y-hidden scrollbar-thin max-sm:contents">
+        <Group label="Navigation">
           <ToolbarButton
-            icon={Upload}
-            label="Upload"
-            text="Upload"
-            tone="primary"
-            disabled={isImporting}
-            onClick={() => setUploadDialogOpen(true)}
+            icon={PanelLeft}
+            label={isSeriesPanelOpen ? 'Hide series panel' : 'Show series panel'}
+            text="Series"
+            pressed={isSeriesPanelOpen}
+            onClick={toggleSeriesPanel}
           />
-          <ImportIssuesButton />
-          <ReportButton />
         </Group>
         <Divider />
-        <ToolbarButton
-          icon={Info}
-          label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
-          text="Metadata"
-          pressed={isMetadataPanelOpen}
-          onClick={toggleMetadataPanel}
-        />
+        {[
+          { label: 'Manipulation tools', tools: isMprOpen ? [...MANIPULATION, CROSSHAIRS] : MANIPULATION },
+          { label: 'Measurement tools', tools: MEASUREMENT },
+        ].map((group) => (
+          <div key={group.label} className="flex h-full items-center max-sm:contents">
+            <Group label={group.label}>
+              {group.tools.map((item) => {
+                if (item === MEASUREMENT_MENU) return <MeasurementMenu key={item} />;
+                const { tool, label, text, icon } = item;
+                // Measuring and the Magnify lens on reformatted planes are not supported yet.
+                const unavailable = isMprOpen && !isToolAvailable(tool, 'mpr');
+                return (
+                  <ToolbarButton
+                    key={tool}
+                    icon={icon}
+                    label={label}
+                    text={text}
+                    shortcut={SHORTCUT_LABELS[tool]}
+                    pressed={activeTool === tool}
+                    disabled={unavailable}
+                    hint={unavailable ? 'Not available in MPR' : undefined}
+                    onClick={() => toggleTool(tool)}
+                  />
+                );
+              })}
+            </Group>
+            <Divider />
+          </div>
+        ))}
+        <Group label="Layout">
+          <LayoutPicker />
+          <ToolbarButton
+            icon={Axis3d}
+            label="MPR"
+            text="MPR"
+            shortcut={SHORTCUT_LABELS.mpr}
+            pressed={isMprOpen}
+            disabled={mprUnavailable !== null}
+            hint={mprUnavailable ?? undefined}
+            onClick={toggleMpr}
+          />
+        </Group>
+        <Divider />
+        <Group label="Cine">
+          <ToolbarButton
+            icon={Play}
+            label="Cine mode"
+            text="Cine"
+            shortcut={SHORTCUT_LABELS.cine}
+            pressed={isCineOpen}
+            disabled={!canCine && !isCineOpen}
+            hint={isMprOpen ? 'Not available in MPR' : 'Cine needs a series with at least 2 images'}
+            onClick={toggleCineBar}
+          />
+        </Group>
+        <Divider />
+        <Group label="View actions">
+          {/* Rotation and flips on reformatted planes are not supported yet. */}
+          <RotateMenu disabled={!isReady || isMprOpen} hint={isMprOpen ? 'Not available in MPR' : undefined} />
+          <ToolbarButton
+            icon={Contrast}
+            label="Invert"
+            text="Invert"
+            shortcut={SHORTCUT_LABELS.invert}
+            pressed={inverted}
+            disabled={!isReady}
+            onClick={() => toggleInvert()}
+          />
+          <ToolbarButton
+            icon={RotateCcw}
+            label="Reset view"
+            text="Reset View"
+            shortcut={SHORTCUT_LABELS.reset}
+            disabled={!isReady}
+            onClick={() => resetView()}
+          />
+        </Group>
+
+        <div className="ml-auto flex h-full items-center pl-2 max-sm:contents @max-[68rem]:pl-0.5">
+          <Divider />
+          <Group label="Studies and files">
+            <ToolbarButton icon={LayoutList} label="Back to the study list" text="Studies" onClick={showStudyList} />
+            <ToolbarButton
+              icon={Upload}
+              label="Upload"
+              text="Upload"
+              tone="primary"
+              disabled={isImporting}
+              onClick={() => setUploadDialogOpen(true)}
+            />
+            <ImportIssuesButton />
+            <ReportButton />
+          </Group>
+          <Divider />
+          <ToolbarButton
+            icon={Info}
+            label={isMetadataPanelOpen ? 'Hide metadata panel' : 'Show metadata panel'}
+            text="Metadata"
+            pressed={isMetadataPanelOpen}
+            onClick={toggleMetadataPanel}
+          />
+        </div>
       </div>
     </div>
   );
