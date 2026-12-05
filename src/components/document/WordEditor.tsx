@@ -38,6 +38,20 @@ export interface WordEditorApi {
   replaceDocument: (sfdt: string) => void;
 }
 
+/** A button of the page's own in the ribbon's Insert tab. */
+export interface InsertTool {
+  /** Unique among the page's tools; part of the button's id. */
+  id: string;
+  text: string;
+  /** Its tooltip. */
+  title: string;
+  /** Icon classes: an icon of the editor's, or one of word-editor.css. */
+  iconCss: string;
+  onClick: () => void;
+}
+
+type RibbonGroup = Parameters<NonNullable<DocumentEditorContainerComponent['ribbon']>['addGroup']>[1];
+
 export interface WordDocument {
   /** SFDT; empty for a blank document. */
   content: string;
@@ -68,6 +82,12 @@ interface WordEditorProps {
   ribbonStart?: ReactNode;
   /** Shown at the right end of the ribbon's tab line (File, Home Tools, Insert, View): the page's own controls. */
   ribbonEnd?: ReactNode;
+  /**
+   * The page's own buttons, first in the Insert tab, as a group with this
+   * header. The buttons are drawn once, as the editor is created; their
+   * `onClick` may change.
+   */
+  insertTools?: { header: string; tools: readonly InsertTool[] };
 }
 
 type Container = DocumentEditorContainerComponent;
@@ -120,6 +140,7 @@ export function WordEditor({
   status,
   ribbonStart,
   ribbonEnd,
+  insertTools,
 }: WordEditorProps) {
   const containerRef = useRef<Container>(null);
   /** Where `status` goes: an element of ours at the end of the container's status bar. */
@@ -133,8 +154,10 @@ export function WordEditor({
   /** Whether the user has placed the caret since the document loaded. */
   const caretPlaced = useRef(false);
   const onChangeRef = useRef(onChange);
+  const insertToolsRef = useRef(insertTools);
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
+    insertToolsRef.current = insertTools;
   });
 
   useLayoutEffect(() => {
@@ -250,6 +273,31 @@ export function WordEditor({
         created={() => {
           const container = containerRef.current;
           if (!container) return;
+          // Before the ribbon is shaped, so the page's buttons keep out of overflow menus like the rest.
+          const pageTools = insertToolsRef.current;
+          if (pageTools && pageTools.tools.length > 0) {
+            const prefix = `${container.element.id}_ribbon_page`;
+            const group: RibbonGroup = {
+              id: prefix,
+              header: pageTools.header,
+              collections: [
+                {
+                  items: pageTools.tools.map((tool) => ({
+                    type: 'Button',
+                    id: `${prefix}_${tool.id}`,
+                    buttonSettings: {
+                      content: tool.text,
+                      iconCss: tool.iconCss,
+                      // The page's handler as it is now.
+                      clicked: () => insertToolsRef.current?.tools.find((current) => current.id === tool.id)?.onClick(),
+                    },
+                    ribbonTooltipSettings: { content: tool.title },
+                  })),
+                },
+              ],
+            };
+            container.ribbon?.addGroup('Insert', group, 0);
+          }
           shapeRibbon(container);
           const slot = document.createElement('div');
           slot.className = 'word-editor-status';

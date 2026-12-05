@@ -139,7 +139,9 @@ test.describe('Report editor', () => {
     await expect
       .poll(async () => (await reportDocument(page)).text)
       .toMatch(/Measurements\n•  Length: \d+\.\d mm — Axial 2\.5 mm, image \d+/);
-    await reportPanel(page).getByRole('button', { name: 'Add key image' }).click();
+    // Key image is the first button of the Insert tab.
+    await reportPanel(page).getByRole('tab', { name: 'Insert' }).click();
+    await reportPanel(page).getByRole('button', { name: 'Key image', exact: true }).click();
     await expect.poll(async () => (await reportDocument(page)).sfdt).toContain('data:image/jpeg;base64,');
     expect((await reportDocument(page)).text).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
     await page.screenshot({ path: test.info().outputPath('report-editor.png') });

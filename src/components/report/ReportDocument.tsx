@@ -33,6 +33,7 @@ export function ReportDocument({
   footer,
   documentName,
   apiRef,
+  onKeyImage,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
@@ -41,6 +42,8 @@ export function ReportDocument({
   footer?: string;
   documentName: string;
   apiRef: RefObject<ReportDocumentApi | null>;
+  /** Key image, the first button of the Insert tab: adds the image on screen. */
+  onKeyImage: () => void;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
@@ -93,6 +96,18 @@ export function ReportDocument({
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
       status={<EditorStatus state="draft" />}
+      insertTools={{
+        header: 'Report',
+        tools: [
+          {
+            id: 'key_image',
+            text: 'Key image',
+            title: 'Add the image in the active pane, with its measurements',
+            iconCss: 'e-icons word-editor-icon-key-image',
+            onClick: onKeyImage,
+          },
+        ],
+      }}
     />
   );
 }

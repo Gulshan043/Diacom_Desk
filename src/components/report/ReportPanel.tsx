@@ -1,6 +1,6 @@
 'use client';
 
-import { ImagePlus, ListPlus, PanelRightClose, RotateCcw } from 'lucide-react';
+import { ListPlus, PanelRightClose, RotateCcw } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type RefObject } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -149,7 +149,8 @@ export function ReportPanel() {
   const showToast = useViewerStore((s) => s.showToast);
   const documentApi = useRef<ReportDocumentApi | null>(null);
   const panelRef = useRef<HTMLElement>(null);
-  const [addingImage, setAddingImage] = useState(false);
+  /** A key image is being captured: another click waits for it. */
+  const addingImage = useRef(false);
   const [confirmRestart, setConfirmRestart] = useState(false);
   /** Per study, for its new report: the fields and letterhead to put in as it opens, and a counter that remounts it on Start over. */
   const [starts, setStarts] = useState<
@@ -184,12 +185,13 @@ export function ReportPanel() {
   };
 
   const insertKeyImage = async () => {
-    setAddingImage(true);
+    if (addingImage.current) return;
+    addingImage.current = true;
     try {
       const sfdt = await keyImageForReport();
       if (sfdt) documentApi.current?.insertSnippet(sfdt);
     } finally {
-      setAddingImage(false);
+      addingImage.current = false;
     }
   };
 
@@ -222,17 +224,7 @@ export function ReportPanel() {
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
           {writing && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={ImagePlus}
-                title="Add the image in the active pane, with its measurements"
-                aria-label="Add key image"
-                disabled={addingImage}
-                onClick={() => void insertKeyImage()}
-              >
-                <span className="max-sm:sr-only @max-[34rem]/report:sr-only">Key image</span>
-              </Button>
+              {/* Key image is the first button of the editor's Insert tab. */}
               <Button
                 variant="ghost"
                 size="sm"
@@ -266,6 +258,7 @@ export function ReportPanel() {
                 footer={starts[study.studyInstanceUID]?.footer}
                 documentName={['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')}
                 apiRef={documentApi}
+                onKeyImage={() => void insertKeyImage()}
               />
             </div>
           )
