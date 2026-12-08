@@ -1,9 +1,9 @@
 'use client';
 
-import { ListPlus, PanelRightClose, RotateCcw } from 'lucide-react';
+import { PanelRightClose, RotateCcw } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type RefObject } from 'react';
-import { Button, IconButton } from '@/components/ui/Button';
+import { IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
@@ -223,21 +223,9 @@ export function ReportPanel() {
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-0.5">
+          {/* Key image and Measurements are buttons of the editor's Insert tab. */}
           {writing && (
-            <>
-              {/* Key image is the first button of the editor's Insert tab. */}
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={ListPlus}
-                title="Add the measurements drawn on this study"
-                aria-label="Add measurements"
-                onClick={insertMeasurements}
-              >
-                <span className="max-sm:sr-only @max-[34rem]/report:sr-only">Measurements</span>
-              </Button>
-              <IconButton icon={RotateCcw} label="Start over with another template" onClick={() => setConfirmRestart(true)} />
-            </>
+            <IconButton icon={RotateCcw} label="Start over with another template" onClick={() => setConfirmRestart(true)} />
           )}
           <IconButton icon={PanelRightClose} label="Hide report" onClick={() => setOpen(false)} />
         </div>
@@ -260,6 +248,7 @@ export function ReportPanel() {
                 documentName={['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')}
                 apiRef={documentApi}
                 onKeyImage={() => void insertKeyImage()}
+                onMeasurements={insertMeasurements}
               />
             </div>
           )

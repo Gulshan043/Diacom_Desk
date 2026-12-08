@@ -135,12 +135,12 @@ test.describe('Report editor', () => {
     // A measurement drawn on the image, then the measurements and the image on screen.
     await page.getByRole('button', { name: /^Length measurement/ }).click();
     await dragOnViewport(page, { dx: -80, dy: -60 }, { dx: 80, dy: -60 });
-    await reportPanel(page).getByRole('button', { name: 'Add measurements' }).click();
+    // Measurements and Key image are buttons of the Insert tab.
+    await reportPanel(page).getByRole('tab', { name: 'Insert' }).click();
+    await reportPanel(page).getByRole('button', { name: 'Measurements', exact: true }).click();
     await expect
       .poll(async () => (await reportDocument(page)).text)
       .toMatch(/Measurements\n•  Length: \d+\.\d mm — Axial 2\.5 mm, image \d+/);
-    // Key image is the first button of the Insert tab.
-    await reportPanel(page).getByRole('tab', { name: 'Insert' }).click();
     await reportPanel(page).getByRole('button', { name: 'Key image', exact: true }).click();
     await expect.poll(async () => (await reportDocument(page)).sfdt).toContain('data:image/jpeg;base64,');
     expect((await reportDocument(page)).text).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);

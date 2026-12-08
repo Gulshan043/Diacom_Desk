@@ -34,6 +34,7 @@ export function ReportDocument({
   documentName,
   apiRef,
   onKeyImage,
+  onMeasurements,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
@@ -44,6 +45,8 @@ export function ReportDocument({
   apiRef: RefObject<ReportDocumentApi | null>;
   /** Key image, the first button of the Insert tab: adds the image on screen. */
   onKeyImage: () => void;
+  /** Measurements, in the Insert tab: adds the study's measurements. */
+  onMeasurements: () => void;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
@@ -106,6 +109,13 @@ export function ReportDocument({
             title: 'Add the image in the active pane, with its measurements',
             iconCss: 'e-icons word-editor-icon-key-image',
             onClick: onKeyImage,
+          },
+          {
+            id: 'measurements',
+            text: 'Measurements',
+            title: 'Add the measurements drawn on this study',
+            iconCss: 'e-icons word-editor-icon-measurements',
+            onClick: onMeasurements,
           },
         ],
       }}
