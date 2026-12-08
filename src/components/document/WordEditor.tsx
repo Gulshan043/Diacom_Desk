@@ -86,6 +86,8 @@ interface WordEditorProps {
   apiRef: RefObject<WordEditorApi | null>;
   /** The user changed the document (not called while a document is loaded). */
   onChange: () => void;
+  /** A document has been loaded (the first, and each new key) and is shown. */
+  onLoad?: () => void;
   /** Shown in the status bar after the zoom: whether the document is saved, a Save button. */
   status?: ReactNode;
   /** Shown at the start of the ribbon's tab line, before File: a title for the document. */
@@ -190,6 +192,7 @@ export function WordEditor({
   fitWidth = false,
   apiRef,
   onChange,
+  onLoad,
   status,
   ribbonStart,
   ribbonEnd,
@@ -207,6 +210,7 @@ export function WordEditor({
   /** Whether the user has placed the caret since the document loaded. */
   const caretPlaced = useRef(false);
   const onChangeRef = useRef(onChange);
+  const onLoadRef = useRef(onLoad);
   const insertToolsRef = useRef(insertTools);
   const fitWidthRef = useRef(fitWidth);
   /** The zoom last set here; another one is the user's own, which then stays. */
@@ -229,6 +233,7 @@ export function WordEditor({
 
   useLayoutEffect(() => {
     onChangeRef.current = onChange;
+    onLoadRef.current = onLoad;
     insertToolsRef.current = insertTools;
   });
 
@@ -290,6 +295,7 @@ export function WordEditor({
     caretPlaced.current = false;
     // A document opens on Home Tools, whatever tab the last one, or visiting its header and footer, left open.
     openHomeTab(container);
+    onLoadRef.current?.();
     const frame = requestAnimationFrame(() => openHomeTab(container));
     return () => cancelAnimationFrame(frame);
     // Only a new key reloads: `content` alone changes as a draft is saved.

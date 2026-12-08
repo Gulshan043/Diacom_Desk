@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { EditorLoading } from '@/components/document/EditorLoading';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
@@ -21,7 +22,7 @@ import { ReportHeader, STANDARD_REPORT } from './ReportHeader';
 // The editor is a large library: it loads the first time a report is started or opened, in the browser only.
 const ReportDocument = dynamic(() => import('./ReportDocument').then((m) => m.ReportDocument), {
   ssr: false,
-  loading: () => <p className="p-4 text-[13px] text-fg-muted">Loading the editor…</p>,
+  loading: () => <EditorLoading label="Loading the editor…" />,
 });
 
 /** The CSS variable holding the width the user chose, set on the panel's slot (DicomDeskApp). */
@@ -154,6 +155,13 @@ export function ReportPanel() {
   const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
   /**
+   * A report starting from a template: fetched, then opened in the editor,
+   * which shows a loader until the new report (a run after `fromRun`) is in.
+   */
+  const [starting, setStarting] = useState<{ studyUID: string; templateId: string; fromRun: number } | null>(null);
+  /** Counts starts: one overtaken by a later choice is dropped as its template arrives. */
+  const startCount = useRef(0);
+  /**
    * Per study, for its new report: the template it started from, the fields
    * and letterhead to put in as it opens, and a counter that remounts it on a
    * new start.
@@ -172,6 +180,7 @@ export function ReportPanel() {
   const isEdited = Boolean(studyUID && hasDraft && (edited[studyUID] ?? true));
   /** Whether the report started from a template (the standard report too): its status shows whether it was changed. */
   const fromTemplate = Boolean(studyUID && hasDraft && starts[studyUID]?.templateId);
+  const isStarting = studyUID !== null && starting?.studyUID === studyUID;
   // Once opened the editor stays (hidden with the panel), keeping its caret and undo history.
   const [editorLoaded, setEditorLoaded] = useState(open);
   if (open && !editorLoaded) setEditorLoaded(true);
@@ -179,8 +188,13 @@ export function ReportPanel() {
   /** Starts the report from a template (null: the standard report), replacing any draft once the new one is ready. */
   const start = async (templateId: string | null) => {
     if (!studyUID) return;
+    const startId = ++startCount.current;
+    setStarting({ studyUID, templateId: templateId ?? STANDARD_REPORT, fromRun: starts[studyUID]?.run ?? 0 });
     const result = await startReport(studyUID, templateId);
+    // Another template was chosen meanwhile: the report starts from that one instead.
+    if (startId !== startCount.current) return;
     if (!result.ok) {
+      setStarting(null);
       showToast(result.message);
       return;
     }
@@ -202,10 +216,15 @@ export function ReportPanel() {
     useViewerStore.getState().saveReport(studyUID, result.content);
   };
 
-  /** The template dropdown: starts the report at once, unless changes to it would be lost: then after a yes. */
+  /**
+   * The template dropdown: starts the report at once, unless changes to it would be lost: then after a yes.
+   * While a report is starting, another choice takes its place (the report on screen is going anyway).
+   */
   const chooseTemplate = (templateId: string) => {
-    if (!studyUID || (hasDraft && templateId === starts[studyUID]?.templateId)) return;
-    if (isEdited) setPendingTemplate(templateId);
+    if (!studyUID) return;
+    const shown = starting && isStarting ? starting.templateId : hasDraft ? starts[studyUID]?.templateId : undefined;
+    if (templateId === shown) return;
+    if (isEdited && !isStarting) setPendingTemplate(templateId);
     else void start(templateId === STANDARD_REPORT ? null : templateId);
   };
 
@@ -284,7 +303,10 @@ export function ReportPanel() {
       <ResizeHandle panelRef={panelRef} />
       <ReportHeader
         study={study ?? null}
-        templateId={studyUID && hasDraft ? (starts[studyUID]?.templateId ?? null) : null}
+        // The template being started shows at once; the field waits until its report is in.
+        templateId={
+          starting && isStarting ? starting.templateId : studyUID && hasDraft ? (starts[studyUID]?.templateId ?? null) : null
+        }
         onTemplate={chooseTemplate}
         name={reportName}
         defaultName={defaultName}
@@ -298,7 +320,8 @@ export function ReportPanel() {
         ) : (
           // A blank report until a template is chosen in the dropdown above (or the user just writes).
           editorLoaded && (
-            <div className="absolute inset-0">
+            // While another report starts, the one on screen can be neither typed in nor clicked.
+            <div className="absolute inset-0" inert={isStarting}>
               <ReportDocument
                 key={`${study.studyInstanceUID}:${starts[study.studyInstanceUID]?.run ?? 0}`}
                 studyInstanceUID={study.studyInstanceUID}
@@ -317,10 +340,18 @@ export function ReportPanel() {
                 onEdited={() => {
                   if (!edited[study.studyInstanceUID]) setEdited((current) => ({ ...current, [study.studyInstanceUID]: true }));
                 }}
+                onLoad={() => {
+                  const run = starts[study.studyInstanceUID]?.run ?? 0;
+                  // The report started is in (not one opened while its template was being fetched).
+                  setStarting((current) =>
+                    current && current.studyUID === study.studyInstanceUID && run <= current.fromRun ? current : null,
+                  );
+                }}
               />
             </div>
           )
         )}
+        {isStarting && <EditorLoading label="Loading the template…" />}
       </div>
 
       <ConfirmDialog

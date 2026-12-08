@@ -73,6 +73,7 @@ export function ReportDocument({
   onMeasurements,
   templateEdited,
   onEdited,
+  onLoad,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
@@ -91,6 +92,8 @@ export function ReportDocument({
   templateEdited: boolean | null;
   /** The user changed the report (typed, formatted, added a key image or measurements). */
   onEdited: () => void;
+  /** The report has opened in the editor, its letterhead and fields in. */
+  onLoad?: () => void;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
@@ -157,6 +160,7 @@ export function ReportDocument({
       fitWidth
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
+      onLoad={onLoad}
       status={<ReportStatus templateEdited={templateEdited} />}
       insertTools={{
         header: 'Report',
