@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { ViewState } from '@/lib/cornerstone/stackViewport';
 import { NO_TRANSFORM } from '@/lib/viewTransform';
-import { selectMprUnavailableReason, selectSelectedSeries, useViewerStore } from '@/store/viewerStore';
+import {
+  selectMprUnavailableReason,
+  selectPaneKeyImageCount,
+  selectSelectedSeries,
+  useViewerStore,
+} from '@/store/viewerStore';
 import { makeInstance } from '../support/instances';
 
 const view = (over: Partial<ViewState> = {}): ViewState => ({
@@ -117,6 +122,54 @@ describe('viewer store: study list and opening studies', () => {
     loadSeries(2);
     state().resetDataset();
     expect(state()).toMatchObject({ view: 'studies', studies: [], selectedSeriesUID: null });
+  });
+
+  it('keeps key images per study, in order, until deleted or the study goes', () => {
+    loadSeries(2);
+    const image = (id: string) => ({ id, kind: 'full' as const, src: 'data:,', width: 4, height: 3, caption: `Key image ${id}`, instanceId: 'S1.0' });
+    state().addKeyImage(STUDY, image('a'));
+    state().addKeyImage(STUDY, image('b'));
+    // Not for a study that is not loaded.
+    state().addKeyImage('nope', image('c'));
+    expect(state().keyImages[STUDY]?.map((k) => k.id)).toEqual(['a', 'b']);
+    expect(state().keyImages.nope).toBeUndefined();
+
+    state().removeKeyImage(STUDY, 'a');
+    expect(state().keyImages[STUDY]?.map((k) => k.id)).toEqual(['b']);
+    const before = state().keyImages;
+    state().removeKeyImage(STUDY, 'unknown');
+    expect(state().keyImages).toBe(before);
+
+    state().removeStudy(STUDY);
+    expect(state().keyImages[STUDY]).toBeUndefined();
+    state().addKeyImage(STUDY, image('d'));
+    expect(state().keyImages).toEqual({});
+  });
+
+  it("updates or removes an image's key images, and counts them for its pane", () => {
+    loadSeries(2);
+    const image = (id: string, instanceId: string | null) => ({ id, kind: 'full' as const, src: 'data:,', width: 4, height: 3, caption: id, instanceId });
+    state().addKeyImage(STUDY, image('a', 'S1.0'));
+    state().addKeyImage(STUDY, image('b', 'S1.1'));
+    state().addKeyImage(STUDY, image('c', 'S1.0'));
+    const ids = () => state().keyImages[STUDY]?.map((k) => k.id);
+    // The pane shows S1.0, captured twice.
+    expect(selectPaneKeyImageCount(state(), 0)).toBe(2);
+
+    // Update: in the first one's place; the other of the same image goes.
+    state().replaceKeyImage(STUDY, image('a2', 'S1.0'));
+    expect(ids()).toEqual(['a2', 'b']);
+    expect(selectPaneKeyImageCount(state(), 0)).toBe(1);
+    // An image without key images, or of no known image: added.
+    state().replaceKeyImage(STUDY, image('d', null));
+    expect(ids()).toEqual(['a2', 'b', 'd']);
+
+    state().removeKeyImagesOf(STUDY, 'S1.0');
+    expect(ids()).toEqual(['b', 'd']);
+    expect(selectPaneKeyImageCount(state(), 0)).toBe(0);
+    const before = state().keyImages;
+    state().removeKeyImagesOf(STUDY, 'S1.0');
+    expect(state().keyImages).toBe(before);
   });
 });
 

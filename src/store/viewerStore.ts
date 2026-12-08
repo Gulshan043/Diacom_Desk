@@ -55,6 +55,27 @@ export type ViewportState =
 /** The study list, the viewer, or the report templates page. */
 export type AppView = 'studies' | 'viewer' | 'templates';
 
+/**
+ * How a key image was taken: a rectangle of the image, the whole image (alone
+ * or with the patient details shown over it), or an outline drawn around a part.
+ */
+export type KeyImageKind = 'selection' | 'full' | 'details' | 'freeform';
+
+/** A key image captured from a pane: a JPEG to add to the study's report, and its caption. */
+export interface KeyImage {
+  id: string;
+  kind: KeyImageKind;
+  /** A data: URL. */
+  src: string;
+  /** In pixels. */
+  width: number;
+  height: number;
+  /** e.g. "Key image: Sag T2, image 3 of 20". */
+  caption: string;
+  /** The image it was taken from (its pane's star shows it captured); null if not known. */
+  instanceId: string | null;
+}
+
 /** A measurement plus the instance it was drawn on (null if not loaded here). */
 export interface ImageMeasurement extends Measurement {
   instanceId: string | null;
@@ -175,6 +196,14 @@ interface ViewerState {
    * only, like the images: they hold patient details and are never stored.
    */
   reports: Record<string, string>;
+  /**
+   * Key images captured from the panes, keyed by Study Instance UID, oldest
+   * first: kept to add to the study's report whenever wanted. For the session
+   * only, like the drafts.
+   */
+  keyImages: Record<string, KeyImage[]>;
+  /** The Key images dialog: the open study's key images, to add to its report or delete. */
+  isKeyImagesOpen: boolean;
   isImportReportOpen: boolean;
   /** The upload dialog: drop or choose files, folders and ZIP archives. */
   isUploadDialogOpen: boolean;
@@ -243,6 +272,17 @@ interface ViewerActions {
   saveReport: (studyInstanceUID: string, sfdt: string) => void;
   /** Forgets a study's report draft, to start it again. */
   discardReport: (studyInstanceUID: string) => void;
+  /** Keeps a key image of a study (one still loaded). */
+  addKeyImage: (studyInstanceUID: string, image: KeyImage) => void;
+  /**
+   * Puts a key image in place of those taken from the same image (where the
+   * first of them was; the others go), or adds it when there are none.
+   */
+  replaceKeyImage: (studyInstanceUID: string, image: KeyImage) => void;
+  removeKeyImage: (studyInstanceUID: string, id: string) => void;
+  /** Removes the key images taken from an image. */
+  removeKeyImagesOf: (studyInstanceUID: string, instanceId: string) => void;
+  setKeyImagesOpen: (open: boolean) => void;
   setImportReportOpen: (open: boolean) => void;
   setUploadDialogOpen: (open: boolean) => void;
   setEngineState: (engine: EngineState) => void;
@@ -287,6 +327,8 @@ const emptyDataset = {
   ignoredFileCount: 0,
   measurements: [],
   reports: {},
+  keyImages: {},
+  isKeyImagesOpen: false,
   isImportReportOpen: false,
   isUploadDialogOpen: false,
   view: 'studies',
@@ -338,6 +380,14 @@ export function selectMprUnavailableReason(s: ViewerState, seriesInstanceUID: st
 }
 
 export const selectPaneSeries = (s: ViewerState, pane: number) => findSeries(s.studies, s.panes[pane]?.seriesUID ?? null);
+
+/** How many key images were taken from the image a pane shows (its star is highlighted then). */
+export function selectPaneKeyImageCount(s: ViewerState, pane: number): number {
+  const instanceId = s.panes[pane]?.instanceId;
+  const series = selectPaneSeries(s, pane);
+  if (!instanceId || !series) return 0;
+  return s.keyImages[series.studyInstanceUID]?.filter((k) => k.instanceId === instanceId).length ?? 0;
+}
 
 /** The study shown in the active pane, or else in any pane. */
 export function selectOpenStudy(s: ViewerState): DicomStudy | undefined {
@@ -625,6 +675,44 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         return { reports };
       }),
 
+    addKeyImage: (studyInstanceUID, image) =>
+      set((state) =>
+        state.studies.some((s) => s.studyInstanceUID === studyInstanceUID)
+          ? { keyImages: { ...state.keyImages, [studyInstanceUID]: [...(state.keyImages[studyInstanceUID] ?? []), image] } }
+          : {},
+      ),
+
+    replaceKeyImage: (studyInstanceUID, image) =>
+      set((state) => {
+        if (!state.studies.some((s) => s.studyInstanceUID === studyInstanceUID)) return {};
+        const images = state.keyImages[studyInstanceUID] ?? [];
+        const source = image.instanceId;
+        const first = source === null ? -1 : images.findIndex((k) => k.instanceId === source);
+        const next =
+          first < 0
+            ? [...images, image]
+            : images.flatMap((k, i) => (i === first ? [image] : k.instanceId === source ? [] : [k]));
+        return { keyImages: { ...state.keyImages, [studyInstanceUID]: next } };
+      }),
+
+    removeKeyImage: (studyInstanceUID, id) =>
+      set((state) => {
+        const images = state.keyImages[studyInstanceUID];
+        if (!images?.some((image) => image.id === id)) return {};
+        return { keyImages: { ...state.keyImages, [studyInstanceUID]: images.filter((image) => image.id !== id) } };
+      }),
+
+    removeKeyImagesOf: (studyInstanceUID, instanceId) =>
+      set((state) => {
+        const images = state.keyImages[studyInstanceUID];
+        if (!images?.some((image) => image.instanceId === instanceId)) return {};
+        return {
+          keyImages: { ...state.keyImages, [studyInstanceUID]: images.filter((image) => image.instanceId !== instanceId) },
+        };
+      }),
+
+    setKeyImagesOpen: (open) => set({ isKeyImagesOpen: open }),
+
     setImportReportOpen: (open) => set({ isImportReportOpen: open }),
     setUploadDialogOpen: (open) => set({ isUploadDialogOpen: open }),
 
@@ -656,9 +744,12 @@ export const useViewerStore = create<ViewerStore>()((set) => {
         const panes = state.panes.map((p) => (p.seriesUID && removedSeries.has(p.seriesUID) ? EMPTY_PANE : p));
         const reports = { ...state.reports };
         delete reports[studyInstanceUID];
+        const keyImages = { ...state.keyImages };
+        delete keyImages[studyInstanceUID];
         return {
           instances,
           reports,
+          keyImages,
           instanceOrder: state.instanceOrder.filter((id) => !removed.has(id)),
           studies: state.studies.filter((s) => s !== study),
           measurements: state.measurements.filter((m) => !m.instanceId || !removed.has(m.instanceId)),
