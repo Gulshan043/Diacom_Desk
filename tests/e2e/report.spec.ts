@@ -132,9 +132,15 @@ test.describe('Report editor', () => {
     await expect(templateStatus).toHaveText('Template unchanged');
 
     // Unchanged, another template replaces it without asking; back to CT Chest the same way.
-    await templateSelect.selectOption({ label: 'MR Knee' });
+    await templateSelect.click();
+    await templateList(page).getByRole('option', { name: 'MR Knee' }).click();
     await expect.poll(async () => (await reportDocument(page)).text).toContain('MR KNEE');
-    await templateSelect.selectOption({ label: 'CT Chest' });
+    // The keyboard chooses too: the list opens at the current template, MR Knee, and Up goes to CT Chest.
+    await templateSelect.focus();
+    await templateSelect.press('Enter');
+    await expect(templateList(page).getByRole('option', { selected: true })).toHaveText('MR Knee');
+    await templateSelect.press('ArrowUp');
+    await templateSelect.press('Enter');
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Exam: CT CHEST');
 
     // Typing goes into the report, not to the viewer's shortcuts ("l" is Length, "e" Ellipse).
