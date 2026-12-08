@@ -3,6 +3,7 @@
 import { FileText, LayoutTemplate, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/ui/Button';
+import { Select, type SelectOption } from '@/components/ui/Select';
 import type { TemplateSummary } from '@/lib/templates/template';
 import { rankTemplates } from '@/lib/templates/templateList';
 import { reportFieldsForStudy } from '@/services/reportService';
@@ -64,30 +65,25 @@ export function ReportHeader({
   const templates = useReportTemplates(study);
   // A template no longer listed (deactivated meanwhile) still shows as the report's.
   const known = templateId === null || templateId === STANDARD_REPORT || templates.some((t) => t.id === templateId);
+  const options: SelectOption[] = [
+    { value: STANDARD_REPORT, label: 'Standard report' },
+    ...templates.map((t) => ({ value: t.id, label: t.name })),
+    ...(!known && templateId !== null ? [{ value: templateId, label: 'Current template' }] : []),
+  ];
 
   return (
     <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line pr-1.5 pl-4">
-      <label className={fieldClass} title="The template the report starts from">
-        <LayoutTemplate aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />
-        <select
-          aria-label="Report template"
-          disabled={!study}
-          value={templateId ?? ''}
-          onChange={(event) => event.target.value && onTemplate(event.target.value)}
-          className="h-full min-w-0 flex-1 cursor-pointer truncate bg-transparent text-[13px] text-fg outline-none disabled:cursor-default"
-        >
-          <option value="" disabled>
-            Select Template
-          </option>
-          <option value={STANDARD_REPORT}>Standard report</option>
-          {templates.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-          {!known && <option value={templateId}>Current template</option>}
-        </select>
-      </label>
+      <Select
+        label="Report template"
+        title="The template the report starts from"
+        icon={LayoutTemplate}
+        placeholder="Select Template"
+        value={templateId}
+        options={options}
+        disabled={!study}
+        onChange={onTemplate}
+        className="flex-1"
+      />
       <label className={fieldClass} title="The report's name, used when it is printed or exported">
         <FileText aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />
         <span aria-hidden className="-ml-1 self-start pt-0.5 text-[11px] leading-none text-danger">

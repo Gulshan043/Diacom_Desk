@@ -18,6 +18,8 @@ import {
  * keeps the component on its element), as the draft is saved.
  */
 const reportPanel = (page: Page) => page.getByRole('complementary', { name: 'Report' });
+/** The template dropdown's open list (drawn in <body>, outside the panel). */
+const templateList = (page: Page) => page.getByRole('listbox', { name: 'Report template' });
 
 /** The report's document as SFDT, and the text of its runs. */
 async function reportDocument(page: Page): Promise<{ sfdt: string; text: string }> {
@@ -111,8 +113,11 @@ test.describe('Report editor', () => {
     await page.getByRole('button', { name: 'Write report' }).click();
     await waitForEditor(page);
     const templateSelect = reportPanel(page).getByRole('combobox', { name: 'Report template' });
-    await expect(templateSelect.locator('option')).toHaveText(['Select Template', 'Standard report', 'CT Chest', 'MR Knee']);
-    await templateSelect.selectOption({ label: 'CT Chest' });
+    await expect(templateSelect).toHaveText('Select Template');
+    await templateSelect.click();
+    await expect(templateList(page).getByRole('option')).toHaveText(['Standard report', 'CT Chest', 'MR Knee']);
+    await templateList(page).getByRole('option', { name: 'CT Chest' }).click();
+    await expect(templateSelect).toHaveText('CT Chest');
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Patient: PHANTOM, ALPHA (DD-0001)');
     const started = (await reportDocument(page)).text;
     expect(started).toContain('Exam: CT CHEST');
@@ -190,7 +195,8 @@ test.describe('Report editor', () => {
     await expect(reportPanel(page).getByRole('textbox', { name: 'Report name' })).toHaveValue('PHANTOM, ALPHA');
 
     // Another template from the dropdown: after confirming, the draft goes and the standard report starts.
-    await reportPanel(page).getByRole('combobox', { name: 'Report template' }).selectOption({ label: 'Standard report' });
+    await reportPanel(page).getByRole('combobox', { name: 'Report template' }).click();
+    await templateList(page).getByRole('option', { name: 'Standard report' }).click();
     const confirm = page.getByRole('dialog', { name: 'Start the report over with this template?' });
     await confirm.getByRole('button', { name: 'Discard and start over' }).click();
     await waitForEditor(page);
@@ -208,8 +214,16 @@ test.describe('Report editor', () => {
     await waitForEditor(page);
     // Signed out, the dropdown offers the standard report only.
     const templateSelect = reportPanel(page).getByRole('combobox', { name: 'Report template' });
-    await expect(templateSelect.locator('option')).toHaveText(['Select Template', 'Standard report']);
-    await templateSelect.selectOption({ label: 'Standard report' });
+    await templateSelect.click();
+    await expect(templateList(page).getByRole('option')).toHaveText(['Standard report']);
+    // Escape closes the list unchanged; the keyboard opens it again and chooses.
+    await page.keyboard.press('Escape');
+    await expect(templateList(page)).toHaveCount(0);
+    await expect(templateSelect).toBeFocused();
+    await templateSelect.press('ArrowDown');
+    await expect(templateList(page)).toBeVisible();
+    await templateSelect.press('Enter');
+    await expect(templateSelect).toHaveText('Standard report');
     await waitForEditor(page);
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Radiology report');
     expect((await reportDocument(page)).text).toContain('Reported by — on');

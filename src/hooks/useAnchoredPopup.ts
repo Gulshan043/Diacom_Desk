@@ -24,14 +24,15 @@ import {
  *
  * `placement` is for a button elsewhere (in a corner of a pane): `above`
  * puts the popup over the button when it fits, `alignEnd` lines up their
- * right edges instead of their centres.
+ * right edges instead of their centres, `alignStart` their left edges (a
+ * dropdown list under its field).
  */
 export function useAnchoredPopup(
   open: boolean,
   dismiss: () => void,
-  placement: { above?: boolean; alignEnd?: boolean } = {},
+  placement: { above?: boolean; alignEnd?: boolean; alignStart?: boolean } = {},
 ) {
-  const { above = false, alignEnd = false } = placement;
+  const { above = false, alignEnd = false, alignStart = false } = placement;
   const anchorRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties>({});
@@ -50,7 +51,11 @@ export function useAnchoredPopup(
       const anchor = anchorRef.current?.getBoundingClientRect();
       const width = popupRef.current?.offsetWidth ?? 0;
       if (!anchor) return;
-      const start = alignEnd ? anchor.right - width : anchor.left + anchor.width / 2 - width / 2;
+      const start = alignStart
+        ? anchor.left
+        : alignEnd
+          ? anchor.right - width
+          : anchor.left + anchor.width / 2 - width / 2;
       const left = Math.min(Math.max(8, start), window.innerWidth - width - 8);
       const height = popupRef.current?.offsetHeight ?? 0;
       const fitsBelow = anchor.bottom + 6 + height <= window.innerHeight - 8;
@@ -61,7 +66,7 @@ export function useAnchoredPopup(
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [open, above, alignEnd]);
+  }, [open, above, alignEnd, alignStart]);
 
   useEffect(() => {
     if (!open) return;
