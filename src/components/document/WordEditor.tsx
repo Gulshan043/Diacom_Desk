@@ -344,8 +344,15 @@ export function WordEditor({
           hidden = true;
           return;
         }
+        // A zoom moves focus into the editor (Syncfusion's): resized while shown, focus stays where it was,
+        // on the panel's edge sized with the keyboard, say. The zoom is applied now so it can be given back.
+        const focused = hidden ? null : document.activeElement;
         container.resize();
         fitPage(container);
+        if (focused instanceof HTMLElement && focused !== document.body) {
+          container.documentEditor.dataBind();
+          if (focused.isConnected && document.activeElement !== focused) focused.focus({ preventScroll: true });
+        }
         if (hidden) openHomeTab(container);
         hidden = false;
       });
