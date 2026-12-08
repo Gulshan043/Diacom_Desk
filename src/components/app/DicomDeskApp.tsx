@@ -9,6 +9,7 @@ import { IntakeProgressView } from '@/components/intake/IntakeProgressView';
 import { UploadDialog } from '@/components/intake/UploadDialog';
 import { AnnotationTextDialog } from '@/components/viewer/AnnotationTextDialog';
 import { MetadataPanel } from '@/components/metadata/MetadataPanel';
+import { KeyImagesDialog } from '@/components/report/KeyImagesDialog';
 import { REPORT_PANEL_WIDTH, REPORT_PANEL_WIDTH_VAR, ReportPanel } from '@/components/report/ReportPanel';
 import { SERIES_PANEL_WIDTH, SeriesPanel } from '@/components/series/SeriesPanel';
 import { StudyListView } from '@/components/studies/StudyListView';
@@ -94,6 +95,7 @@ function ViewerLayout() {
       >
         <ReportPanel />
       </SidePanelSlot>
+      <KeyImagesDialog />
     </div>
   );
 }

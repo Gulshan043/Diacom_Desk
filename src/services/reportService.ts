@@ -200,6 +200,33 @@ export function removePaneKeyImages(pane: number): void {
   state.showToast(count === 1 ? 'Key image removed.' : `${count} key images of this image removed.`);
 }
 
+/** Puts a snippet into the open report without taking the focus; false when no report is open. */
+type ReportInsert = (sfdt: string) => boolean;
+
+let reportInsert: ReportInsert | null = null;
+
+/** The report panel takes key images while it is mounted. Returns the function that stops it. */
+export function receiveKeyImages(insert: ReportInsert): () => void {
+  reportInsert = insert;
+  return () => {
+    if (reportInsert === insert) reportInsert = null;
+  };
+}
+
+/**
+ * Adds key images to the open report, in order, after the caret's paragraph
+ * (whether or not the report panel shows). Returns how many were added: none
+ * when no report is open.
+ */
+export function addKeyImagesToReport(images: readonly KeyImage[]): number {
+  let added = 0;
+  for (const image of images) {
+    if (!reportInsert?.(keyImageSnippet(image))) break;
+    added++;
+  }
+  return added;
+}
+
 /**
  * Every measurement drawn on the study's images, by series and image, to
  * paste into the report. Null, after a toast saying why, when there are none.

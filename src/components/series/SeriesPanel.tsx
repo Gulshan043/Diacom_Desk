@@ -1,6 +1,6 @@
 'use client';
 
-import { Layers, PanelLeftClose, Ruler } from 'lucide-react';
+import { Layers, PanelLeftClose, Ruler, Star } from 'lucide-react';
 import { memo, useCallback, useMemo } from 'react';
 import { EngineStatusBadge } from '@/components/app/EngineStatusBadge';
 import { IconButton } from '@/components/ui/Button';
@@ -132,8 +132,8 @@ function StudyHeader({ study }: { study: DicomStudy }) {
 }
 
 /**
- * Left column of the viewer, below the toolbar: the logo, the open study, its measurement count
- * and its series as cards with previews and live loading progress. Other
+ * Left column of the viewer, below the toolbar: the logo, the open study, its measurement count,
+ * its key images (a dialog) and its series as cards with previews and live loading progress. Other
  * loaded studies are opened from the study list.
  */
 export function SeriesPanel() {
@@ -146,6 +146,8 @@ export function SeriesPanel() {
   const selectSeries = useViewerStore((s) => s.selectSeries);
   const setOpen = useViewerStore((s) => s.setSeriesPanelOpen);
   const setMetadataPanelOpen = useViewerStore((s) => s.setMetadataPanelOpen);
+  const setKeyImagesOpen = useViewerStore((s) => s.setKeyImagesOpen);
+  const studyKeyImages = useViewerStore((s) => (study ? (s.keyImages[study.studyInstanceUID]?.length ?? 0) : 0));
   const showStudyList = useViewerStore((s) => s.showStudyList);
 
   // On small screens the panel overlays the image: close it once a series is chosen.
@@ -195,6 +197,17 @@ export function SeriesPanel() {
           className="mb-2 flex w-full items-center rounded-md border border-accent/40 px-2.5 py-2 text-left text-[13px] text-fg hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
         >
           Measurements: <span className="pl-1 tabular-nums">{studyMeasurements}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setKeyImagesOpen(true)}
+          aria-label={`Key images of this study: ${studyKeyImages}. Show them`}
+          className="mb-2 flex w-full items-center gap-2 rounded-md border border-accent/40 px-2.5 py-2 text-left text-[13px] text-fg hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-accent"
+        >
+          <Star aria-hidden className="size-3.5 text-accent" strokeWidth={2} />
+          <span>
+            Key images: <span className="pl-0.5 tabular-nums">{studyKeyImages}</span>
+          </span>
         </button>
         {study && (
           <ul aria-label="Series" className="space-y-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
@@ -13,7 +13,7 @@ import {
   maxReportPanelWidth,
   saveReportPanelWidth,
 } from '@/lib/report/panelWidth';
-import { keyImageForReport, measurementsForReport, startReport } from '@/services/reportService';
+import { keyImageForReport, measurementsForReport, receiveKeyImages, startReport } from '@/services/reportService';
 import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { ReportDocumentApi } from './ReportDocument';
 import { ReportHeader, STANDARD_REPORT } from './ReportHeader';
@@ -145,6 +145,7 @@ export function ReportPanel() {
   const studyUID = study?.studyInstanceUID ?? null;
   const hasDraft = useViewerStore((s) => (studyUID ? studyUID in s.reports : false));
   const showToast = useViewerStore((s) => s.showToast);
+  const setKeyImagesOpen = useViewerStore((s) => s.setKeyImagesOpen);
   const documentApi = useRef<ReportDocumentApi | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   /** A key image is being captured: another click waits for it. */
@@ -249,6 +250,17 @@ export function ReportPanel() {
     }
   };
 
+  // Key images from the Key images dialog, whether or not the panel shows; the focus stays where it is.
+  useEffect(
+    () =>
+      receiveKeyImages((sfdt) => {
+        const api = documentApi.current;
+        api?.insertSnippet(sfdt, false);
+        return api !== null;
+      }),
+    [],
+  );
+
   const insertMeasurements = () => {
     const sfdt = studyUID && measurementsForReport(studyUID);
     if (sfdt) documentApi.current?.insertSnippet(sfdt);
@@ -299,6 +311,7 @@ export function ReportPanel() {
                 }
                 apiRef={documentApi}
                 onKeyImage={() => void insertKeyImage()}
+                onKeyImages={() => setKeyImagesOpen(true)}
                 onMeasurements={insertMeasurements}
                 templateEdited={fromTemplate ? isEdited : null}
                 onEdited={() => {

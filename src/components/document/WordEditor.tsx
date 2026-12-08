@@ -31,8 +31,10 @@ export interface WordEditorApi {
   /**
    * Adds an SFDT snippet (a key image, a list) as paragraphs of its own after
    * the caret's paragraph, or at the end when the caret was never placed.
+   * The editor then takes the focus, unless `focus` is false (the snippet
+   * came from elsewhere on the page, which keeps it).
    */
-  insertSnippet: (sfdt: string) => void;
+  insertSnippet: (sfdt: string, focus?: boolean) => void;
   /** Types text at the caret (a template field). */
   insertText: (value: string) => void;
   /** Replaces the document with an imported one (SFDT): a change of the user's, reported to onChange. */
@@ -233,7 +235,7 @@ export function WordEditor({
   useLayoutEffect(() => {
     apiRef.current = {
       serialize: () => containerRef.current?.documentEditor.serialize() ?? '',
-      insertSnippet: (sfdt) => {
+      insertSnippet: (sfdt, focus = true) => {
         const editor = containerRef.current?.documentEditor;
         if (!editor || editor.isReadOnly) return;
         if (caretPlaced.current) editor.selection.moveToParagraphEnd();
@@ -241,7 +243,7 @@ export function WordEditor({
         editor.editor.onEnter();
         editor.editor.paste(sfdt);
         caretPlaced.current = true;
-        editor.focusIn();
+        if (focus) editor.focusIn();
       },
       insertText: (value) => {
         const editor = containerRef.current?.documentEditor;

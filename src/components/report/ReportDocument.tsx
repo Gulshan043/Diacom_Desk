@@ -45,8 +45,11 @@ function ReportStatus({ templateEdited }: { templateEdited: boolean | null }) {
 
 /** What the report panel can do to the report. */
 export interface ReportDocumentApi {
-  /** Adds a snippet (key image, measurements) after the caret's paragraph, and saves. */
-  insertSnippet: (sfdt: string) => void;
+  /**
+   * Adds a snippet (key image, measurements) after the caret's paragraph, and
+   * saves. The editor takes the focus unless `focus` is false.
+   */
+  insertSnippet: (sfdt: string, focus?: boolean) => void;
   /** Closes without saving: the draft is being discarded. */
   discard: () => void;
 }
@@ -66,6 +69,7 @@ export function ReportDocument({
   documentName,
   apiRef,
   onKeyImage,
+  onKeyImages,
   onMeasurements,
   templateEdited,
   onEdited,
@@ -79,6 +83,8 @@ export function ReportDocument({
   apiRef: RefObject<ReportDocumentApi | null>;
   /** Key image, the first button of the Insert tab: adds the image on screen. */
   onKeyImage: () => void;
+  /** Key images, in the Insert tab: opens the dialog of the study's captured key images. */
+  onKeyImages: () => void;
   /** Measurements, in the Insert tab: adds the study's measurements. */
   onMeasurements: () => void;
   /** Whether the template the report started from has been changed since; null for a report not from a template. */
@@ -119,8 +125,8 @@ export function ReportDocument({
     if (fields || header || footer) timer.current = window.setTimeout(save, 0);
 
     apiRef.current = {
-      insertSnippet: (sfdt) => {
-        editorApi.current?.insertSnippet(sfdt);
+      insertSnippet: (sfdt, focus) => {
+        editorApi.current?.insertSnippet(sfdt, focus);
         changed.current = true;
         onEditedRef.current();
         save();
@@ -161,6 +167,13 @@ export function ReportDocument({
             title: 'Add the image in the active pane, with its measurements',
             iconCss: 'e-icons word-editor-icon-key-image',
             onClick: onKeyImage,
+          },
+          {
+            id: 'key_images',
+            text: 'Key images',
+            title: 'The key images captured from this study, to add to the report',
+            iconCss: 'e-icons word-editor-icon-key-images',
+            onClick: onKeyImages,
           },
           {
             id: 'measurements',
