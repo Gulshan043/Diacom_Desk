@@ -51,6 +51,15 @@
   left: var(--word-editor-ribbon-start, 0px);
 }
 
+/*
+ * File has no frame. The theme's own rule (`border: none; border-width: unset`)
+ * loses its `none` when a production build minifies the CSS, which leaves File
+ * framed by .e-btn's solid border; development builds are not minified.
+ */
+.word-editor .e-ribbon.e-rbn .e-ribbon-tab .e-ribbon-file-menu {
+  border: 0 none;
+}
+
 /* As specific as the theme's own rule (.e-ribbon.e-rbn:not(.e-rtl) .e-tab-header), and later. */
 .word-editor .e-ribbon.e-rbn:not(.e-rtl) .e-ribbon-tab > .e-tab-header {
   left: calc(var(--fileMenuWidth) + var(--word-editor-ribbon-start, 0px));
