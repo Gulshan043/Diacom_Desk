@@ -163,9 +163,10 @@ function load(container: Container, { content, fields, header, footer }: WordDoc
   if (header || footer) {
     // With local paste on, Syncfusion's paste reads the pasted section's page format whenever the body is a
     // single block, whether or not the SFDT has one (a letterhead may not), and then fails. Pasting given SFDT
-    // does not need local paste: it is off for these two.
+    // does not need local paste: it is off for these two. Set as a plain property: setProperties would drop the
+    // editor's pending changes, the zoom set as the document opened among them.
     const localPaste = editor.enableLocalPaste;
-    editor.setProperties({ enableLocalPaste: false }, true);
+    editor.enableLocalPaste = false;
     try {
       if (header) {
         editor.selection.goToHeader();
@@ -176,7 +177,7 @@ function load(container: Container, { content, fields, header, footer }: WordDoc
         editor.editor.paste(footer);
       }
     } finally {
-      editor.setProperties({ enableLocalPaste: localPaste }, true);
+      editor.enableLocalPaste = localPaste;
     }
     editor.selection.closeHeaderFooter();
   }
