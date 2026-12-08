@@ -137,6 +137,34 @@ function magnifyTool(): typeof import('@cornerstonejs/tools').MagnifyTool {
   return LensTool;
 }
 
+let stackScrollToolClass: typeof import('@cornerstonejs/tools').StackScrollTool | null = null;
+
+/**
+ * Cornerstone's StackScrollTool (registered under the same name,
+ * "StackScroll"), ignoring the wheel and drags on a stack pane without images
+ * (an empty pane, or a series still loading): Cornerstone throws "Stack
+ * Viewport has no images" for each step there.
+ */
+function stackScrollTool(): typeof import('@cornerstonejs/tools').StackScrollTool {
+  if (stackScrollToolClass) return stackScrollToolClass;
+  const { core, tools } = requireCornerstone();
+  const hasNoImages = (element: HTMLDivElement) => {
+    const viewport = core.getEnabledElement(element)?.viewport;
+    return !viewport || (viewport instanceof core.StackViewport && viewport.getImageIds().length === 0);
+  };
+  class ImageScrollTool extends tools.StackScrollTool {
+    override mouseWheelCallback(evt: Parameters<InstanceType<typeof tools.StackScrollTool>['mouseWheelCallback']>[0]): void {
+      if (!hasNoImages(evt.detail.element)) super.mouseWheelCallback(evt);
+    }
+    // Mouse and touch drags both come through here.
+    override _dragCallback(evt: Parameters<InstanceType<typeof tools.StackScrollTool>['_dragCallback']>[0]): void {
+      if (!hasNoImages(evt.detail.element)) super._dragCallback(evt);
+    }
+  }
+  stackScrollToolClass = ImageScrollTool;
+  return ImageScrollTool;
+}
+
 /** Zoom limits, relative to the fitted image (1 = 100%). */
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
@@ -150,7 +178,8 @@ function registerTools(): void {
     tools.WindowLevelTool,
     tools.ZoomTool,
     tools.PanTool,
-    tools.StackScrollTool,
+    // Registered as "StackScroll": does nothing on a pane without images.
+    stackScrollTool(),
     // Registered as "Magnify": a lens while the left button is held (stack panes only).
     magnifyTool(),
     tools.LengthTool,
