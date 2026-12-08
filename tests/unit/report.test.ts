@@ -19,7 +19,7 @@ import {
   maxReportPanelWidth,
 } from '@/lib/report/panelWidth';
 import { keyImageSfdt, measurementLine, measurementsSfdt, standardReport } from '@/lib/report/reportTemplate';
-import { TEXT_WIDTH, paragraph, sfdtDocument, table, text } from '@/lib/report/sfdt';
+import { PAGE_MARGINS, TEXT_WIDTH, paragraph, sfdtDocument, table, text, withPageMargins } from '@/lib/report/sfdt';
 import type { TemplateSummary } from '@/lib/templates/template';
 import { rankTemplates } from '@/lib/templates/templateList';
 import { useAuthStore } from '@/store/authStore';
@@ -176,6 +176,65 @@ describe('report documents', () => {
     expect(t.rows[0]!.rowFormat).toEqual({});
     expect(t.rows[0]!.cells[1]!.blocks).toEqual([paragraph('')]);
     expect(texts(sfdtDocument([paragraph([text('Bold', { bold: true })])]))).toEqual(['Bold']);
+  });
+
+  it('puts the narrow page margins on every section of any document, keeping the rest', () => {
+    expect(JSON.parse(sfdtDocument([])).sections[0].sectionFormat).toMatchObject(PAGE_MARGINS);
+    const full = JSON.parse(
+      withPageMargins(
+        JSON.stringify({
+          sections: [{ sectionFormat: { pageWidth: 595, leftMargin: 72, topMargin: 90 }, blocks: [] }, { blocks: [] }],
+          characterFormat: { fontFamily: 'Times New Roman' },
+        }),
+      )!,
+    );
+    expect(full.sections[0].sectionFormat).toEqual({ pageWidth: 595, ...PAGE_MARGINS });
+    expect(full.sections[1].sectionFormat).toEqual(PAGE_MARGINS);
+    expect(full.characterFormat).toEqual({ fontFamily: 'Times New Roman' });
+    // The editor's own (optimized) SFDT.
+    const optimized = JSON.parse(withPageMargins(JSON.stringify({ optimizeSfdt: true, sec: [{ secpr: { pw: 612, lm: 72, rm: 72 }, b: [] }] }))!);
+    expect(optimized.sec[0].secpr).toEqual({ pw: 612, lm: 36, rm: 36, tm: 36, bm: 36 });
+    // A document already at these margins is left as it is.
+    const again = JSON.parse(sfdtDocument([table([[[paragraph('a')]]], [1])]));
+    again.sections[0].blocks[0].grid = [300];
+    expect(JSON.parse(withPageMargins(JSON.stringify(again))!)).toEqual(again);
+    // Compressed SFDT and anything else are left to the editor.
+    expect(withPageMargins(JSON.stringify({ sfdt: 'UEsDBA==' }))).toBeNull();
+    expect(withPageMargins('not json')).toBeNull();
+  });
+
+  it('fits the tables of a document at other margins to the new text width, columns in proportion', () => {
+    // An imported Word template (the editor's optimized SFDT): A4, 1 inch margins, so 451.3pt of text.
+    const cell = (w: number, blocks: unknown[] = []) => ({ b: blocks, tcpr: { cw: w, pw: w, pwt: 2 } });
+    const wide = { tblpr: { pw: 389.25, pwt: 2, lin: 0 }, grd: [100, 289.25], r: [{ trpr: {}, c: [cell(100), cell(289.25)] }] };
+    const nested = { tblpr: { pw: 80, pwt: 2 }, grd: [80], r: [{ c: [cell(80)] }] };
+    const indented = { tblpr: { pw: 100, pwt: 1, lin: 4 }, grd: [451.3], r: [{ c: [cell(451.3, [nested])] }] };
+    const narrow = { tblpr: { pw: 150, pwt: 2 }, grd: [150], r: [{ c: [cell(150)] }] };
+    // Its own width short of its cells' (as Word files have): the editor lays it out at its own.
+    const mismatched = { tblpr: { pw: 389.25, pwt: 2 }, grd: [451], r: [{ c: [cell(451)] }] };
+    const doc = {
+      optimizeSfdt: true,
+      sec: [{ secpr: { pw: 595.3, lm: 72, rm: 72 }, b: [{ i: [] }, wide, indented, narrow, mismatched] }],
+    };
+    const [paragraphBlock, fitted, fittedIndented, kept, fittedMismatched] = JSON.parse(withPageMargins(JSON.stringify(doc))!).sec[0].b;
+    const text = 595.3 - 72; // The new text width.
+    const factor = text / 389.25;
+    expect(paragraphBlock).toEqual({ i: [] });
+    expect(fitted.tblpr.pw).toBeCloseTo(text);
+    expect(fitted.grd[0]).toBeCloseTo(100 * factor);
+    expect(fitted.grd[1]).toBeCloseTo(289.25 * factor);
+    expect(fitted.r[0].c[0].tcpr).toMatchObject({ pwt: 2 });
+    expect(fitted.r[0].c[0].tcpr.cw).toBeCloseTo(100 * factor);
+    expect(fitted.r[0].c[1].tcpr.pw).toBeCloseTo(289.25 * factor);
+    // Up to the right margin from its indent; a width in percent stays; the tables in its cells grow with it.
+    const indentFactor = (text - 4) / 451.3;
+    expect(fittedIndented.tblpr).toEqual({ pw: 100, pwt: 1, lin: 4 });
+    expect(fittedIndented.r[0].c[0].tcpr.cw).toBeCloseTo(text - 4);
+    expect(fittedIndented.r[0].c[0].b[0].r[0].c[0].tcpr.cw).toBeCloseTo(80 * indentFactor);
+    // Under half the old text width: its size kept.
+    expect(kept).toEqual(narrow);
+    expect(fittedMismatched.tblpr.pw).toBeCloseTo(text);
+    expect(fittedMismatched.r[0].c[0].tcpr.cw).toBeCloseTo(text);
   });
 
   it('starts the standard report with the patient and exam fields and the usual sections', () => {

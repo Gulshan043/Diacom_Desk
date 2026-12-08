@@ -46,8 +46,8 @@ export function standardReport(): string {
 
 /**
  * A key image with its caption, to paste into a report. `width` and `height`
- * are the captured image's pixels; it is shown at most 360pt wide (about
- * three quarters of the text width).
+ * are the captured image's pixels; it is shown at most 360pt wide (two
+ * thirds of the text width).
  */
 export function keyImageSfdt(src: string, width: number, height: number, caption: string): string {
   const scale = Math.min(1, 360 / Math.max(1, width));

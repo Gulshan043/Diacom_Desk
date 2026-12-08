@@ -7,6 +7,7 @@ import './word-editor.css';
 import { DocumentEditorContainerComponent, Ribbon } from '@syncfusion/ej2-react-documenteditor';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { PAGE_MARGINS, withPageMargins } from '@/lib/report/sfdt';
 import { setUpSyncfusion } from '@/lib/syncfusion/setup';
 import { shapeRibbon } from './ribbon';
 
@@ -127,12 +128,30 @@ function nameDocument(container: Container | null, name: string): void {
 }
 
 /**
+ * Opens a document with the app's page margins (PAGE_MARGINS), whatever its
+ * own. Compressed SFDT (the Word server's answer) is opened as it is, then
+ * again from the editor's own SFDT with the margins.
+ */
+function openDocument(editor: Container['documentEditor'], sfdt: string): void {
+  const fitted = withPageMargins(sfdt);
+  if (fitted !== null) {
+    editor.open(fitted);
+    return;
+  }
+  editor.open(sfdt);
+  const opened = withPageMargins(editor.serialize());
+  if (opened !== null) editor.open(opened);
+}
+
+/**
  * Loads a document, puts in its page header and footer, and fills the
  * placeholders the text pass could not. Leaves nothing to undo.
  */
 function load(container: Container, { content, fields, header, footer }: WordDocument, opened: () => void): void {
   const editor = container.documentEditor;
-  if (content) editor.open(content);
+  // Blank documents, here and from File > New, take these margins.
+  editor.setDefaultSectionFormat({ ...PAGE_MARGINS });
+  if (content) openDocument(editor, content);
   else editor.openBlank();
   // Before the page header and footer are visited: a change of zoom as the ribbon leaves their tab garbles it.
   opened();
@@ -235,7 +254,7 @@ export function WordEditor({
         if (!editor || editor.isReadOnly) return;
         loading.current = true;
         try {
-          editor.open(sfdt);
+          openDocument(editor, sfdt);
           editor.selection.moveToDocumentStart();
         } finally {
           loading.current = false;
