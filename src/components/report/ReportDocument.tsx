@@ -35,6 +35,7 @@ export function ReportDocument({
   apiRef,
   onKeyImage,
   onMeasurements,
+  onEdited,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
@@ -47,6 +48,8 @@ export function ReportDocument({
   onKeyImage: () => void;
   /** Measurements, in the Insert tab: adds the study's measurements. */
   onMeasurements: () => void;
+  /** The user changed the report (typed, formatted, added a key image or measurements). */
+  onEdited: () => void;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
@@ -59,13 +62,23 @@ export function ReportDocument({
   }));
   const timer = useRef<number | undefined>(undefined);
   const discarded = useRef(false);
+  /**
+   * Whether there is anything to keep: a draft or a new start opened, or a
+   * change since. A blank report nobody has written in leaves no draft.
+   */
+  const changed = useRef(Boolean(doc.content || fields || header || footer));
   const scheduleSave = useRef<() => void>(() => undefined);
+  const onEditedRef = useRef(onEdited);
+  useLayoutEffect(() => {
+    onEditedRef.current = onEdited;
+  });
 
   useLayoutEffect(() => {
     const save = () => {
       window.clearTimeout(timer.current);
+      if (!changed.current || discarded.current) return;
       const sfdt = editorApi.current?.serialize();
-      if (sfdt && !discarded.current) useViewerStore.getState().saveReport(studyInstanceUID, sfdt);
+      if (sfdt) useViewerStore.getState().saveReport(studyInstanceUID, sfdt);
     };
     // Fields and letterhead the editor put in as it opened are part of the draft at once.
     if (fields || header || footer) timer.current = window.setTimeout(save, 0);
@@ -73,6 +86,8 @@ export function ReportDocument({
     apiRef.current = {
       insertSnippet: (sfdt) => {
         editorApi.current?.insertSnippet(sfdt);
+        changed.current = true;
+        onEditedRef.current();
         save();
       },
       discard: () => {
@@ -81,6 +96,8 @@ export function ReportDocument({
       },
     };
     scheduleSave.current = () => {
+      changed.current = true;
+      onEditedRef.current();
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(save, SAVE_DELAY_MS);
     };

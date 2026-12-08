@@ -1,9 +1,7 @@
 'use client';
 
-import { PanelRightClose, RotateCcw } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import { useRef, useState, type RefObject } from 'react';
-import { IconButton } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
@@ -18,7 +16,7 @@ import {
 import { keyImageForReport, measurementsForReport, startReport } from '@/services/reportService';
 import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { ReportDocumentApi } from './ReportDocument';
-import { ReportStart } from './ReportStart';
+import { ReportHeader, STANDARD_REPORT } from './ReportHeader';
 
 // The editor is a large library: it loads the first time a report is started or opened, in the browser only.
 const ReportDocument = dynamic(() => import('./ReportDocument').then((m) => m.ReportDocument), {
@@ -151,15 +149,31 @@ export function ReportPanel() {
   const panelRef = useRef<HTMLElement>(null);
   /** A key image is being captured: another click waits for it. */
   const addingImage = useRef(false);
-  const [confirmRestart, setConfirmRestart] = useState(false);
-  /** Per study, for its new report: the fields and letterhead to put in as it opens, and a counter that remounts it on Start over. */
+  /** Another template chosen while a report is being written: starting it over waits for a yes. */
+  const [pendingTemplate, setPendingTemplate] = useState<string | null>(null);
+  const [confirmClose, setConfirmClose] = useState(false);
+  /**
+   * Per study, for its new report: the template it started from, the fields
+   * and letterhead to put in as it opens, and a counter that remounts it on a
+   * new start.
+   */
   const [starts, setStarts] = useState<
-    Record<string, { fields?: Record<string, string>; header?: string; footer?: string; run: number }>
+    Record<string, { templateId?: string; fields?: Record<string, string>; header?: string; footer?: string; run: number }>
   >({});
+  /**
+   * Per study, whether its report has been changed since it started (from a
+   * template or blank). Unknown (a draft from before the panel was last
+   * mounted) counts as changed, so nothing is discarded without asking.
+   */
+  const [edited, setEdited] = useState<Record<string, boolean>>({});
+  /** Per study, the report's name the user gave; the patient's until then. */
+  const [names, setNames] = useState<Record<string, string>>({});
+  const isEdited = Boolean(studyUID && hasDraft && (edited[studyUID] ?? true));
   // Once opened the editor stays (hidden with the panel), keeping its caret and undo history.
   const [editorLoaded, setEditorLoaded] = useState(open);
   if (open && !editorLoaded) setEditorLoaded(true);
 
+  /** Starts the report from a template (null: the standard report), replacing any draft once the new one is ready. */
   const start = async (templateId: string | null) => {
     if (!studyUID) return;
     const result = await startReport(studyUID, templateId);
@@ -167,21 +181,59 @@ export function ReportPanel() {
       showToast(result.message);
       return;
     }
+    // A report being written closes without saving: the new one takes its place.
+    documentApi.current?.discard();
     // Every spelling of every field, for those the text pass could not fill (split across runs of text).
     const fields = fieldSearches(result.fields);
     setStarts((current) => ({
       ...current,
-      [studyUID]: { fields, header: result.header, footer: result.footer, run: (current[studyUID]?.run ?? 0) + 1 },
+      [studyUID]: {
+        templateId: templateId ?? STANDARD_REPORT,
+        fields,
+        header: result.header,
+        footer: result.footer,
+        run: (current[studyUID]?.run ?? 0) + 1,
+      },
     }));
+    setEdited((current) => ({ ...current, [studyUID]: false }));
     useViewerStore.getState().saveReport(studyUID, result.content);
   };
 
+  /** The template dropdown: starts the report at once, unless changes to it would be lost: then after a yes. */
+  const chooseTemplate = (templateId: string) => {
+    if (!studyUID || (hasDraft && templateId === starts[studyUID]?.templateId)) return;
+    if (isEdited) setPendingTemplate(templateId);
+    else void start(templateId === STANDARD_REPORT ? null : templateId);
+  };
+
   const restart = () => {
-    setConfirmRestart(false);
+    const templateId = pendingTemplate;
+    setPendingTemplate(null);
+    if (templateId) void start(templateId === STANDARD_REPORT ? null : templateId);
+  };
+
+  /** Close: with changes made to the report, first asks whether to keep its draft or discard it. */
+  const close = () => {
+    if (isEdited) setConfirmClose(true);
+    else setOpen(false);
+  };
+
+  const keepAndClose = () => {
+    setConfirmClose(false);
+    setOpen(false);
+    showToast('Report closed. Its draft is kept: open the report to carry on.');
+  };
+
+  const discardAndClose = () => {
+    setConfirmClose(false);
+    setOpen(false);
     if (!studyUID) return;
-    // The open report closes without saving, then the draft goes: back to the choice of template.
+    // The open report closes without saving, the draft goes, and a blank report takes its place.
     documentApi.current?.discard();
     useViewerStore.getState().discardReport(studyUID);
+    setStarts((current) => ({ ...current, [studyUID]: { run: (current[studyUID]?.run ?? 0) + 1 } }));
+    setEdited((current) => ({ ...current, [studyUID]: false }));
+    showToast('Report discarded.');
   };
 
   const insertKeyImage = async () => {
@@ -201,8 +253,9 @@ export function ReportPanel() {
   };
 
   const patient = study ? (formatPersonName(study.patientName) ?? study.patientID) : null;
-  const subtitle = [patient, study && formatDicomDateShort(study.studyDate)].filter(Boolean).join(' · ');
-  const writing = Boolean(study && hasDraft);
+  /** The report's name until the user gives another: the patient's. */
+  const defaultName = patient ?? '';
+  const reportName = (studyUID ? names[studyUID] : undefined) ?? defaultName;
 
   return (
     <aside
@@ -215,28 +268,21 @@ export function ReportPanel() {
       )}
     >
       <ResizeHandle panelRef={panelRef} />
-      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-line pr-1.5 pl-4">
-        <h2 className="shrink-0 text-[11px] font-semibold tracking-wider text-fg-muted uppercase">Report</h2>
-        {subtitle && (
-          <span className="min-w-0 truncate text-xs text-fg-faint" title={subtitle}>
-            {subtitle}
-          </span>
-        )}
-        <div className="ml-auto flex shrink-0 items-center gap-0.5">
-          {/* Key image and Measurements are buttons of the editor's Insert tab. */}
-          {writing && (
-            <IconButton icon={RotateCcw} label="Start over with another template" onClick={() => setConfirmRestart(true)} />
-          )}
-          <IconButton icon={PanelRightClose} label="Hide report" onClick={() => setOpen(false)} />
-        </div>
-      </div>
+      <ReportHeader
+        study={study ?? null}
+        templateId={studyUID && hasDraft ? (starts[studyUID]?.templateId ?? null) : null}
+        onTemplate={chooseTemplate}
+        name={reportName}
+        defaultName={defaultName}
+        onName={(name) => studyUID && setNames((current) => ({ ...current, [studyUID]: name }))}
+        onClose={close}
+      />
 
       <div className="relative min-h-0 flex-1">
         {!study ? (
           <p className="p-4 text-[13px] text-fg-muted">Open a study to write its report.</p>
-        ) : !hasDraft ? (
-          <ReportStart key={study.studyInstanceUID} study={study} onStart={start} />
         ) : (
+          // A blank report until a template is chosen in the dropdown above (or the user just writes).
           editorLoaded && (
             <div className="absolute inset-0">
               <ReportDocument
@@ -245,29 +291,43 @@ export function ReportPanel() {
                 fields={starts[study.studyInstanceUID]?.fields}
                 header={starts[study.studyInstanceUID]?.header}
                 footer={starts[study.studyInstanceUID]?.footer}
-                documentName={['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')}
+                documentName={
+                  reportName.trim() ||
+                  ['Report', patient, formatDicomDateShort(study.studyDate)].filter(Boolean).join(' - ')
+                }
                 apiRef={documentApi}
                 onKeyImage={() => void insertKeyImage()}
                 onMeasurements={insertMeasurements}
+                onEdited={() => {
+                  if (!edited[study.studyInstanceUID]) setEdited((current) => ({ ...current, [study.studyInstanceUID]: true }));
+                }}
               />
             </div>
           )
         )}
       </div>
 
-      <p className="shrink-0 border-t border-line px-4 py-1.5 text-[11px] leading-4 text-fg-faint">
-        The draft is kept while the study is open in this tab, never stored. Print it or export it (File) to keep it.
-      </p>
-
       <ConfirmDialog
-        open={confirmRestart}
-        title="Start the report over?"
+        open={pendingTemplate !== null}
+        title="Start the report over with this template?"
         confirmLabel="Discard and start over"
         tone="danger"
-        onCancel={() => setConfirmRestart(false)}
+        onCancel={() => setPendingTemplate(null)}
         onConfirm={restart}
       >
-        This report&rsquo;s draft is discarded, and you choose a template again.
+        This report&rsquo;s draft is discarded, and a new report starts from the chosen template.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmClose}
+        title="Close the report?"
+        confirmLabel="Keep draft"
+        alternative={{ label: 'Discard', tone: 'danger', onSelect: discardAndClose }}
+        onCancel={() => setConfirmClose(false)}
+        onConfirm={keepAndClose}
+      >
+        Keep the draft to carry on later (it stays while this study is open in this tab), or discard it and start from a
+        blank report next time.
       </ConfirmDialog>
     </aside>
   );

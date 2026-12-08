@@ -11,6 +11,8 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Danger: the confirm button is styled as destructive. */
   tone?: 'default' | 'danger';
+  /** A third choice, between Cancel and the confirm button (Discard, beside Keep). */
+  alternative?: { label: string; tone?: 'default' | 'danger'; onSelect: () => void };
   onConfirm: () => void;
   onCancel: () => void;
 }
@@ -27,6 +29,7 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancel',
   tone = 'default',
+  alternative,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -63,6 +66,14 @@ export function ConfirmDialog({
         <Button autoFocus onClick={onCancel}>
           {cancelLabel}
         </Button>
+        {alternative && (
+          <Button
+            className={alternative.tone === 'danger' ? 'text-danger hover:text-danger' : undefined}
+            onClick={alternative.onSelect}
+          >
+            {alternative.label}
+          </Button>
+        )}
         <Button
           variant="primary"
           className={tone === 'danger' ? 'bg-danger text-black hover:bg-danger/85' : undefined}
