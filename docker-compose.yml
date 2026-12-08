@@ -11,6 +11,6 @@ services:
     image: syncfusion/word-processor-server:latest
     restart: unless-stopped
     environment:
-      SYNCFUSION_LICENSE_KEY: ${NEXT_SYNCFUSION_LICENSE_KEY:-}
+      SYNCFUSION_LICENSE_KEY: ${NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY:-}
     ports:
       - '127.0.0.1:6002:80'

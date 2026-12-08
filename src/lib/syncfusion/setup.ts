@@ -16,6 +16,6 @@ export function setUpSyncfusion(): void {
   if (done) return;
   done = true;
   Telemetry.disable();
-  const key = process.env.NEXT_SYNCFUSION_LICENSE_KEY;
+  const key = process.env.NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY;
   if (key) registerLicense(key);
 }
