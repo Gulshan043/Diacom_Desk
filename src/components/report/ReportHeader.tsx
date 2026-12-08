@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { Select, type SelectOption } from '@/components/ui/Select';
 import type { TemplateSummary } from '@/lib/templates/template';
-import { rankTemplates } from '@/lib/templates/templateList';
+import { templatesForStudy } from '@/lib/templates/templateList';
 import { reportFieldsForStudy } from '@/services/reportService';
 import { fetchTemplates } from '@/services/templateService';
 import { useAuthStore } from '@/store/authStore';
@@ -14,8 +14,11 @@ import type { DicomStudy } from '@/types/dicom';
 /** The select's value for the standard report (a template id is never empty). */
 export const STANDARD_REPORT = 'standard';
 
-/** The user's active report templates, suggested ones for the study first; none when signed out or on error. */
-function useReportTemplates(study: DicomStudy | null): TemplateSummary[] {
+/**
+ * The user's active report templates (all), and those for the study's modality, the ones for its body part
+ * first (forStudy); none when signed out or on error.
+ */
+function useReportTemplates(study: DicomStudy | null): { all: TemplateSummary[]; forStudy: TemplateSummary[] } {
   const signedIn = useAuthStore((s) => s.status === 'signedIn');
   const [templates, setTemplates] = useState<TemplateSummary[]>([]);
 
@@ -30,10 +33,12 @@ function useReportTemplates(study: DicomStudy | null): TemplateSummary[] {
     };
   }, [signedIn]);
 
-  if (!signedIn || !study) return [];
+  if (!signedIn || !study) return { all: [], forStudy: [] };
   const bodyPart = reportFieldsForStudy(study.studyInstanceUID)?.BodyPart;
-  const ranked = rankTemplates(templates, study.modalities, bodyPart && bodyPart !== '—' ? bodyPart : null);
-  return [...ranked.suggested, ...ranked.others];
+  return {
+    all: templates,
+    forStudy: templatesForStudy(templates, study.modalities, bodyPart && bodyPart !== '—' ? bodyPart : null),
+  };
 }
 
 const fieldClass =
@@ -63,12 +68,14 @@ export function ReportHeader({
   onClose: () => void;
 }) {
   const templates = useReportTemplates(study);
-  // A template no longer listed (deactivated meanwhile) still shows as the report's.
-  const known = templateId === null || templateId === STANDARD_REPORT || templates.some((t) => t.id === templateId);
+  // The report's template still shows when it is not one for the study (or no longer listed: deactivated meanwhile).
+  const listed =
+    templateId === null || templateId === STANDARD_REPORT || templates.forStudy.some((t) => t.id === templateId);
+  const current = listed ? null : templates.all.find((t) => t.id === templateId);
   const options: SelectOption[] = [
     { value: STANDARD_REPORT, label: 'Standard report' },
-    ...templates.map((t) => ({ value: t.id, label: t.name })),
-    ...(!known && templateId !== null ? [{ value: templateId, label: 'Current template' }] : []),
+    ...templates.forStudy.map((t) => ({ value: t.id, label: t.name })),
+    ...(!listed && templateId !== null ? [{ value: templateId, label: current?.name ?? 'Current template' }] : []),
   ];
 
   return (

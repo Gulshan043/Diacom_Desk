@@ -21,7 +21,7 @@ import {
 import { keyImageSfdt, measurementLine, measurementsSfdt, standardReport } from '@/lib/report/reportTemplate';
 import { PAGE_MARGINS, TEXT_WIDTH, paragraph, sfdtDocument, table, text, withPageMargins } from '@/lib/report/sfdt';
 import type { TemplateSummary } from '@/lib/templates/template';
-import { rankTemplates } from '@/lib/templates/templateList';
+import { templatesForStudy } from '@/lib/templates/templateList';
 import { useAuthStore } from '@/store/authStore';
 import { useViewerStore } from '@/store/viewerStore';
 import type { DicomStudy } from '@/types/dicom';
@@ -270,12 +270,14 @@ describe('report documents', () => {
 describe('report templates for a study', () => {
   const summary = (id: string, modality: string, bodyPart: string) => ({ id, modality, bodyPart }) as TemplateSummary;
 
-  it('suggests templates for its modality, its body part first, then lists the others', () => {
+  it('lists the templates for its modality only, its body part first', () => {
     const list = [summary('ct', 'CT', 'chest'), summary('mr-brain', 'MR', 'brain'), summary('mr-knee', 'MR', 'Knee')];
-    const ranked = rankTemplates(list, ['MR'], 'KNEE');
-    expect(ranked.suggested.map((t) => t.id)).toEqual(['mr-knee', 'mr-brain']);
-    expect(ranked.others.map((t) => t.id)).toEqual(['ct']);
-    expect(rankTemplates(list, ['MR'], null).suggested.map((t) => t.id)).toEqual(['mr-brain', 'mr-knee']);
+    const ids = (modalities: string[], bodyPart: string | null) =>
+      templatesForStudy(list, modalities, bodyPart).map((t) => t.id);
+    expect(ids(['MR'], 'KNEE')).toEqual(['mr-knee', 'mr-brain']);
+    expect(ids(['MR'], null)).toEqual(['mr-brain', 'mr-knee']);
+    expect(ids(['CT', 'SR'], 'CHEST')).toEqual(['ct']);
+    expect(ids(['US'], null)).toEqual([]);
   });
 });
 

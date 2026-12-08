@@ -98,6 +98,8 @@ test.describe('Report editor', () => {
     const masterTemplateId = ((await master.json()) as { template: { id: string } }).template.id;
     for (const [modality, bodyPart, name, lines] of [
       ['CT', 'chest', 'CT Chest', ['Patient: {{PatientName}} ({{PatientID}})', 'Exam: {{Modality}} {{BodyPart}}', 'Reported by {{Doctor}}']],
+      // One paragraph: the letterhead goes into a one-block report too.
+      ['CT', 'abdomen', 'CT Abdomen', ['CT ABDOMEN']],
       ['MR', 'knee', 'MR Knee', ['MR KNEE']],
     ] as const) {
       const created = await page.request.post('/api/templates', {
@@ -108,14 +110,15 @@ test.describe('Report editor', () => {
     await openApp(page);
     await openPhantom(page);
 
-    // Closed by default; it opens on a blank report, the templates in the dropdown, the study's modality first.
+    // Closed by default; it opens on a blank report. The dropdown lists the templates for the study's
+    // modality only (CT), the one for its body part (chest) first.
     await expect(reportPanel(page)).toHaveCount(0);
     await page.getByRole('button', { name: 'Write report' }).click();
     await waitForEditor(page);
     const templateSelect = reportPanel(page).getByRole('combobox', { name: 'Report template' });
     await expect(templateSelect).toHaveText('Select Template');
     await templateSelect.click();
-    await expect(templateList(page).getByRole('option')).toHaveText(['Standard report', 'CT Chest', 'MR Knee']);
+    await expect(templateList(page).getByRole('option')).toHaveText(['Standard report', 'CT Chest', 'CT Abdomen']);
     await templateList(page).getByRole('option', { name: 'CT Chest' }).click();
     await expect(templateSelect).toHaveText('CT Chest');
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Patient: PHANTOM, ALPHA (DD-0001)');
@@ -133,12 +136,12 @@ test.describe('Report editor', () => {
 
     // Unchanged, another template replaces it without asking; back to CT Chest the same way.
     await templateSelect.click();
-    await templateList(page).getByRole('option', { name: 'MR Knee' }).click();
-    await expect.poll(async () => (await reportDocument(page)).text).toContain('MR KNEE');
-    // The keyboard chooses too: the list opens at the current template, MR Knee, and Up goes to CT Chest.
+    await templateList(page).getByRole('option', { name: 'CT Abdomen' }).click();
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('CT ABDOMEN');
+    // The keyboard chooses too: the list opens at the current template, CT Abdomen, and Up goes to CT Chest.
     await templateSelect.focus();
     await templateSelect.press('Enter');
-    await expect(templateList(page).getByRole('option', { selected: true })).toHaveText('MR Knee');
+    await expect(templateList(page).getByRole('option', { selected: true })).toHaveText('CT Abdomen');
     await templateSelect.press('ArrowUp');
     await templateSelect.press('Enter');
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Exam: CT CHEST');
