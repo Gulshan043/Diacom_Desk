@@ -1,4 +1,5 @@
 import { captureViewportImage } from '@/lib/cornerstone/captureImage';
+import type { CaptureRegion } from '@/lib/cornerstone/captureRegion';
 import { fileIdForImageId, registeredImageId } from '@/lib/cornerstone/imageIds';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
 import { isDerivedTool } from '@/lib/cornerstone/derivedMeasurements';
@@ -268,17 +269,29 @@ function discardRedo(history: object): void {
 
 const paneOrActive = (pane?: number) => pane ?? useViewerStore.getState().activePane;
 
+export interface PaneCapture {
+  /** With the pane's text overlay (patient, study, window) drawn on. */
+  withDetails?: boolean;
+  /** Only this part of the pane (CSS pixels from its viewport's corner). */
+  region?: CaptureRegion;
+}
+
 /**
  * The image a pane shows, captured as for the clipboard: with its
- * measurements, without the text overlay. Null when the pane shows no image
- * or MPR is open (reformatted planes are not captured).
+ * measurements, without the text overlay unless `withDetails`, cropped to
+ * `region` if given. Null when the pane shows no image or MPR is open
+ * (reformatted planes are not captured).
  */
-export function capturePaneImage(pane?: number): Promise<Blob> | null {
+export function capturePaneImage(pane?: number, { withDetails = false, region }: PaneCapture = {}): Promise<Blob> | null {
   if (isMprOpen()) return null;
   const index = paneOrActive(pane);
   const controller = controllers.get(index);
   if (!controller || !isPaneReady(index)) return null;
-  return captureViewportImage(controller.element);
+  // The overlay is drawn beside the viewport element, in the same box (ViewportPane).
+  const overlay = withDetails
+    ? controller.element.parentElement?.querySelector<HTMLElement>('[data-testid="viewport-overlay"]')
+    : null;
+  return captureViewportImage(controller.element, { overlay, region });
 }
 
 /** Copies the image a pane shows (with its measurements, without the text overlay) to the clipboard. */
