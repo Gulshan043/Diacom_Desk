@@ -21,7 +21,7 @@ import {
 import dynamic from 'next/dynamic';
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
-import { APP_HEADER_SLOT_ID } from '@/components/app/AppHeader';
+import { useAppHeaderSlot } from '@/components/app/AppHeader';
 import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { cn } from '@/lib/cn';
@@ -223,8 +223,8 @@ export function TemplateEditorPage({
   /** The settings panel's width beside the editor (from lg), as the user left it. */
   const [panelWidth, setPanelWidth] = useState(loadPanelWidth);
   const panelRef = useRef<HTMLElement>(null);
-  /** The app header's slot for the template's name (the page mounts after the header). */
-  const [headerSlot] = useState(() => (typeof document === 'undefined' ? null : document.getElementById(APP_HEADER_SLOT_ID)));
+  /** The app header's slot for the template's name. */
+  const headerSlot = useAppHeaderSlot();
   const editors: Record<DocumentName, RefObject<WordEditorApi | null>> = {
     content: useRef<WordEditorApi | null>(null),
     header: useRef<WordEditorApi | null>(null),

@@ -2,6 +2,8 @@
 
 import { ArrowLeft, FilePlus2, LayoutTemplate, LoaderCircle, LogIn, RotateCcw, Search } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useAppHeaderSlot } from '@/components/app/AppHeader';
 import { Button } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
 import { TEMPLATE_MODALITIES, type TemplateModality, type TemplateSummary } from '@/lib/templates/template';
@@ -30,25 +32,25 @@ function TemplateList({
   onOpen: (id: string) => void;
   onNew: () => void;
 }) {
-  const showStudyList = useViewerStore((s) => s.showStudyList);
   const [filters, setFilters] = useState<Filters>(NO_TEMPLATE_FILTERS);
   const shown = useMemo(() => filterTemplates(templates, filters), [templates, filters]);
   const setFilter = <K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
+  const headerSlot = useAppHeaderSlot();
+  // In the middle of the header where there is room for it; beside the logo, as a template's name is, where not.
+  const title = (
+    <>
+      <span aria-hidden className="h-5 w-px shrink-0 bg-line max-sm:hidden xl:hidden" />
+      <h1 className="min-w-0 truncate text-[13px] font-semibold xl:pointer-events-none xl:absolute xl:left-1/2 xl:-translate-x-1/2">
+        Report templates
+      </h1>
+    </>
+  );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line bg-panel px-3">
-        <Button variant="ghost" icon={ArrowLeft} onClick={showStudyList}>
-          Studies
-        </Button>
-        <span aria-hidden className="h-5 w-px bg-line" />
-        <h1 className="text-[13px] font-semibold">Report templates</h1>
-        <Button variant="primary" icon={FilePlus2} className="ml-auto" onClick={onNew}>
-          New template
-        </Button>
-      </div>
+      {headerSlot ? createPortal(title, headerSlot) : <h1 className="sr-only">Report templates</h1>}
 
-      <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
         <label className="relative min-w-48 flex-1 sm:max-w-80">
           <span className="sr-only">Search templates</span>
           <Search aria-hidden className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-fg-faint" />
@@ -86,6 +88,9 @@ function TemplateList({
         <span className="ml-auto text-xs text-fg-faint tabular-nums">
           {state === 'ready' && `${shown.length} of ${templates.length}`}
         </span>
+        <Button variant="primary" icon={FilePlus2} onClick={onNew}>
+          New template
+        </Button>
       </div>
 
       <div className="min-h-0 flex-1 overflow-auto">

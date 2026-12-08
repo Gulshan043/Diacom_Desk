@@ -85,6 +85,11 @@ test.describe('Report templates', () => {
     await openApp(page);
     await openTemplates(page);
     await expect(page.getByRole('heading', { name: 'No templates yet' })).toBeVisible();
+    // The page's title is in the app's header, with Studies and Templates, the page shown marked.
+    await expect(page.getByRole('banner').getByRole('heading', { name: 'Report templates' })).toBeVisible();
+    const pages = page.getByRole('navigation', { name: 'Pages' });
+    await expect(pages.getByRole('button', { name: 'Templates' })).toHaveAttribute('aria-current', 'page');
+    await expect(pages.getByRole('button', { name: 'Studies' })).not.toHaveAttribute('aria-current');
 
     // Required fields are reported before anything is sent.
     await page.getByRole('button', { name: 'New template' }).first().click();
