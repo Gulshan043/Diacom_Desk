@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from 'react-dom';
 import { PAGE_MARGINS, withPageMargins } from '@/lib/report/sfdt';
 import { setUpSyncfusion } from '@/lib/syncfusion/setup';
-import { shapeRibbon } from './ribbon';
+import { openHomeTab, shapeRibbon } from './ribbon';
 
 /*
  * Syncfusion Document Editor (Word-like: pages, fonts, ribbon) for report
@@ -286,6 +286,10 @@ export function WordEditor({
       loading.current = false;
     }
     caretPlaced.current = false;
+    // A document opens on Home Tools, whatever tab the last one, or visiting its header and footer, left open.
+    openHomeTab(container);
+    const frame = requestAnimationFrame(() => openHomeTab(container));
+    return () => cancelAnimationFrame(frame);
     // Only a new key reloads: `content` alone changes as a draft is saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc.key]);
@@ -311,13 +315,21 @@ export function WordEditor({
     const box = boxRef.current;
     if (!box) return;
     let frame = 0;
+    /** Whether the editor was out of sight (its panel hidden): shown again, it opens on Home Tools. */
+    let hidden = true;
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const container = containerRef.current;
-        if (!container || box.clientWidth === 0 || box.clientHeight === 0) return;
+        if (!container) return;
+        if (box.clientWidth === 0 || box.clientHeight === 0) {
+          hidden = true;
+          return;
+        }
         container.resize();
         fitPage(container);
+        if (hidden) openHomeTab(container);
+        hidden = false;
       });
     });
     observer.observe(box);

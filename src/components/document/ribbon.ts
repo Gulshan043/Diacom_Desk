@@ -44,13 +44,30 @@ interface RibbonItemModel {
   setProperties(props: { displayOptions?: number; cssClass?: string }, muted: boolean): void;
 }
 interface RibbonTabModel {
+  id: string;
   groups: { collections: { items: RibbonItemModel[] }[] }[];
 }
 /** The parts of Syncfusion's ribbon (ej2-ribbon) used here. */
 interface EJ2Ribbon {
+  /** The regular tabs, then the contextual ones (Table Design, Table Layout, Header & Footer, Picture Format). */
   tabs: RibbonTabModel[];
   contextualTabs?: { tabs: RibbonTabModel[] }[];
+  /** The open tab's index in `tabs`. */
+  selectedTab: number;
+  selectTab(tabId: string): void;
+  hideTab(tabId: string, isContextual?: boolean): void;
   setProperties(props: { activeLayout: 'Classic' | 'Simplified' }): void;
+}
+
+/** The Home tab's id, after the ribbon's (`<container id>_ribbon`). */
+const HOME_TAB = '_home_tab';
+
+/** Opens the Home Tools tab: the tab the editor shows whenever it opens (a document loaded, the panel shown again). */
+export function openHomeTab(container: DocumentEditorContainerComponent): void {
+  const ribbon = container.ribbon?.ribbon as unknown as EJ2Ribbon | undefined;
+  if (!ribbon) return;
+  const home = `${container.element.id}_ribbon${HOME_TAB}`;
+  if (ribbon.tabs[ribbon.selectedTab]?.id !== home) ribbon.selectTab(home);
 }
 
 /** Shapes the ribbon once the container has drawn it (its `created` event). */
@@ -61,9 +78,20 @@ export function shapeRibbon(container: DocumentEditorContainerComponent): void {
 
   for (const tab of HIDDEN_TABS) editorRibbon.showTab(tab, false);
 
+  const prefix = `${container.element.id}_ribbon`;
+
+  // A contextual tab (Header & Footer, Table Design, Picture Format…) is hidden as the caret leaves what it is for,
+  // and if it was open its tab line opens the nearest visible tab before it: View, the last regular tab. Syncfusion
+  // opens Home first on some of those paths only (not on leaving the page header for a table, as starting a report
+  // with a letterhead does, nor on leaving a picture), so the report would open on View. Home it is, on every path.
+  const hideTab = ribbon.hideTab.bind(ribbon);
+  ribbon.hideTab = (tabId, isContextual) => {
+    if (ribbon.tabs[ribbon.selectedTab]?.id === tabId) ribbon.selectTab(prefix + HOME_TAB);
+    hideTab(tabId, isContextual);
+  };
+
   // Changes to the items' settings, applied as the ribbon next draws them (below, and as a tab is first opened):
   // no tool may go into an overflow menu, so when they do not fit the row scrolls; some tools are left out.
-  const prefix = `${container.element.id}_ribbon`;
   const hidden = new Set(HIDDEN_ITEMS.map((suffix) => prefix + suffix));
   const tabs = [...ribbon.tabs, ...(ribbon.contextualTabs ?? []).flatMap((contextual) => contextual.tabs)];
   for (const tab of tabs) {
