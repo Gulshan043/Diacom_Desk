@@ -172,61 +172,80 @@ describe('template API', () => {
     });
   });
 
-  it('shows each user their own, assigned and generic templates only', async () => {
+  it('shows each user their own report templates, and every master', async () => {
     const masterId = (await list('ada', '?type=Master')).templates[0]!.id;
     const base = { type: 'Report', modality: 'CT', masterTemplateId: masterId, content: SFDT };
-    await create('ada', { ...base, bodyPart: 'Chest', name: 'Ada private chest' });
-    await create('ada', { ...base, bodyPart: 'chest', name: 'Assigned to Ben', doctorId: ids.ben });
-    await create('ada', { ...base, bodyPart: 'brain', name: 'Generic brain', isGeneric: true, active: false });
+    await create('ada', { ...base, bodyPart: 'Chest', name: 'Ada chest' });
+    // Neither its doctor nor Is_Generic shares a report template.
+    await create('ada', { ...base, bodyPart: 'chest', name: 'Ada chest for Ben', doctorId: ids.ben });
+    await create('ada', { ...base, bodyPart: 'brain', name: 'Ada generic brain', isGeneric: true, active: false });
 
     const names = async (who: Who, query = '') => (await list(who, query)).templates.map((t) => t.name);
-    expect(await names('ben', '?type=Report')).toEqual(['Assigned to Ben', 'Generic brain']);
-    expect(await names('cy', '?type=Report')).toEqual(['Generic brain']);
-    // Filters: modality and body part (any case), status.
-    expect(await names('ada', '?modality=CT&bodyPart=CHEST')).toEqual(['Ada private chest', 'Assigned to Ben']);
-    expect(await names('ada', '?modality=CT&active=false')).toEqual(['Generic brain']);
+    expect(await names('ben', '?type=Report')).toEqual([]);
+    // Ada's master, which only she may change.
+    const [shared] = (await list('cy')).templates;
+    expect((await list('cy')).templates).toHaveLength(1);
+    expect(shared).toMatchObject({ name: 'RadPICSAI Master Template', canEdit: false, canDelete: false });
 
-    // Someone else's private template is "not found", not "forbidden".
-    const hidden = (await list('ada', '?bodyPart=chest')).templates.find((t) => t.name === 'Ada private chest')!;
-    expect((await getRoute(request('cy', '/'), params(hidden.id))).status).toBe(404);
+    // Ben builds a report template on it, with its letterhead; Ada does not see it.
+    const bens = await create('ben', { ...base, bodyPart: 'chest', name: 'Ben chest' });
+    expect(bens.status).toBe(201);
+    expect(bens.body.template.letterhead).toEqual({ header: HEADER, footer: FOOTER });
+    expect(await names('ben', '?type=Report')).toEqual(['Ben chest']);
+    // Filters: modality and body part (any case), status.
+    expect(await names('ada', '?modality=CT&bodyPart=CHEST')).toEqual(['Ada chest', 'Ada chest for Ben']);
+    expect(await names('ada', '?modality=CT&active=false')).toEqual(['Ada generic brain']);
+
+    // Someone else's report template is "not found", not "forbidden", to its doctor too.
+    const hidden = (await list('ada', '?bodyPart=chest')).templates.find((t) => t.name === 'Ada chest for Ben')!;
+    expect((await getRoute(request('ben', '/'), params(hidden.id))).status).toBe(404);
+    expect((await getRoute(request('ada', '/'), params(bens.body.template.id))).status).toBe(404);
     expect((await getRoute(request('cy', '/'), params('not-an-id'))).status).toBe(404);
   });
 
-  it('lets the creator and the doctor save, and refuses a save over a newer version', async () => {
-    const assigned = (await list('ben', '?bodyPart=chest')).templates[0]!;
-    expect(assigned).toMatchObject({ name: 'Assigned to Ben', canEdit: true, canDelete: false });
+  it('lets only the creator save, and refuses a save over a newer version', async () => {
+    const mine = (await list('ada', '?bodyPart=brain')).templates[0]!;
+    expect(mine).toMatchObject({ name: 'Ada generic brain', canEdit: true, canDelete: true });
     const save = (who: Who, body: Record<string, unknown>) =>
-      PUT(request(who, '/', { method: 'PUT', body: { ...assigned, content: SFDT, ...body } }), params(assigned.id));
+      PUT(request(who, '/', { method: 'PUT', body: { ...mine, content: SFDT, ...body } }), params(mine.id));
 
-    const saved = await save('ben', { title: 'CT CHEST', version: 1 });
+    const saved = await save('ada', { title: 'CT BRAIN', version: 1 });
     expect(saved.status).toBe(200);
-    expect(((await saved.json()) as { template: ReportTemplate }).template).toMatchObject({ title: 'CT CHEST', version: 2 });
+    expect(((await saved.json()) as { template: ReportTemplate }).template).toMatchObject({ title: 'CT BRAIN', version: 2 });
 
-    // Ada opened version 1 before Ben saved.
-    const stale = await save('ada', { title: 'Older edit', version: 1 });
-    expect(stale.status).toBe(409);
-    expect(await save('ada', { title: 'CT CHEST', version: 'x' })).toHaveProperty('status', 400);
+    // A save over version 1, opened before that save.
+    expect((await save('ada', { title: 'Older edit', version: 1 })).status).toBe(409);
+    expect(await save('ada', { title: 'CT BRAIN', version: 'x' })).toHaveProperty('status', 400);
+    expect((await save('ben', { version: 2 })).status).toBe(404);
 
-    // Cy sees the generic template but may not change it.
-    const generic = (await list('cy', '?type=Report')).templates[0]!;
-    expect(generic.canEdit).toBe(false);
+    // Cy sees Ada's master but may not change it.
+    const master = (await list('cy', '?type=Master')).templates[0]!;
     const refused = await PUT(
-      request('cy', '/', { method: 'PUT', body: { ...generic, content: SFDT } }),
-      params(generic.id),
+      request('cy', '/', { method: 'PUT', body: { ...master, header: HEADER, footer: FOOTER } }),
+      params(master.id),
     );
     expect(refused.status).toBe(403);
   });
 
   it('deletes for the creator only, and keeps a master while report templates use it', async () => {
     const masterId = (await list('ada', '?type=Master')).templates[0]!.id;
-    const inUse = await DELETE(request('ada', '/', { method: 'DELETE' }), params(masterId));
-    expect(inUse.status).toBe(409);
-    expect(((await inUse.json()) as { error: string }).error).toMatch(/report templates use this master/);
+    const remove = (who: Who, id: string) => DELETE(request(who, '/', { method: 'DELETE' }), params(id));
+    const error = async (response: Response) => ((await response.json()) as { error: string }).error;
 
-    const assigned = (await list('ben', '?bodyPart=chest')).templates[0]!;
-    expect((await DELETE(request('ben', '/', { method: 'DELETE' }), params(assigned.id))).status).toBe(403);
-    expect((await DELETE(request('ada', '/', { method: 'DELETE' }), params(assigned.id))).status).toBe(200);
-    expect((await getRoute(request('ben', '/'), params(assigned.id))).status).toBe(404);
+    // Ada's own report templates use it: she can move them to another master.
+    const inUse = await remove('ada', masterId);
+    expect(inUse.status).toBe(409);
+    expect(await error(inUse)).toMatch(/^4 report templates use this master/);
+    expect((await remove('cy', masterId)).status).toBe(403);
+    const bens = (await list('ben', '?type=Report')).templates[0]!;
+    expect((await remove('ada', bens.id)).status).toBe(404);
+
+    // Then only Ben's, which she cannot see.
+    for (const { id } of (await list('ada', '?type=Report')).templates) expect((await remove('ada', id)).status).toBe(200);
+    const usedByBen = await remove('ada', masterId);
+    expect(usedByBen.status).toBe(409);
+    expect(await error(usedByBen)).toBe("Other users' report templates use this master, so you cannot delete it.");
+    expect((await remove('ben', bens.id)).status).toBe(200);
   });
 
   it('lists doctors by name, without their email addresses', async () => {

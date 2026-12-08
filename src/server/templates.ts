@@ -15,10 +15,11 @@ import { getDb } from './mongo';
  * Report templates in MongoDB. They hold no patient data: only the text and
  * layout reports start from.
  *
- * Who sees what: a user sees the templates they created, those whose doctor
- * they are, and generic ones. Its creator and its doctor may change a
- * template; only its creator may delete it. Templates a user may not see are
- * reported as not found, so their existence is not revealed.
+ * Who sees what: a user sees the report templates they created, and every
+ * master (a letterhead any report template may be built on). Only its creator
+ * may change or delete a template; a template's doctor and Is_Generic are kept
+ * with it and share it with no one. Templates a user may not see are reported
+ * as not found, so their existence is not revealed.
  */
 
 interface TemplateDoc {
@@ -87,13 +88,12 @@ const NO_DOCUMENTS = { content: 0, header: 0, footer: 0 } as const;
 
 const toObjectId = (id: string) => (ObjectId.isValid(id) && /^[0-9a-f]{24}$/i.test(id) ? new ObjectId(id) : null);
 
-/** The templates `userId` may see. */
+/** The templates `userId` may see: their own, and every master. */
 const visibleTo = (userId: ObjectId): Filter<TemplateDoc> => ({
-  $or: [{ createdBy: userId }, { doctorId: userId }, { isGeneric: true }],
+  $or: [{ createdBy: userId }, { type: 'Master' }],
 });
 
-const canEdit = (doc: Pick<TemplateDoc, 'createdBy' | 'doctorId'>, userId: ObjectId) =>
-  doc.createdBy.equals(userId) || (doc.doctorId?.equals(userId) ?? false);
+const canEdit = (doc: Pick<TemplateDoc, 'createdBy'>, userId: ObjectId) => doc.createdBy.equals(userId);
 
 /** Case-insensitive comparison, for body parts and names typed by hand. */
 const CASE_INSENSITIVE = { locale: 'en', strength: 2 } as const;
@@ -159,9 +159,9 @@ export async function updateTemplate(
   const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: NO_DOCUMENTS });
   if (!current) throw new TemplateNotFoundError();
   if (!canEdit(current, user)) {
-    throw new TemplateForbiddenError('Only its creator or its doctor can change this template. Save a copy instead.');
+    throw new TemplateForbiddenError('Only its creator can change this template. Save a copy instead.');
   }
-  if (current.type === 'Master' && input.type !== 'Master') await refuseIfMasterInUse(templateId, 'change its type');
+  if (current.type === 'Master' && input.type !== 'Master') await refuseIfMasterInUse(templateId, user, 'change its type');
   const fields = await checkInput(input, user, templateId);
 
   const updated = await collection.findOneAndUpdate(
@@ -183,7 +183,7 @@ export async function deleteTemplate(userId: string, id: string): Promise<void> 
   const current = await collection.findOne({ _id: templateId, ...visibleTo(user) }, { projection: NO_DOCUMENTS });
   if (!current) throw new TemplateNotFoundError();
   if (!current.createdBy.equals(user)) throw new TemplateForbiddenError('Only its creator can delete this template.');
-  if (current.type === 'Master') await refuseIfMasterInUse(templateId, 'delete it');
+  if (current.type === 'Master') await refuseIfMasterInUse(templateId, user, 'delete it');
   await collection.deleteOne({ _id: templateId });
 }
 
@@ -265,12 +265,23 @@ async function withDocuments(doc: TemplateDoc, user: ObjectId): Promise<ReportTe
   return { ...summary, content: doc.content, header: '', footer: '', letterhead };
 }
 
-async function refuseIfMasterInUse(masterId: ObjectId, action: string): Promise<void> {
-  const count = await (await templates()).countDocuments({ masterTemplateId: masterId });
-  if (count > 0) {
+/**
+ * Refuses to take away a master that report templates are built on: the user's own, which they can move to
+ * another master, or other users', which they cannot see.
+ */
+async function refuseIfMasterInUse(masterId: ObjectId, user: ObjectId, action: string): Promise<void> {
+  const collection = await templates();
+  const [own, others] = await Promise.all([
+    collection.countDocuments({ masterTemplateId: masterId, createdBy: user }),
+    collection.countDocuments({ masterTemplateId: masterId, createdBy: { $ne: user } }),
+  ]);
+  if (own > 0) {
     throw new TemplateConflictError(
-      `${count} report ${count === 1 ? 'template uses' : 'templates use'} this master. Choose another master for ${count === 1 ? 'it' : 'them'} before you ${action}.`,
+      `${own} report ${own === 1 ? 'template uses' : 'templates use'} this master. Choose another master for ${own === 1 ? 'it' : 'them'} before you ${action}.`,
     );
+  }
+  if (others > 0) {
+    throw new TemplateConflictError(`Other users' report templates use this master, so you cannot ${action}.`);
   }
 }
 

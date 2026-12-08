@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openApp, signUp } from './helpers';
+import { newAccount, openApp, signUp } from './helpers';
 
 /**
  * Report templates: the list, the template form and the Document Editor,
@@ -38,6 +38,9 @@ async function apiList(page: Page): Promise<(Saved & { name: string })[]> {
 }
 
 const openTemplates = async (page: Page) => page.getByRole('button', { name: 'Templates', exact: true }).click();
+/** The list's row of a template, by its name. Other users' masters are listed too. */
+const listRow = (page: Page, name: string) =>
+  page.locator('tbody tr').filter({ has: page.getByRole('button', { name, exact: true }) });
 /** A card of the template page: the form, or one of the template's documents. */
 const card = (page: Page, title: string) => page.getByRole('region', { name: title, exact: true });
 /** Where a document is edited: the Template Content card, or a master's Header Body or Footer Body tab. */
@@ -84,7 +87,6 @@ test.describe('Report templates', () => {
     await signUp(page);
     await openApp(page);
     await openTemplates(page);
-    await expect(page.getByRole('heading', { name: 'No templates yet' })).toBeVisible();
     // The page's title is in the app's header, with Studies and Templates, the page shown marked.
     await expect(page.getByRole('banner').getByRole('heading', { name: 'Report templates' })).toBeVisible();
     const pages = page.getByRole('navigation', { name: 'Pages' });
@@ -207,20 +209,40 @@ test.describe('Report templates', () => {
 
     // The list, with its filters.
     await page.getByRole('button', { name: 'All templates' }).click();
-    const rows = page.locator('tbody tr');
-    await expect(rows).toHaveCount(2);
-    await expect(rows.first()).toContainText('RadPICSAI Master Template');
+    await expect(listRow(page, 'RadPICSAI Master Template')).toHaveCount(1);
+    await expect(listRow(page, 'MRI Abdomen')).toHaveCount(1);
     await page.getByLabel('Template type').selectOption('Master');
-    await expect(rows).toHaveCount(1);
+    await expect(listRow(page, 'MRI Abdomen')).toHaveCount(0);
+    await expect(listRow(page, 'RadPICSAI Master Template')).toHaveCount(1);
     await page.getByLabel('Template type').selectOption('');
     await page.getByRole('searchbox', { name: 'Search templates' }).fill('abdomen pelvis');
+    const rows = page.locator('tbody tr');
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText('MRI Abdomen');
   });
 
+  test('shows every user the masters, and report templates only to their creator', async ({ page }) => {
+    // Another user's master, and a report template on it, generic or not.
+    await signUp(page, newAccount('Other Doctor'));
+    const theirMaster = await apiCreate(page, { type: 'Master', name: 'Other letterhead', header: sfdt('OTHER LETTERHEAD') });
+    const theirs = { type: 'Report', modality: 'CT', masterTemplateId: theirMaster.id, content: sfdt('THEIRS') };
+    await apiCreate(page, { ...theirs, bodyPart: 'chest', name: 'Other CT Chest' });
+    await apiCreate(page, { ...theirs, bodyPart: 'brain', name: 'Other CT Brain', isGeneric: true });
+
+    await signUp(page);
+    await openApp(page);
+    await openTemplates(page);
+    await expect(listRow(page, 'Other letterhead')).toContainText('Read only');
+    await expect(listRow(page, 'Other CT Chest')).toHaveCount(0);
+    await expect(listRow(page, 'Other CT Brain')).toHaveCount(0);
+    // A report template of one's own can be built on their master, and gets its letterhead.
+    const mine = await apiCreate(page, { ...theirs, bodyPart: 'chest', name: 'My CT Chest' });
+    expect(mine.letterhead?.header).toContain('OTHER LETTERHEAD');
+  });
+
   test('opens read-only, saves edits, refuses a stale save, duplicates and deletes', async ({ page }) => {
     await signUp(page);
-    const master = await apiCreate(page, { type: 'Master', name: 'Letterhead', header: sfdt('LETTERHEAD') });
+    const master = await apiCreate(page, { type: 'Master', name: 'Chest Letterhead', header: sfdt('LETTERHEAD') });
     const report = await apiCreate(page, {
       type: 'Report',
       modality: 'CT',
@@ -280,10 +302,11 @@ test.describe('Report templates', () => {
     const confirmDelete = page.getByRole('dialog', { name: 'Delete this template?' });
     await confirmDelete.getByRole('button', { name: 'Delete template' }).click();
     await expect(toast(page, 'Template deleted.')).toBeVisible();
-    await expect(page.locator('tbody tr')).toHaveCount(2);
+    await expect(listRow(page, 'CT Chest (copy)')).toHaveCount(0);
+    await expect(listRow(page, 'CT Chest')).toHaveCount(1);
 
     // A master that report templates use is kept.
-    await page.getByRole('button', { name: 'Letterhead' }).click();
+    await page.getByRole('button', { name: 'Chest Letterhead', exact: true }).click();
     await page.getByRole('button', { name: 'Delete' }).click();
     await page.getByRole('dialog', { name: 'Delete this template?' }).getByRole('button', { name: 'Delete template' }).click();
     await expect(alert(page, 'report template uses this master')).toBeVisible();

@@ -82,7 +82,7 @@ export interface TemplateSummary extends Omit<TemplateInput, TemplateDocuments> 
   doctorName: string | null;
   masterTemplateName: string | null;
   createdBy: string;
-  /** Whether the signed-in user may change it (its creator or its doctor). */
+  /** Whether the signed-in user may change it (its creator). */
   canEdit: boolean;
   /** Whether the signed-in user may delete it (its creator). */
   canDelete: boolean;

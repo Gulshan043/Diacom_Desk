@@ -832,7 +832,7 @@ export function TemplateEditorPage({
                 <div className="flex min-w-0 flex-wrap items-end gap-3 sm:max-lg:col-span-2">
                   <CheckTile
                     label="Is_Generic"
-                    hint="Generic: every signed-in user can see and use this template (only you and its doctor can change it)."
+                    hint="Generic template: a label kept with it. Only you see your report templates; every signed-in user sees masters."
                     checked={values.isGeneric}
                     onChecked={(checked) => set('isGeneric', checked)}
                     disabled={disabled}

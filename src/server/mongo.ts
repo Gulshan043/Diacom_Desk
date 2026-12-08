@@ -26,10 +26,9 @@ async function ensureIndexes(db: Db): Promise<void> {
     db.collection('sessions').createIndex({ userId: 1 }),
     // MongoDB deletes each session once its expiry time has passed.
     db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
-    // Report templates: by who may see them, and by the exam they are for.
+    // Report templates: by who may see them (their creator; every master), and by the exam they are for.
     db.collection('templates').createIndex({ createdBy: 1 }),
-    db.collection('templates').createIndex({ doctorId: 1 }),
-    db.collection('templates').createIndex({ isGeneric: 1 }),
+    db.collection('templates').createIndex({ type: 1 }),
     db.collection('templates').createIndex({ masterTemplateId: 1 }),
     db.collection('templates').createIndex(
       { modality: 1, bodyPart: 1, name: 1 },
