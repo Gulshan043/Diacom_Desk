@@ -1,8 +1,10 @@
 'use client';
 
+import { Check, PencilLine } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { EditorStatus } from '@/components/document/EditorStatus';
 import { WordEditor, type WordEditorApi } from '@/components/document/WordEditor';
+import { cn } from '@/lib/cn';
 import { useViewerStore } from '@/store/viewerStore';
 
 /** Saves the draft this long after the last change, so typing does not serialize the document each key. */
@@ -10,6 +12,36 @@ const SAVE_DELAY_MS = 1000;
 
 /** The zoom a report opens at, until its page is fitted to the panel's width (and then refitted as it is resized). */
 const REPORT_ZOOM = 0.77;
+
+/** The status bar: where the draft is kept, and whether the template it started from has been changed. */
+function ReportStatus({ templateEdited }: { templateEdited: boolean | null }) {
+  return (
+    <>
+      <EditorStatus state="draft" />
+      {templateEdited !== null && (
+        <span
+          data-testid="template-status"
+          title={
+            templateEdited
+              ? 'The report has been changed since its template was put in.'
+              : 'The report is as its template put it in: nothing changed yet.'
+          }
+          className={cn(
+            'inline-flex h-6 min-w-0 shrink-0 items-center gap-1.5 rounded-md bg-raised px-2 text-xs font-semibold',
+            templateEdited ? 'text-warn' : 'text-fg-muted',
+          )}
+        >
+          {templateEdited ? (
+            <PencilLine aria-hidden className="size-3 shrink-0" strokeWidth={2.25} />
+          ) : (
+            <Check aria-hidden className="size-3 shrink-0" strokeWidth={2.25} />
+          )}
+          <span className="truncate">{templateEdited ? 'Edited' : 'Template unchanged'}</span>
+        </span>
+      )}
+    </>
+  );
+}
 
 /** What the report panel can do to the report. */
 export interface ReportDocumentApi {
@@ -35,6 +67,7 @@ export function ReportDocument({
   apiRef,
   onKeyImage,
   onMeasurements,
+  templateEdited,
   onEdited,
 }: {
   studyInstanceUID: string;
@@ -48,6 +81,8 @@ export function ReportDocument({
   onKeyImage: () => void;
   /** Measurements, in the Insert tab: adds the study's measurements. */
   onMeasurements: () => void;
+  /** Whether the template the report started from has been changed since; null for a report not from a template. */
+  templateEdited: boolean | null;
   /** The user changed the report (typed, formatted, added a key image or measurements). */
   onEdited: () => void;
 }) {
@@ -116,7 +151,7 @@ export function ReportDocument({
       fitWidth
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
-      status={<EditorStatus state="draft" />}
+      status={<ReportStatus templateEdited={templateEdited} />}
       insertTools={{
         header: 'Report',
         tools: [

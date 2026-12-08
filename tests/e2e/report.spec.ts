@@ -123,6 +123,8 @@ test.describe('Report editor', () => {
     expect(letterhead).toContain('CITY IMAGING');
     expect(letterhead).toContain('Patient ID DD-0001');
     expect(letterhead).toContain('City Imaging footer');
+    const templateStatus = reportPanel(page).getByTestId('template-status');
+    await expect(templateStatus).toHaveText('Template unchanged');
 
     // Unchanged, another template replaces it without asking; back to CT Chest the same way.
     await templateSelect.selectOption({ label: 'MR Knee' });
@@ -135,6 +137,7 @@ test.describe('Report editor', () => {
     await page.keyboard.type('Lungs are clear.');
     await expect(page.getByRole('button', { name: /^Length measurement/ })).toHaveAttribute('aria-pressed', 'false');
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Lungs are clear.');
+    await expect(templateStatus).toHaveText('Edited');
 
     // A measurement drawn on the image, then the measurements and the image on screen.
     await page.getByRole('button', { name: /^Length measurement/ }).click();

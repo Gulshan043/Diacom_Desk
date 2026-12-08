@@ -169,6 +169,8 @@ export function ReportPanel() {
   /** Per study, the report's name the user gave; the patient's until then. */
   const [names, setNames] = useState<Record<string, string>>({});
   const isEdited = Boolean(studyUID && hasDraft && (edited[studyUID] ?? true));
+  /** Whether the report started from a template (the standard report too): its status shows whether it was changed. */
+  const fromTemplate = Boolean(studyUID && hasDraft && starts[studyUID]?.templateId);
   // Once opened the editor stays (hidden with the panel), keeping its caret and undo history.
   const [editorLoaded, setEditorLoaded] = useState(open);
   if (open && !editorLoaded) setEditorLoaded(true);
@@ -298,6 +300,7 @@ export function ReportPanel() {
                 apiRef={documentApi}
                 onKeyImage={() => void insertKeyImage()}
                 onMeasurements={insertMeasurements}
+                templateEdited={fromTemplate ? isEdited : null}
                 onEdited={() => {
                   if (!edited[study.studyInstanceUID]) setEdited((current) => ({ ...current, [study.studyInstanceUID]: true }));
                 }}
