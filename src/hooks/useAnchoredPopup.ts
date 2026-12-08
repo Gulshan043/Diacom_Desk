@@ -21,8 +21,17 @@ import {
  *
  * `dismiss` closes the popup (state only). Escape also returns focus to the
  * button that opens it, as does the returned `close(true)`.
+ *
+ * `placement` is for a button elsewhere (in a corner of a pane): `above`
+ * puts the popup over the button when it fits, `alignEnd` lines up their
+ * right edges instead of their centres.
  */
-export function useAnchoredPopup(open: boolean, dismiss: () => void) {
+export function useAnchoredPopup(
+  open: boolean,
+  dismiss: () => void,
+  placement: { above?: boolean; alignEnd?: boolean } = {},
+) {
+  const { above = false, alignEnd = false } = placement;
   const anchorRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<CSSProperties>({});
@@ -41,15 +50,18 @@ export function useAnchoredPopup(open: boolean, dismiss: () => void) {
       const anchor = anchorRef.current?.getBoundingClientRect();
       const width = popupRef.current?.offsetWidth ?? 0;
       if (!anchor) return;
-      const left = Math.min(Math.max(8, anchor.left + anchor.width / 2 - width / 2), window.innerWidth - width - 8);
+      const start = alignEnd ? anchor.right - width : anchor.left + anchor.width / 2 - width / 2;
+      const left = Math.min(Math.max(8, start), window.innerWidth - width - 8);
       const height = popupRef.current?.offsetHeight ?? 0;
       const fitsBelow = anchor.bottom + 6 + height <= window.innerHeight - 8;
-      setPosition({ top: fitsBelow ? anchor.bottom + 6 : Math.max(8, anchor.top - height - 6), left });
+      const fitsAbove = anchor.top - 6 - height >= 8;
+      const below = above ? !fitsAbove && fitsBelow : fitsBelow;
+      setPosition({ top: below ? anchor.bottom + 6 : Math.max(8, anchor.top - height - 6), left });
     };
     place();
     window.addEventListener('resize', place);
     return () => window.removeEventListener('resize', place);
-  }, [open]);
+  }, [open, above, alignEnd]);
 
   useEffect(() => {
     if (!open) return;

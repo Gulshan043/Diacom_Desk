@@ -83,7 +83,8 @@ export function ViewportOverlay({ pane }: { pane: number }) {
         {m.kvp !== null && <Line>{formatNumber(m.kvp, 1)} kVp</Line>}
       </Corner>
 
-      <Corner className="right-3 bottom-2 items-end text-right">
+      {/* Above the Key image star in the corner (KeyImageMenu). */}
+      <Corner className="right-3 bottom-10 items-end text-right">
         {wl && (
           <Line>
             W {Math.round(wl.windowWidth)} L {Math.round(wl.windowCenter)}

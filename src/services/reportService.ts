@@ -7,9 +7,15 @@ import {
   type ReportMeasurement,
 } from '@/lib/report/reportTemplate';
 import { fetchTemplate } from '@/services/templateService';
-import { capturePaneImage } from '@/services/viewerService';
+import { capturePaneImage, type PaneCapture } from '@/services/viewerService';
 import { useAuthStore } from '@/store/authStore';
-import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
+import {
+  selectPaneKeyImageCount,
+  selectPaneSeries,
+  useViewerStore,
+  type KeyImage,
+  type KeyImageKind,
+} from '@/store/viewerStore';
 import type { DicomSeries } from '@/types/dicom';
 
 /**
@@ -95,32 +101,103 @@ async function reportImage(image: Blob): Promise<ReportImage> {
   }
 }
 
+/** Which image to take as a key image, and how: the active pane's, whole and without its text, by default. */
+export interface KeyImageChoice extends PaneCapture {
+  pane?: number;
+}
+
+let keyImageSequence = 0;
+
 /**
- * The image in the active pane (with its measurements, without the text
- * overlay) and a caption, to paste into the report. Null, after a toast
- * saying why, when there is no image to add.
+ * Captures the image in a pane (with its measurements; without the text
+ * overlay unless `withDetails`; cropped to `region` if given) as a key image
+ * with its caption, and the study it is of. Null, after a toast saying why,
+ * when there is no image to take.
  */
-export async function keyImageForReport(): Promise<string | null> {
+async function captureKeyImage({
+  pane,
+  withDetails,
+  region,
+}: KeyImageChoice): Promise<{ studyInstanceUID: string; image: KeyImage } | null> {
   const state = useViewerStore.getState();
-  const capture = capturePaneImage();
-  if (!capture) {
-    state.showToast(state.mpr ? 'Key images are added from the original images. Close MPR first.' : 'Show an image first.');
+  const paneIndex = pane ?? state.activePane;
+  const series = selectPaneSeries(state, paneIndex);
+  const capture = series ? capturePaneImage(paneIndex, { withDetails, region }) : null;
+  if (!series || !capture) {
+    state.showToast(state.mpr ? 'Key images are taken from the original images. Close MPR first.' : 'Show an image first.');
     return null;
   }
-  // The caption describes the image as captured, even if the pane moves on meanwhile.
-  const series = selectPaneSeries(state, state.activePane);
-  const index = state.panes[state.activePane]?.imageIndex ?? 0;
-  const caption = series
-    ? `Key image: ${seriesName(series)}, image ${index + 1} of ${series.instanceIds.length}`
-    : 'Key image';
+  // The caption and source describe the image as captured, even if the pane moves on meanwhile.
+  const index = state.panes[paneIndex]?.imageIndex ?? 0;
+  const instanceId = state.panes[paneIndex]?.instanceId ?? null;
+  const caption = `Key image: ${seriesName(series)}, image ${index + 1} of ${series.instanceIds.length}`;
+  const kind: KeyImageKind = region ? (region.kind === 'rect' ? 'selection' : 'freeform') : withDetails ? 'details' : 'full';
   try {
     const image = await reportImage(await capture);
-    return keyImageSfdt(image.src, image.width, image.height, caption);
+    return {
+      studyInstanceUID: series.studyInstanceUID,
+      image: { id: `key-image-${++keyImageSequence}`, kind, ...image, caption, instanceId },
+    };
   } catch (error) {
-    console.warn('[DICOM Desk] Could not add the key image', error);
-    state.showToast('The image could not be added to the report.');
+    console.warn('[DICOM Desk] Could not capture the key image', error);
+    state.showToast('The key image could not be captured.');
     return null;
   }
+}
+
+/** A key image with its caption, as SFDT to paste into the report. */
+export const keyImageSnippet = (image: KeyImage): string =>
+  keyImageSfdt(image.src, image.width, image.height, image.caption);
+
+/**
+ * The report editor's Key image (its Insert tab): the active pane's image,
+ * whole, as SFDT for the report. Kept with the study's key images too. Null,
+ * after a toast saying why, when there is no image to add.
+ */
+export async function keyImageForReport(): Promise<string | null> {
+  const captured = await captureKeyImage({});
+  if (!captured) return null;
+  useViewerStore.getState().addKeyImage(captured.studyInstanceUID, captured.image);
+  return keyImageSnippet(captured.image);
+}
+
+/** A pane's key image is being captured: another waits for it. */
+let savingKeyImage = false;
+
+/**
+ * A pane's Key image menu: captures its image and keeps it with the study's
+ * key images, to add to the report from the Key images dialog whenever wanted.
+ * No report needs to be open. With `replace` (the menu of an image already
+ * captured) it takes the place of the key image taken from that image.
+ */
+export async function saveKeyImage(choice: KeyImageChoice, replace = false): Promise<void> {
+  if (savingKeyImage) return;
+  savingKeyImage = true;
+  try {
+    const captured = await captureKeyImage(choice);
+    if (!captured) return;
+    const store = useViewerStore.getState();
+    if (replace) store.replaceKeyImage(captured.studyInstanceUID, captured.image);
+    else store.addKeyImage(captured.studyInstanceUID, captured.image);
+    const state = useViewerStore.getState();
+    const count = state.keyImages[captured.studyInstanceUID]?.length ?? 0;
+    state.showToast(
+      replace ? 'Key image updated.' : `Key image saved (${count} in this study). Add it to the report from Key images.`,
+    );
+  } finally {
+    savingKeyImage = false;
+  }
+}
+
+/** Delete key image, in a pane's Key image menu: the key images taken from the image it shows go. */
+export function removePaneKeyImages(pane: number): void {
+  const state = useViewerStore.getState();
+  const series = selectPaneSeries(state, pane);
+  const instanceId = state.panes[pane]?.instanceId;
+  const count = selectPaneKeyImageCount(state, pane);
+  if (!series || !instanceId || count === 0) return;
+  state.removeKeyImagesOf(series.studyInstanceUID, instanceId);
+  state.showToast(count === 1 ? 'Key image removed.' : `${count} key images of this image removed.`);
 }
 
 /**

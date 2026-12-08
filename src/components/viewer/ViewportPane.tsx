@@ -9,8 +9,10 @@ import { SERIES_DRAG_TYPE, paneColor } from '@/lib/layout';
 import { plural } from '@/lib/path';
 import { FileUnavailableError, logLoadError } from '@/lib/sources/fileSource';
 import { sourceActionFor } from '@/services/libraryService';
+import { removePaneKeyImages, saveKeyImage } from '@/services/reportService';
 import { attachPane } from '@/services/viewerService';
-import { selectPaneSeries, useViewerStore } from '@/store/viewerStore';
+import { selectPaneKeyImageCount, selectPaneSeries, useViewerStore } from '@/store/viewerStore';
+import { KeyImageMenu, KeyImagePicker, type KeyImageMode, type KeyImagePick } from './KeyImageMenu';
 import { ProbeLoupe } from './ProbeLoupe';
 import { SliceScrollbar } from './SliceScrollbar';
 import { ViewportOverlay } from './ViewportOverlay';
@@ -41,6 +43,17 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
   const imageIndex = useViewerStore((s) => s.panes[index]?.imageIndex ?? 0);
   const isReady = useViewerStore((s) => s.panes[index]?.viewport.status === 'ready');
   const erasing = useViewerStore((s) => s.activeTool === 'Eraser');
+  /** A part of the image is being chosen for a key image (Selection or Freeform), to add or to update this image's. */
+  const [picking, setPicking] = useState<{ mode: KeyImagePick; replace: boolean } | null>(null);
+  /** How many key images were taken from the image on screen: its star is highlighted then. */
+  const keyImageCount = useViewerStore((s) => selectPaneKeyImageCount(s, index));
+  // Given up if the image goes (another series, an error).
+  if (picking && !isReady) setPicking(null);
+
+  const chooseKeyImage = (mode: KeyImageMode, replace: boolean) => {
+    if (mode === 'full' || mode === 'details') void saveKeyImage({ pane: index, withDetails: mode === 'details' }, replace);
+    else setPicking({ mode, replace });
+  };
 
   // Bumped when unreadable files may be readable again (Reconnect, Relink, re-import).
   const fileAccessRevision = useViewerStore((s) => s.fileAccessRevision);
@@ -162,6 +175,19 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
         <ViewportOverlay pane={index} />
         {showLoupe && isReady && element && <ProbeLoupe element={element} />}
         <ViewportStatus pane={index} />
+        {isReady && !picking && (
+          <KeyImageMenu captured={keyImageCount} onChoose={chooseKeyImage} onRemove={() => removePaneKeyImages(index)} />
+        )}
+        {picking && (
+          <KeyImagePicker
+            mode={picking.mode}
+            onCancel={() => setPicking(null)}
+            onPick={(region) => {
+              setPicking(null);
+              void saveKeyImage({ pane: index, region }, picking.replace);
+            }}
+          />
+        )}
       </div>
       <SliceScrollbar pane={index} />
     </>
