@@ -13,6 +13,7 @@ import { removePaneKeyImages, saveKeyImage } from '@/services/reportService';
 import { attachPane } from '@/services/viewerService';
 import { selectPaneKeyImageCount, selectPaneSeries, useViewerStore } from '@/store/viewerStore';
 import { KeyImageMenu, KeyImagePicker, type KeyImageMode, type KeyImagePick } from './KeyImageMenu';
+import { Toast } from '@/components/app/Toast';
 import { ProbeLoupe } from './ProbeLoupe';
 import { SliceScrollbar } from './SliceScrollbar';
 import { ViewportOverlay } from './ViewportOverlay';
@@ -47,6 +48,8 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
   const [picking, setPicking] = useState<{ mode: KeyImagePick; replace: boolean } | null>(null);
   /** How many key images were taken from the image on screen: its star is highlighted then. */
   const keyImageCount = useViewerStore((s) => selectPaneKeyImageCount(s, index));
+  /** The active pane shows the toasts, inside itself, so they never cover another pane's Key image button. */
+  const showsToast = useViewerStore((s) => s.activePane === index && s.mpr === null);
   // Given up if the image goes (another series, an error).
   if (picking && !isReady) setPicking(null);
 
@@ -188,6 +191,7 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
             }}
           />
         )}
+        {showsToast && <Toast inViewer />}
       </div>
       <SliceScrollbar pane={index} />
     </>

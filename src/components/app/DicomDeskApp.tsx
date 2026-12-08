@@ -53,6 +53,10 @@ function ViewerLayout() {
   const isMetadataPanelOpen = useViewerStore((s) => s.isMetadataPanelOpen);
   const isReportPanelOpen = useViewerStore((s) => s.isReportPanelOpen);
   const reportPanelWidth = useViewerStore((s) => s.reportPanelWidth);
+  // Matches PaneViewport, which is mounted only for a pane with a series and not while MPR is open.
+  const activePaneShowsToast = useViewerStore(
+    (s) => s.engine.status === 'ready' && s.mpr === null && s.panes[s.activePane]?.seriesUID != null,
+  );
 
   return (
     <div className="relative flex min-h-0 flex-1 overflow-hidden">
@@ -70,7 +74,11 @@ function ViewerLayout() {
           <div className="relative flex min-w-0 flex-1 overflow-hidden">
             <main className="relative flex min-w-0 flex-1 flex-col">
               <ErrorBanner />
-              <ViewerArea />
+              <div className="relative flex min-h-0 flex-1 flex-col">
+                <ViewerArea />
+                {/* Normally the active pane shows the toast; here only when it has no image (empty pane, MPR). */}
+                {!activePaneShowsToast && <Toast inViewer />}
+              </div>
               <CineBar />
               <ImportingOverlay />
             </main>
@@ -157,7 +165,8 @@ export function DicomDeskApp() {
       <ImportReportDialog />
       <UploadDialog />
       <AnnotationTextDialog />
-      <Toast />
+      {/* While a study is open the toast shows inside the image area instead (ViewerLayout). */}
+      {!isViewing && <Toast />}
       <AuthDialog />
       <SignInPromptDialog />
       {isDragging && <DropOverlay />}

@@ -11,7 +11,7 @@ const TOAST_MS = 3500;
  * A short message near the bottom of the screen that goes away by itself,
  * e.g. why a tapped button is unavailable (touch screens have no tooltips).
  */
-export function Toast() {
+export function Toast({ inViewer = false }: { inViewer?: boolean }) {
   const message = useViewerStore((s) => s.toast);
   const showToast = useViewerStore((s) => s.showToast);
 
@@ -23,7 +23,15 @@ export function Toast() {
 
   if (!message) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-sm:bottom-4">
+    <div
+      className={
+        inViewer
+          ? // Inside the image area only (never over the report), clear of each pane's
+            // Key image button and slice scrollbar in the bottom-right corner.
+            'pointer-events-none absolute bottom-3 left-3 right-16 z-40 flex justify-center'
+          : 'pointer-events-none fixed inset-x-0 bottom-6 z-50 flex justify-center px-4 max-sm:bottom-4'
+      }
+    >
       <p
         role="status"
         data-testid="toast"
