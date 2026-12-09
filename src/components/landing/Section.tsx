@@ -27,8 +27,19 @@ export function Eyebrow({ children }: { children: ReactNode }) {
   return <p className="font-mono text-xs tracking-[0.08em] text-fg-muted uppercase">{children}</p>;
 }
 
-/** `id`: the section's. */
-export function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow?: string; title: string }) {
+export function SectionHeading({
+  id,
+  eyebrow,
+  title,
+  wide = false,
+}: {
+  /** The section's id. */
+  id: string;
+  eyebrow?: string;
+  title: string;
+  /** Across the whole column, so on one line where there is room. */
+  wide?: boolean;
+}) {
   return (
     <>
       {eyebrow && <Eyebrow>{eyebrow}</Eyebrow>}
@@ -36,6 +47,7 @@ export function SectionHeading({ id, eyebrow, title }: { id: string; eyebrow?: s
         id={`${id}-heading`}
         className={cn(
           'max-w-[24ch] text-[clamp(1.75rem,3.2vw,2.5rem)] leading-[1.1] font-semibold tracking-[-0.025em] text-balance',
+          wide && 'lg:max-w-none',
           eyebrow && 'mt-3',
         )}
       >

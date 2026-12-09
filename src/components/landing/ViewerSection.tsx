@@ -45,7 +45,7 @@ function MprPreview() {
     <div
       role="img"
       aria-label="The viewer showing a synthetic chest CT in three planes, axial, sagittal and coronal, with crosshairs marking the same point in each."
-      className="landing-rise mt-8 overflow-hidden rounded-xl border border-line-strong bg-panel lg:mt-10"
+      className="landing-rise mt-8 overflow-hidden rounded-xl border border-line-strong bg-panel"
     >
       <MockToolbar pressed={['MPR']} />
       <div className="grid grid-cols-2 gap-1 bg-sunken p-1 md:grid-cols-3">
@@ -58,7 +58,12 @@ function MprPreview() {
             <MockPane
               details={false}
               orientation={orientation}
-              className={cn('md:h-64 lg:h-[22rem]', plane === 'axial' ? 'h-[clamp(12rem,56vw,22rem)]' : 'h-[clamp(9rem,46vw,18rem)]')}
+              className={cn(
+                plane === 'axial' ? 'h-[clamp(12rem,56vw,22rem)]' : 'h-[clamp(9rem,46vw,18rem)]',
+                // Beside each other: as tall as leaves the rest of the section on the same screen.
+                'md:h-64 lg:h-[clamp(11rem,calc(100dvh-32rem),22rem)]',
+                '[@media(min-width:64rem)_and_(max-height:50rem)]:h-[clamp(11rem,calc(100dvh-27rem),22rem)]',
+              )}
             >
               <SyntheticScan plane={plane}>
                 <CrosshairMark x={x} y={y} vertical={vertical} horizontal={horizontal} />
@@ -86,7 +91,7 @@ const POINTS = [
 export function ViewerSection() {
   return (
     <Section id="viewer">
-      <SectionHeading id="viewer" eyebrow="Viewer" title="Review the whole study in your browser." />
+      <SectionHeading wide id="viewer" eyebrow="Viewer" title="Review the whole study in your browser." />
       <MprPreview />
       <ul className="mt-8 grid gap-x-10 gap-y-6 md:grid-cols-3">
         {POINTS.map(({ title, text }) => (
