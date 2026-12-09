@@ -38,7 +38,7 @@ export async function openApp(
   await page.addLocatorHandler(page.locator('.sf-license-validation-banner'), async (banner) => {
     await banner.locator('.sf-license-validation-close').click();
   });
-  await page.goto('/');
+  await page.goto('/app');
   await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
 }
 

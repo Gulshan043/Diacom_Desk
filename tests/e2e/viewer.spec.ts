@@ -37,7 +37,7 @@ test.describe('DICOM Desk main workflow', () => {
   });
 
   test('starts on an empty study list with the upload options and a privacy-preserving policy', async ({ page }) => {
-    const response = await page.goto('/');
+    const response = await page.goto('/app');
     const csp = response?.headers()['content-security-policy'] ?? '';
     expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain("'wasm-unsafe-eval'");
