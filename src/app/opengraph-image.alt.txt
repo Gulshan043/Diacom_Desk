@@ -1,0 +1,1 @@
+DICOM Desk: a dark image viewer showing a synthetic chest CT, beside a white radiology report.

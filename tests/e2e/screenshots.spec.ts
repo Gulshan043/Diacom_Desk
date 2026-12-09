@@ -12,8 +12,9 @@ import {
 } from './helpers';
 
 /**
- * Captures the README screenshots into docs/screenshots (npm run screenshots).
- * Only synthetic phantom data is shown.
+ * Captures the README screenshots into docs/screenshots, and the picture that
+ * links to the site are shared with (npm run screenshots). Only synthetic
+ * data is shown.
  */
 const OUT = 'docs/screenshots';
 
@@ -119,4 +120,27 @@ test('small screen', async ({ page }) => {
   for (let i = 0; i < 24; i++) await page.keyboard.press('ArrowDown');
   await settle(page);
   await page.screenshot({ path: `${OUT}/small-screen.png` });
+});
+
+test('landing page', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await settle(page);
+  await page.screenshot({ path: `${OUT}/landing.png` });
+});
+
+// The top of the landing page, without its links, at the size social networks show.
+test('sharing image', async ({ page }) => {
+  await page.setViewportSize({ width: 1200, height: 630 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/', { waitUntil: 'networkidle' });
+  await page.addStyleTag({
+    content: `
+      header { border: 0 !important; }
+      header nav, #landing-menu, main ~ *, [data-landing] a[href="/app"], #overview figcaption, #overview ~ section { display: none !important; }
+      #overview > div { min-height: 566px; padding-block: 0 48px; }
+    `,
+  });
+  await settle(page);
+  await page.screenshot({ path: 'src/app/opengraph-image.png' });
 });
