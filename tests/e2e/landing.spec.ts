@@ -11,8 +11,12 @@ const SCREENS = [
   [768, 1024],
   [820, 1180],
   [1024, 768],
+  [1280, 600],
   [1280, 720],
+  [1366, 768],
+  [1478, 687],
   [1536, 695],
+  [1440, 900],
   [1920, 1080],
   [2560, 1440],
   [3840, 2160],
@@ -81,6 +85,13 @@ test.describe('Landing page', () => {
       );
       expect(lines, at).toEqual([1, 1, 1]);
       await expect(page.getByRole('main').getByRole('link', { name: 'Open DICOM Desk' }).first(), at).toBeInViewport();
+      // From tablets up, each section whole under the header; on phones they are longer than the screen.
+      if (width < 768 || height < 600) continue;
+      const room = height - (await page.getByRole('banner').evaluate((header) => header.getBoundingClientRect().height));
+      for (const id of ['viewer', 'reporting', 'templates', 'faq']) {
+        const section = await page.locator(`#${id}`).evaluate((element) => element.getBoundingClientRect().height);
+        expect(section, `#${id} ${at}`).toBeLessThanOrEqual(room);
+      }
     }
   });
 
