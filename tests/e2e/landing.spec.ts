@@ -1,0 +1,131 @@
+import { expect, test } from '@playwright/test';
+
+/** Phones, upright and sideways, tablets, laptops, and monitors up to 4K. */
+const SCREENS = [
+  [280, 653],
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [667, 375],
+  [844, 390],
+  [768, 1024],
+  [820, 1180],
+  [1024, 768],
+  [1280, 720],
+  [1536, 695],
+  [1920, 1080],
+  [2560, 1440],
+  [3840, 2160],
+] as const;
+
+test.describe('Landing page', () => {
+  test('says what DICOM Desk is, and opens the viewer', async ({ page, baseURL }) => {
+    const origin = new URL(baseURL!).origin;
+    const elsewhere: string[] = [];
+    page.on('request', (request) => {
+      const url = new URL(request.url());
+      if (/^https?:$/.test(url.protocol) && url.origin !== origin) elsewhere.push(request.url());
+    });
+    const problems: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error' || /Content Security Policy|Refused to/i.test(message.text())) {
+        problems.push(message.text());
+      }
+    });
+
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      /Read the study\.\s*Write the report\.\s*Stay in one workspace\./,
+    );
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(
+      page.getByRole('contentinfo').getByText('DICOM Desk is not a certified medical device and is not intended for diagnosis.'),
+    ).toBeVisible();
+    // Nothing from other sites, and nothing the page's policy blocks.
+    expect(elsewhere).toEqual([]);
+    expect(problems).toEqual([]);
+
+    // Every way in leads to the viewer.
+    const links = page.getByRole('link', { name: 'Open DICOM Desk' });
+    for (const link of await links.all()) await expect(link).toHaveAttribute('href', '/app');
+    await page.getByRole('main').getByRole('link', { name: 'Open DICOM Desk' }).first().click();
+    await expect(page).toHaveURL('/app');
+    await expect(page.getByRole('button', { name: /^Imaging engine: (GPU|CPU)/ })).toBeVisible();
+  });
+
+  test('scrolls, while the viewer still fills the window', async ({ page }) => {
+    await page.goto('/');
+    await page.mouse.move(400, 500);
+    await page.mouse.wheel(0, 800);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(400);
+
+    await page.goto('/app');
+    await expect(page.getByRole('heading', { name: 'Study list' })).toBeVisible();
+    expect(await page.evaluate(() => getComputedStyle(document.body).overflow)).toBe('hidden');
+    await page.mouse.move(400, 500);
+    await page.mouse.wheel(0, 800);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('fits every screen', async ({ page }) => {
+    await page.goto('/');
+    const heading = page.getByRole('heading', { level: 1 });
+    for (const [width, height] of SCREENS) {
+      await page.setViewportSize({ width, height });
+      const at = `at ${width}×${height}`;
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBe(width);
+      // A line a sentence, and the way in without scrolling.
+      const lines = await heading.evaluate((h1) =>
+        [...h1.children].map((line) => Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight))),
+      );
+      expect(lines, at).toEqual([1, 1, 1]);
+      await expect(page.getByRole('main').getByRole('link', { name: 'Open DICOM Desk' }).first(), at).toBeInViewport();
+    }
+  });
+
+  test('every section link leads to a section', async ({ page }) => {
+    await page.goto('/');
+    const targets = await page.locator('a[href^="#"]').evaluateAll((links) => links.map((a) => a.getAttribute('href')!));
+    expect(targets.length).toBeGreaterThan(0);
+    for (const target of new Set(targets)) await expect(page.locator(target), target).toHaveCount(1);
+  });
+
+  test('has a menu on phones that closes on Escape and after a choice', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/', { waitUntil: 'networkidle' });
+    const menu = page.locator('#landing-menu');
+    await expect(menu).toBeHidden();
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(menu).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(page.getByRole('button', { name: 'Open menu' })).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await menu.getByRole('link', { name: 'Reporting' }).click();
+    await expect(menu).toBeHidden();
+    await expect(page).toHaveURL('/#reporting');
+    await expect(page.getByRole('heading', { name: 'Write the report beside the images.' })).toBeInViewport();
+  });
+
+  test('answers questions from the keyboard', async ({ page }) => {
+    await page.goto('/');
+    const answer = page.getByText('No. Viewing is available without an account.');
+    await expect(answer).toBeHidden();
+    await page.locator('summary', { hasText: 'Do I need an account to view studies?' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(answer).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(answer).toBeHidden();
+  });
+
+  test('keeps still when asked to', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
+  });
+});
