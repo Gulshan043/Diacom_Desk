@@ -21,8 +21,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      {/* No e-dark-mode: the editors' theme (Syncfusion) is in its light variant, popups included. */}
-      <body className="overflow-hidden">{children}</body>
+      {/*
+       * The viewer fills the window and never scrolls; the landing page (data-landing) is a document that does.
+       * No e-dark-mode: the editors' theme (Syncfusion) is in its light variant, popups included.
+       */}
+      <body className="overflow-hidden has-[[data-landing]]:overflow-auto">{children}</body>
     </html>
   );
 }
