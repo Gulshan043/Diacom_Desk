@@ -10,8 +10,13 @@ export function Section({ id, className, children }: { id: string; className?: s
     <section
       id={id}
       aria-labelledby={`${id}-heading`}
-      // Scrolled to below the sticky header.
-      className={cn('scroll-mt-16 overflow-x-clip border-t border-line py-12 sm:py-16 lg:py-20', className)}
+      className={cn(
+        // Scrolled to below the sticky header.
+        'scroll-mt-16 overflow-x-clip border-t border-line py-12 sm:py-16 lg:py-20',
+        // Less of it on laptops' short screens, where a section should fit whole.
+        '[@media(min-width:64rem)_and_(max-height:50rem)]:py-10 [@media(min-width:64rem)_and_(max-height:40rem)]:py-8',
+        className,
+      )}
     >
       <div className={COLUMN}>{children}</div>
     </section>

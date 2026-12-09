@@ -44,7 +44,7 @@ function ReportingPreview() {
 
 export function ReportingSection() {
   return (
-    <Section id="reporting" className="bg-panel [@media(min-width:64rem)_and_(max-height:50rem)]:py-10 [@media(min-width:64rem)_and_(max-height:40rem)]:py-8">
+    <Section id="reporting" className="bg-panel">
       <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
           <SectionHeading id="reporting" eyebrow="Reporting" title="Write the report beside the images." />
