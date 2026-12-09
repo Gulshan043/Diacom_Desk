@@ -21,7 +21,7 @@ function TemplateSheet() {
     <div
       role="img"
       aria-label="One report page. Its header and footer come from the master template, shared with everyone. Everything between them comes from a report template for chest CT, private to one doctor, with placeholders such as PatientName."
-      className="landing-rise"
+      className="landing-rise md:max-lg:[zoom:0.9] [@media(min-width:64rem)_and_(max-height:40rem)]:[zoom:0.85]"
     >
       <div className={cn(PAPER_TYPE, 'theme-light @container bg-white p-3 shadow-[0_24px_64px_rgb(0_0_0/0.45)] sm:p-4')}>
         <LetterheadBand className="px-4 py-4 sm:px-6">
@@ -75,7 +75,7 @@ export function TemplatesSection({ canImportWord }: { canImportWord: boolean }) 
         </div>
         <div>
           <SectionHeading id="templates" eyebrow="Templates" title="Your report format, ready for the right study." />
-          <ul className="mt-8 grid gap-x-10 gap-y-6 md:max-lg:grid-cols-2">
+          <ul className="mt-8 grid gap-x-10 gap-y-6 md:max-lg:grid-cols-2 [@media(min-width:64rem)_and_(max-height:40rem)]:mt-5 [@media(min-width:64rem)_and_(max-height:40rem)]:gap-y-4">
             <li>
               <Point title="One letterhead for everyone">
                 Master templates hold the header and footer, shared with every signed-in user.
