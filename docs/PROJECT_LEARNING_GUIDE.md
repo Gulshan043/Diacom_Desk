@@ -63,7 +63,7 @@ Study these in this order. Each one builds on the previous.
 | --- | --- | --- |
 | 1 | [package.json](../package.json) | What the project depends on and which commands exist. |
 | 2 | [src/app/layout.tsx](../src/app/layout.tsx) | The root HTML shell: the Next.js entry point. |
-| 3 | [src/app/page.tsx](../src/app/page.tsx) | The one and only page (5 lines). |
+| 3 | [src/app/app/page.tsx](../src/app/app/page.tsx) | The viewer's page, at `/app` (a few lines). The landing page, at `/`, is [src/app/page.tsx](../src/app/page.tsx). |
 | 4 | [src/types/dicom.ts](../src/types/dicom.ts) | The data model: `DicomInstance`, `DicomSeries`, `DicomStudy`. Learn the nouns first. |
 | 5 | [src/types/intake.ts](../src/types/intake.ts) | Import-related types: issues, results. |
 | 6 | [src/store/viewerStore.ts](../src/store/viewerStore.ts) | **The heart of the app.** All shared state and every state-changing action. |
@@ -243,7 +243,7 @@ Everything below comes from [package.json](../package.json). Versions are **pinn
 **Server Components vs Client Components** (the most important Next.js App Router idea).
 - A **Server Component** runs only on the server or at build time. It can't use state, effects or browser APIs. Its code is not sent to the browser. In the App Router, files are Server Components **by default**.
 - A **Client Component** starts with `'use client'`. It can use hooks, events and `window`. It is still pre-rendered to HTML once, then hydrated in the browser.
-- **In this project:** [layout.tsx](../src/app/layout.tsx) and [page.tsx](../src/app/page.tsx) are Server Components. `page.tsx` renders `<DicomDeskApp />`, which starts with `'use client'`, so from there **everything below is client code**. [error.tsx](../src/app/error.tsx) must be a Client Component (a Next.js rule for error boundaries).
+- **In this project:** [layout.tsx](../src/app/layout.tsx) and [app/page.tsx](../src/app/app/page.tsx) are Server Components. `app/page.tsx` renders `<DicomDeskApp />`, which starts with `'use client'`, so from there **everything below is client code**. [error.tsx](../src/app/error.tsx) must be a Client Component (a Next.js rule for error boundaries).
 
 **Frontend vs backend responsibilities.**
 
@@ -283,7 +283,8 @@ MedLens/                          (project folder; the app is called "dicom-desk
 ├── src/
 │   ├── app/                      Next.js App Router (routing lives here)
 │   │   ├── layout.tsx            <html>/<body>, fonts, metadata
-│   │   ├── page.tsx              Route "/" → <DicomDeskApp />
+│   │   ├── page.tsx              Route "/" → the landing page
+│   │   ├── app/page.tsx          Route "/app" → <DicomDeskApp />
 │   │   ├── error.tsx             Error boundary UI for the route
 │   │   ├── globals.css           Tailwind import + design tokens
 │   │   └── icon.svg              Favicon (file convention)
@@ -785,7 +786,7 @@ The project uses the **App Router** (the `src/app` folder). There is **no `pages
 
 | Topic | Status | Details |
 | --- | --- | --- |
-| File-based routing | ✅ (one route) | `src/app/page.tsx` → `/`. That's the only URL. |
+| File-based routing | ✅ (two pages) | `src/app/page.tsx` → `/` (landing page), `src/app/app/page.tsx` → `/app` (the viewer). |
 | Layouts | ✅ (root only) | [src/app/layout.tsx](../src/app/layout.tsx) |
 | Pages | ✅ | [src/app/page.tsx](../src/app/page.tsx) |
 | Nested routes | Not found | No sub-folders inside `src/app` |

@@ -22,9 +22,15 @@ A lightweight, browser-based DICOM viewer built with Next.js and Cornerstone3D. 
 
 ## Features
 
+### Landing page
+
+The site opens on a landing page (`/`) that shows what DICOM Desk does; **Open DICOM Desk** leads to the viewer, at **`/app`**. Its pictures of the app are drawn in HTML and SVG, with a made-up study. It mentions importing Word templates only where `WORD_SERVER_URL` is set when the site is built (see [Getting started](#getting-started)).
+
+![Landing page](docs/screenshots/landing.png)
+
 ### Study list
 
-- The home screen lists every study: patient, patient ID, study date, modalities, description, accession, and series and image counts. Sort by any column (newest first by default), and search by patient, ID, description, accession or modality.
+- The viewer's home screen lists every study: patient, patient ID, study date, modalities, description, accession, and series and image counts. Sort by any column (newest first by default), and search by patient, ID, description, accession or modality.
 - Studies come only from your own files. Below the list, **Upload** adds more studies. Imported studies appear in the list, and a notice links to the import report when files could not be loaded.
 - Click a study (or press Enter) to open it in the viewer. **Studies** in the viewer toolbar returns here, and reopening a study returns to the series you were looking at.
 
@@ -177,14 +183,14 @@ Requirements: **Node.js 22.18 or later** (the sample generator runs TypeScript d
 npm install
 cp .env.example .env.local   # then set MONGODB_URI (accounts only)
 npm run samples   # writes synthetic phantom DICOM files to ./sample-data/synthetic
-npm run dev       # http://localhost:3000
+npm run dev       # http://localhost:3000 (the viewer: http://localhost:3000/app)
 ```
 
 `.env.local` holds the MongoDB connection string (`MONGODB_URI`) and database name (`MONGODB_DB`, default `medlens`). It is git-ignored: never commit it. Without it the viewer works, but signing in and registering report that accounts are unavailable.
 
 It also holds the Syncfusion license key for the report and template editor (Document Editor), `NEXT_PUBLIC_SYNCFUSION_LICENSE_KEY`. The key must cover the Document Editor (Document SDK or Essential Studio; an RTE-only key does not). It is inlined into the browser bundle when the app is built, so restart `npm run dev` or rebuild after changing it. Without a valid key the editor still works, but Syncfusion shows a license banner across the top of the window. Syncfusion's usage telemetry is turned off (`src/lib/syncfusion/setup.ts`). The editor itself runs without Syncfusion's document server, so text pasted from other applications loses its formatting. The editor's theme (`@syncfusion/ej2-tailwind3-theme`) imports the Inter font from Google Fonts; a small PostCSS plugin (`scripts/postcss-drop-remote-imports.cjs`) removes that import at build time, so the app still loads nothing from other origins.
 
-Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
+Open the viewer, click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or a folder or ZIP of your own studies), or drag it onto the page. Then click a study in the list to open it.
 
 | Script | Purpose |
 | --- | --- |
@@ -194,7 +200,7 @@ Click **Upload**, then **Select folder** and choose `sample-data/synthetic` (or 
 | `npm run lint` | ESLint (Next.js core-web-vitals and TypeScript rules) |
 | `npm test` | Unit tests (Vitest) |
 | `npm run test:e2e` | Production build, then browser workflow tests (Playwright) against a throwaway in-memory MongoDB, never the real one |
-| `npm run screenshots` | Production build, then recapture `docs/screenshots` |
+| `npm run screenshots` | Production build, then recapture `docs/screenshots` and the sharing image, `src/app/opengraph-image.png` |
 | `npm run samples` | Regenerate the synthetic sample data in `sample-data/synthetic` |
 
 Importing Word files (.docx, .doc) into a template needs Syncfusion's Word Processor server, a Docker container that converts them for the editor. Start it with the license key from `.env.local`, and point the app at it with `WORD_SERVER_URL` (already in `.env.example`):
@@ -269,9 +275,11 @@ This checks the software against synthetic data; it is not clinical validation.
 
 ```
 src/
-  app/                     Next.js App Router entry: layout, page, error page, global styles
+  app/                     Next.js App Router entry: layout, error page, global styles, the landing page (/)
+    app/                   The viewer (/app)
   components/              React UI only: no DICOM parsing or Cornerstone calls
     app/                   Shell, study-list header, logo, engine status, error banner
+    landing/               The landing page: its sections, and the pictures of the app (mock/, images/)
     studies/               Study list: sortable, searchable table and the upload options
     intake/                Empty state, drop overlay, progress, import report dialog
     metadata/              Metadata panel and its Measurements section
