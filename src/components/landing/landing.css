@@ -1,0 +1,82 @@
+/*
+ * On screens wider than a laptop's, everything (sized in rem) grows in
+ * proportion, so the page fills a 4K monitor as it does a 1536px one.
+ */
+html:has([data-landing]) {
+  font-size: max(100%, calc(5.25px + 0.7vw));
+}
+
+/*
+ * The landing page's motion, all of it optional: nothing here runs when the
+ * visitor asks for reduced motion, and everything is in its final place
+ * without it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html:has([data-landing]) {
+    scroll-behavior: smooth;
+  }
+
+  /*
+   * The hero, once, as the page opens: the measurement is drawn on the image,
+   * then the image and the measurement appear in the report.
+   */
+  .landing-draw {
+    stroke-dasharray: 1;
+    animation: landing-draw 700ms 500ms ease-out backwards;
+  }
+
+  .landing-appear {
+    animation: landing-appear 500ms var(--landing-delay, 1200ms) ease-out backwards;
+  }
+
+  /* Product pictures rise a little as they scroll into view, in browsers that can tie that to the scroll. */
+  @supports (animation-timeline: view()) {
+    .landing-rise {
+      animation: landing-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 45%;
+    }
+  }
+
+  /* Answers open and close smoothly, in browsers that can size to their content. */
+  @supports (interpolate-size: allow-keywords) {
+    .landing-answers {
+      interpolate-size: allow-keywords;
+    }
+
+    .landing-answers details::details-content {
+      block-size: 0;
+      overflow-y: clip;
+      transition:
+        block-size 200ms ease-out,
+        content-visibility 200ms allow-discrete;
+    }
+
+    .landing-answers details[open]::details-content {
+      block-size: auto;
+    }
+  }
+}
+
+@keyframes landing-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes landing-appear {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes landing-rise {
+  from {
+    opacity: 0.35;
+    transform: translateY(24px);
+  }
+}
