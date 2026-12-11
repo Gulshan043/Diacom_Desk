@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
 
+const SITE_URL = 'https://www.mydiacom.online';
+
 /** Phones, upright and sideways, tablets, laptops, and monitors up to 4K. */
 const SCREENS = [
   [280, 653],
@@ -81,7 +83,7 @@ test.describe('Landing page', () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth), at).toBe(width);
       // A line a sentence, and the way in without scrolling.
       const lines = await heading.evaluate((h1) =>
-        [...h1.children].map((line) => Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(h1).lineHeight))),
+        [...h1.lastElementChild!.children].map((line) => Math.round(line.getBoundingClientRect().height / parseFloat(getComputedStyle(line).lineHeight))),
       );
       expect(lines, at).toEqual([1, 1, 1]);
       await expect(page.getByRole('main').getByRole('link', { name: 'Open DICOM Desk' }).first(), at).toBeInViewport();
@@ -123,13 +125,36 @@ test.describe('Landing page', () => {
 
   test('answers questions from the keyboard', async ({ page }) => {
     await page.goto('/');
-    const answer = page.getByText('No. Viewing is available without an account.');
+    const answer = page.getByText('It is free, and viewing is available without an account.');
     await expect(answer).toBeHidden();
-    await page.locator('summary', { hasText: 'Do I need an account to view studies?' }).focus();
+    await page.locator('summary', { hasText: 'Is DICOM Desk free, and do I need an account?' }).focus();
     await page.keyboard.press('Enter');
     await expect(answer).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(answer).toBeHidden();
+  });
+
+  test('tells search engines what to list', async ({ page, request }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle('Free Online DICOM Viewer with Reporting | DICOM Desk');
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', SITE_URL);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow');
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute('content', new RegExp(`^${SITE_URL}/`));
+    const description = await page.locator('meta[name="description"]').getAttribute('content');
+    expect(description!.length).toBeLessThanOrEqual(160);
+
+    // What it tells them about the page's questions, the page says.
+    const data = JSON.parse((await page.locator('script[type="application/ld+json"]').textContent())!);
+    const questions = data['@graph'].find((item: { '@type': string }) => item['@type'] === 'FAQPage').mainEntity;
+    const shown = await page.locator('summary').allInnerTexts();
+    expect(questions.map((question: { name: string }) => question.name)).toEqual(shown.map((text) => text.trim()));
+
+    expect(await (await request.get('/robots.txt')).text()).toContain(`Sitemap: ${SITE_URL}/sitemap.xml`);
+    expect(await (await request.get('/sitemap.xml')).text()).toContain(`<loc>${SITE_URL}/</loc>`);
+
+    // The viewer, empty until someone opens a study, is not for listing.
+    await page.goto('/app');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow');
   });
 
   test('keeps still when asked to', async ({ page }) => {
