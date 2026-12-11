@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter, JetBrains_Mono } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { SITE_NAME, SITE_URL } from '@/lib/site';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono', display: 'swap' });
 
 export const metadata: Metadata = {
-  title: 'DICOM Desk',
+  metadataBase: new URL(SITE_URL),
+  title: SITE_NAME,
   description:
     'A lightweight, browser-based DICOM viewer. Files are processed locally and never uploaded. Educational project, not for clinical use.',
-  applicationName: 'DICOM Desk',
+  applicationName: SITE_NAME,
 };
 
 export const viewport: Viewport = {
