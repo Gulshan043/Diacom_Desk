@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { HeroProductPreview } from './HeroProductPreview';
 import { OpenAppLink } from './OpenAppLink';
-import { COLUMN, Eyebrow } from './Section';
+import { COLUMN } from './Section';
 
 const SENTENCES = ['Read the study.', 'Write the report.', 'Stay in one workspace.'];
 
@@ -22,24 +22,29 @@ export function HeroSection() {
         )}
       >
         <div className="min-w-0">
-          <Eyebrow>DICOM viewer · Reporting · Templates</Eyebrow>
-          <h1
-            id="overview-heading"
-            className={cn(
-              'mt-4 leading-[1.08] font-semibold tracking-[-0.035em] lg:mt-5',
-              // A line a sentence at every width: the longest is as wide as the screen on phones, and as the column beside the picture.
-              'text-[min(calc((100vw-2.5rem)/10.7),2.375rem)] lg:text-[min(3.9vw,3.25rem)]',
-              '[@media(max-height:30rem)]:mt-3 [@media(max-height:30rem)]:text-[min(calc((100vw-2.5rem)/10.7),1.75rem)]',
-            )}
-          >
-            {SENTENCES.map((sentence) => (
-              <span key={sentence} className="block">
-                {sentence}{' '}
-              </span>
-            ))}
+          {/* What the product is, in the words people search for, is part of the heading. */}
+          <h1 id="overview-heading">
+            <span className="block font-mono text-xs tracking-[0.08em] text-fg-muted uppercase">
+              Free online DICOM viewer with reporting{' '}
+            </span>
+            <span
+              className={cn(
+                'mt-4 block leading-[1.08] font-semibold tracking-[-0.035em] lg:mt-5',
+                // A line a sentence at every width: the longest is as wide as the screen on phones, and as the column beside the picture.
+                'text-[min(calc((100vw-2.5rem)/10.7),2.375rem)] lg:text-[min(3.9vw,3.25rem)]',
+                '[@media(max-height:30rem)]:mt-3 [@media(max-height:30rem)]:text-[min(calc((100vw-2.5rem)/10.7),1.75rem)]',
+              )}
+            >
+              {SENTENCES.map((sentence) => (
+                <span key={sentence} className="block">
+                  {sentence}{' '}
+                </span>
+              ))}
+            </span>
           </h1>
-          <p className="mt-5 max-w-[32rem] text-[1.0625rem] leading-relaxed text-fg-muted lg:mt-6 lg:text-lg lg:leading-relaxed [@media(max-height:30rem)]:mt-3">
-            A DICOM viewer and report editor in your browser, for radiologists, residents and imaging centres.
+          <p className="mt-5 max-w-[32rem] text-[1.0625rem] leading-relaxed text-pretty text-fg-muted lg:mt-6 lg:text-lg lg:leading-relaxed [@media(max-height:30rem)]:mt-3">
+            Open CT and MRI DICOM files in your browser and write the report beside them. For radiologists, residents and
+            imaging centres.
           </p>
           <OpenAppLink className="mt-5 max-sm:w-full lg:mt-8" />
           <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-fg lg:mt-6">

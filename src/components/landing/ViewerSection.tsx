@@ -91,7 +91,7 @@ const POINTS = [
 export function ViewerSection() {
   return (
     <Section id="viewer">
-      <SectionHeading wide id="viewer" eyebrow="Viewer" title="Review the whole study in your browser." />
+      <SectionHeading wide id="viewer" eyebrow="DICOM viewer" title="View CT and MRI studies in your browser." />
       <MprPreview />
       <ul className="mt-8 grid gap-x-10 gap-y-6 md:grid-cols-3">
         {POINTS.map(({ title, text }) => (

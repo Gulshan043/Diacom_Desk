@@ -47,7 +47,7 @@ export function ReportingSection() {
     <Section id="reporting" className="bg-panel">
       <div className="grid items-center gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         <div>
-          <SectionHeading id="reporting" eyebrow="Reporting" title="Write the report beside the images." />
+          <SectionHeading id="reporting" eyebrow="Radiology reporting" title="Write the report beside the images." />
           <ol className="mt-8 grid gap-x-10 gap-y-6 md:max-lg:grid-cols-2">
             {PARTS.map(({ title, text }, i) => (
               <li key={title} className="flex gap-4">

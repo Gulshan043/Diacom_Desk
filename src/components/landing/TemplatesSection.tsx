@@ -74,7 +74,7 @@ export function TemplatesSection({ canImportWord }: { canImportWord: boolean }) 
           <TemplateSheet />
         </div>
         <div>
-          <SectionHeading id="templates" eyebrow="Templates" title="Your report format, ready for the right study." />
+          <SectionHeading id="templates" eyebrow="Radiology report templates" title="Your report format, ready for the right study." />
           <ul className="mt-8 grid gap-x-10 gap-y-6 md:max-lg:grid-cols-2 [@media(min-width:64rem)_and_(max-height:40rem)]:mt-5 [@media(min-width:64rem)_and_(max-height:40rem)]:gap-y-4">
             <li>
               <Point title="One letterhead for everyone">
