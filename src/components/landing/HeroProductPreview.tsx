@@ -1,3 +1,5 @@
+import { preload } from 'react-dom';
+import axial from './images/axial.svg';
 import { EllipseMark, LengthMark } from './mock/marks';
 import { MockPane, MockToolbar } from './mock/MockViewer';
 import { MockReportPanel, ReportPaper } from './mock/ReportPaper';
@@ -5,6 +7,8 @@ import { SyntheticScan } from './mock/SyntheticScan';
 
 /** The app at work: the image on the left, dark; its report on the right, white. */
 export function HeroProductPreview() {
+  // The largest thing on the first screen; inside an SVG, the browser would find it only once the page is laid out.
+  preload(axial.src, { as: 'image', fetchPriority: 'high' });
   return (
     <figure className="min-w-0">
       <div
