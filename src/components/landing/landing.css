@@ -29,7 +29,11 @@ html:has([data-landing]) {
     animation: landing-appear 500ms var(--landing-delay, 1200ms) ease-out backwards;
   }
 
-  /* Product pictures rise a little as they scroll into view, in browsers that can tie that to the scroll. */
+  /*
+   * Product pictures rise a little as they scroll into view, in browsers that
+   * can tie that to the scroll. Moved only, never faded: text in them keeps
+   * its contrast while it waits below the fold.
+   */
   @supports (animation-timeline: view()) {
     .landing-rise {
       animation: landing-rise linear both;
@@ -76,7 +80,6 @@ html:has([data-landing]) {
 
 @keyframes landing-rise {
   from {
-    opacity: 0.35;
     transform: translateY(24px);
   }
 }
