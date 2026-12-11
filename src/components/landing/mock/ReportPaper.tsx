@@ -50,7 +50,7 @@ export function MockReportPanel({
         ))}
       </div>
       <div className="flex h-10 shrink-0 items-center gap-1 overflow-hidden border-y border-line bg-raised px-1.5 text-xs whitespace-nowrap @min-[20rem]:px-3">
-        <span className="flex h-7 items-center gap-1.5 rounded-md bg-accent-soft px-2 font-medium text-accent">
+        <span className="flex h-7 items-center gap-1.5 rounded-md bg-accent-soft px-2 font-medium text-accent-strong">
           <ImagePlus aria-hidden className="size-4" strokeWidth={1.75} />
           Key image
         </span>
