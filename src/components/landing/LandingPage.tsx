@@ -4,6 +4,7 @@ import { HeroSection } from './HeroSection';
 import { LandingFooter } from './LandingFooter';
 import { LandingHeader } from './LandingHeader';
 import { ReportingSection } from './ReportingSection';
+import { StructuredData } from './StructuredData';
 import { TemplatesSection } from './TemplatesSection';
 import { ViewerSection } from './ViewerSection';
 import './landing.css';
@@ -24,6 +25,7 @@ export function LandingPage() {
   return (
     // data-landing: lets the window scroll (the root layout) and scroll smoothly (landing.css).
     <div data-landing className="min-h-dvh bg-canvas">
+      <StructuredData />
       <a
         href="#main"
         className="sr-only z-50 rounded-md bg-accent px-4 py-2 text-sm font-medium text-accent-ink focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
