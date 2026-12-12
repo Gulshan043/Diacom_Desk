@@ -171,7 +171,7 @@ export function MeasurementMenu() {
         pressed={active !== undefined}
         disabled={unavailable}
         hint={unavailable ? 'Not available in MPR' : undefined}
-        className="rounded-r-none max-sm:min-w-0 max-sm:flex-1"
+        className="rounded-r-none max-sm:grow"
         onClick={() => toggleTool(shown.tool)}
       />
       <button
