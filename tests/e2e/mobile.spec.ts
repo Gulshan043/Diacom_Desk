@@ -214,4 +214,36 @@ test.describe('phones and touch', () => {
     expect(copied.width).toBeGreaterThan(300);
     expect(copied.height).toBeGreaterThan(300);
   });
+
+  test('keeps the main tools in view and slides the rest with the arrows', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+
+    // The top row: back to the studies and the tools used most, all within the toolbar's width, nothing to scroll.
+    const main = tools(page).getByRole('group', { name: 'Main tools' });
+    const names = ['Back to the study list', 'Window/Level (W)', 'Stack scroll (S)', 'Zoom (Z)', 'Pan (P)', 'Length measurement (L)'];
+    expect(await main.getByRole('button').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label')))).toEqual(names);
+    const bar = (await tools(page).boundingBox())!;
+    for (const name of names) {
+      const box = (await main.getByRole('button', { name }).boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(bar.x);
+      expect(box.x + box.width).toBeLessThanOrEqual(bar.x + bar.width);
+    }
+    expect(await main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+
+    // The row below starts with the series and slides with its arrows, which only show where there is more.
+    const more = tools(page).getByRole('group', { name: 'More tools' });
+    await expect(more.getByRole('button').first()).toHaveAccessibleName('Show series panel');
+    const row = more.locator(':scope > div');
+    const before = more.locator(':scope > button[title="Earlier tools"]');
+    const after = more.locator(':scope > button[title="More tools"]');
+    await expect(before).toHaveCSS('opacity', '0');
+    await after.tap();
+    await expect.poll(() => row.evaluate((el) => el.scrollLeft)).toBeGreaterThan(100);
+    await expect(before).toHaveCSS('opacity', '1');
+    await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
+    await expect(after).toHaveCSS('opacity', '0');
+    await expect(tool(page, /^Upload/)).toBeInViewport();
+  });
 });
