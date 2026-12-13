@@ -235,6 +235,8 @@ test.describe('phones and touch', () => {
     // The row below starts with the series and slides with its arrows, which only show where there is more.
     const more = tools(page).getByRole('group', { name: 'More tools' });
     await expect(more.getByRole('button').first()).toHaveAccessibleName('Show series panel');
+    // The report beside it, in view without sliding.
+    await expect(more.getByRole('button', { name: 'Write report' })).toBeInViewport({ ratio: 1 });
     const row = more.locator(':scope > div');
     const before = more.locator(':scope > button[title="Earlier tools"]');
     const after = more.locator(':scope > button[title="More tools"]');
@@ -245,5 +247,30 @@ test.describe('phones and touch', () => {
     await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
     await expect(after).toHaveCSS('opacity', '0');
     await expect(tool(page, /^Upload/)).toBeInViewport();
+  });
+
+  test('shows a key image’s details whole, its actions below them', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+    await page.getByRole('button', { name: 'Key image', exact: true }).tap();
+    await page.getByRole('menuitem', { name: 'Full image' }).tap();
+    await tool(page, /^Show series panel/).tap();
+    await page.getByRole('button', { name: /^Key images of this study: 1/ }).tap();
+    const dialog = page.getByRole('dialog', { name: 'Key images' });
+    await expect(dialog).toBeVisible();
+
+    // Too narrow for both on one line: the actions go below the details instead of squeezing them.
+    const details = dialog.getByTestId('key-image-details');
+    const detailsBox = (await details.boundingBox())!;
+    const actionsBox = (await dialog.getByTestId('key-image-actions').boundingBox())!;
+    const dialogBox = (await dialog.boundingBox())!;
+    expect(actionsBox.y).toBeGreaterThanOrEqual(detailsBox.y + detailsBox.height);
+    expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(dialogBox.x + dialogBox.width);
+    // The caption is not cut short, and the kind and size each stay on one line.
+    expect(await details.locator('p').first().evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    for (const text of ['Full image', /^\d+ × \d+ px$/]) {
+      expect((await details.getByText(text).boundingBox())!.height).toBeLessThan(20);
+    }
   });
 });

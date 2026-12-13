@@ -95,12 +95,13 @@ const MEASUREMENT: ButtonId[] = ['Length', 'measurements', 'EllipticalROI', 'Pro
 const PHONE_MAIN: ButtonId[] = ['studies', 'WindowLevel', 'StackScroll', 'Zoom', 'Pan', 'Length'];
 /**
  * Phones: everything else in the row below, which scrolls sideways, in the
- * order it is wanted: changing the series and the other measurements first,
- * undoing a view, annotating, then the view, the layout and MPR (Crosshairs
- * beside it), and the report, panels and files last.
+ * order it is wanted: the series and the report first, in view without
+ * sliding, then the other measurements, undoing a view, annotating, the view,
+ * the layout and MPR (Crosshairs beside it), and the panels and files last.
  */
 const PHONE_MORE: ButtonId[] = [
   'series',
+  'report',
   'measurements',
   'EllipticalROI',
   'Probe',
@@ -114,7 +115,6 @@ const PHONE_MORE: ButtonId[] = [
   'layout',
   'mpr',
   'Crosshairs',
-  'report',
   'metadata',
   'upload',
   'issues',

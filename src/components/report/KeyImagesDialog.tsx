@@ -214,22 +214,23 @@ export function KeyImagesDialog() {
               )}
             </div>
 
+            {/* What it is, and its actions beside it while there is room; below it in a narrow window, never squeezing it. */}
             <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-line px-4 py-3">
-              <div className="min-w-0 flex-1">
+              <div data-testid="key-image-details" className="min-w-0 grow basis-56">
                 <p className="truncate text-[13px] font-medium" title={current.caption}>
                   {shortCaption(current)}
                 </p>
-                <p className="mt-0.5 flex items-center gap-2 text-xs text-fg-muted">
+                <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-fg-muted">
                   <KindLabel image={current} />
                   <span aria-hidden className="text-fg-faint">
                     ·
                   </span>
-                  <span className="tabular-nums">
+                  <span className="whitespace-nowrap tabular-nums">
                     {current.width} × {current.height} px
                   </span>
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div data-testid="key-image-actions" className="flex flex-wrap items-center gap-1.5">
                 <Button
                   size="sm"
                   variant="ghost"
@@ -374,8 +375,8 @@ function StepButton({ side, onClick }: { side: 'left' | 'right'; onClick: () => 
 function KindLabel({ image }: { image: KeyImage }) {
   const { label, icon: Icon } = KEY_IMAGE_KINDS[image.kind];
   return (
-    <span className="inline-flex items-center gap-1">
-      <Icon aria-hidden className="size-3.5" strokeWidth={1.75} />
+    <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      <Icon aria-hidden className="size-3.5 shrink-0" strokeWidth={1.75} />
       {label}
     </span>
   );
