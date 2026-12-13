@@ -7,17 +7,18 @@
  * the exception (.theme-light, below): white, like the page being written.
  */
 @theme {
-  --color-canvas: #0d0f11;
-  --color-sunken: #090a0c;
-  --color-panel: #13161a;
-  --color-raised: #1a1e22;
-  --color-hover: #21262b;
-  --color-line: #23282d;
-  --color-line-strong: #30363c;
+  /* Dark navy. The images themselves sit on pure black (bg-black), so only the interface around them is blue. */
+  --color-canvas: #0b1322;
+  --color-sunken: #070d19;
+  --color-panel: #101a2d;
+  --color-raised: #16223a;
+  --color-hover: #1c2a46;
+  --color-line: #1f2c45;
+  --color-line-strong: #2c3c5a;
 
-  --color-fg: #e3e6e9;
-  --color-fg-muted: #9aa2aa;
-  --color-fg-faint: #687079;
+  --color-fg: #e3e8ef;
+  --color-fg-muted: #9ba8bb;
+  --color-fg-faint: #6c7a90;
 
   --color-accent: #5fb0e0;
   --color-accent-strong: #7fc2ea;
