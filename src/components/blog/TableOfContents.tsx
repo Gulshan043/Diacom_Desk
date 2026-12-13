@@ -1,29 +1,42 @@
+'use client';
+
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import type { TocEntry } from '@/lib/blog/types';
+import { useActiveHeading } from './useActiveHeading';
 
-function Entries({ toc }: { toc: TocEntry[] }) {
+/** `active`: the section being read, marked on the rail's line (TableOfContents). */
+function Entries({ toc, active }: { toc: TocEntry[]; active?: string | null }) {
   return (
     <ol className="space-y-0.5">
-      {toc.map(({ id, text, level }) => (
-        <li key={id}>
-          <a
-            href={`#${id}`}
-            className={cn(
-              'block rounded-md py-1.5 text-sm leading-snug text-fg-muted transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:py-2.5',
-              level === 3 && 'pl-4 text-[0.8125rem]',
-            )}
-          >
-            {text}
-          </a>
-        </li>
-      ))}
+      {toc.map(({ id, text, level }) => {
+        const current = id === active;
+        return (
+          <li key={id}>
+            <a
+              href={`#${id}`}
+              aria-current={current ? 'location' : undefined}
+              className={cn(
+                'relative block rounded-md py-1.5 text-sm leading-snug transition-colors hover:text-fg focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:py-2.5',
+                level === 3 && 'pl-4 text-[0.8125rem]',
+                current
+                  ? // Over the rail's 1px line, 1rem to the left (and no further: the rail clips): a 2px bar.
+                    'text-accent-strong before:absolute before:inset-y-1 before:-left-[calc(1rem+1px)] before:w-0.5 before:rounded-full before:bg-accent'
+                  : 'text-fg-muted',
+              )}
+            >
+              {text}
+            </a>
+          </li>
+        );
+      })}
     </ol>
   );
 }
 
-/** The article's sections, beside it on wide screens. */
+/** The article's sections, beside it on wide screens, the one being read marked. */
 export function TableOfContents({ toc }: { toc: TocEntry[] }) {
+  const active = useActiveHeading(toc.map(({ id }) => id));
   if (toc.length === 0) return null;
   return (
     <nav aria-labelledby="toc-heading">
@@ -31,7 +44,7 @@ export function TableOfContents({ toc }: { toc: TocEntry[] }) {
         On this page
       </h2>
       <div className="mt-3 border-l border-line pl-4">
-        <Entries toc={toc} />
+        <Entries toc={toc} active={active} />
       </div>
     </nav>
   );

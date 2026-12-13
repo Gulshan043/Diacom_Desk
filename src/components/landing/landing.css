@@ -7,6 +7,34 @@ html:has([data-landing]) {
 }
 
 /*
+ * The header, frosted glass: the page shows through it as it scrolls under,
+ * blurred and tinted dark so the links keep their contrast. Solid in browsers
+ * that cannot blur what is behind it, and for visitors who ask for less
+ * transparency.
+ */
+.landing-header {
+  background-color: var(--color-canvas);
+}
+
+@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
+  .landing-header {
+    background-color: color-mix(in srgb, var(--color-canvas) 68%, transparent);
+    border-bottom-color: rgb(255 255 255 / 0.08);
+    -webkit-backdrop-filter: blur(16px) saturate(160%);
+    backdrop-filter: blur(16px) saturate(160%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .landing-header {
+    background-color: var(--color-canvas);
+    border-bottom-color: var(--color-line);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/*
  * The landing page's motion, all of it optional: nothing here runs when the
  * visitor asks for reduced motion, and everything is in its final place
  * without it.

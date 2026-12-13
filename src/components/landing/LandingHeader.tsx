@@ -10,7 +10,8 @@ export function LandingHeader({ page = 'landing' }: { page?: PublicPage }) {
   const links = navLinks(page);
   return (
     // Scrolls away on phones held sideways, where it would take a fifth of the screen.
-    <header className="sticky top-0 z-40 border-b border-line bg-canvas [@media(max-height:30rem)]:relative">
+    // landing-header: its frosted-glass background (landing.css).
+    <header className="landing-header sticky top-0 z-40 border-b border-line [@media(max-height:30rem)]:relative">
       <div className={cn(COLUMN, 'flex h-16 items-center gap-2 sm:gap-4')}>
         <a
           href={page === 'landing' ? '#overview' : '/'}
