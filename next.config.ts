@@ -78,6 +78,14 @@ const nextConfig: NextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
         ],
       },
+      {
+        // Search engines index the site at its public address only: every other host a deployment is
+        // served from (app.mydiacom.online, the main branch's; *.vercel.app; previews) asks them not to.
+        // A regular expression, hence the escaped dots.
+        source: '/:path*',
+        missing: [{ type: 'host', value: 'www\\.mydiacom\\.online' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
     ];
   },
 
