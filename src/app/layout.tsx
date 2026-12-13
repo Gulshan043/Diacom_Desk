@@ -23,9 +23,10 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    // data-scroll-behavior: the landing page and blog scroll smoothly within a page (landing.css), but a move to another page starts at its top at once.
+    <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       {/*
-       * The viewer fills the window and never scrolls; the landing page (data-landing) is a document that does.
+       * The viewer fills the window and never scrolls; the landing page and the blog (data-landing) are documents that do.
        * No e-dark-mode: the editors' theme (Syncfusion) is in its light variant, popups included.
        */}
       <body className="overflow-hidden has-[[data-landing]]:overflow-auto">{children}</body>

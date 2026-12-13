@@ -2,12 +2,12 @@
 
 import { Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { SECTION_LINKS } from './links';
+import { cn } from '@/lib/cn';
 
 const MENU_ID = 'landing-menu';
 
-/** The section links on narrow screens: a button, and the list it drops below the header. */
-export function MobileNavigation() {
+/** The header's links on narrow screens: a button, and the list it drops below the header. */
+export function MobileNavigation({ links }: { links: { href: string; label: string; current: boolean }[] }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -39,17 +39,21 @@ export function MobileNavigation() {
       {/* Below the header, which it is placed against (sticky). */}
       <nav
         id={MENU_ID}
-        aria-label="Sections"
+        aria-label="Main"
         hidden={!open}
         className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-y border-line bg-panel px-5 py-2 sm:px-8 [@media(max-height:30rem)]:max-h-none"
       >
         <ul>
-          {SECTION_LINKS.map(({ href, label }) => (
+          {links.map(({ href, label, current }) => (
             <li key={href}>
               <a
                 href={href}
+                aria-current={current ? 'page' : undefined}
                 onClick={() => setOpen(false)}
-                className="flex min-h-12 items-center rounded-md text-base text-fg focus-visible:outline-2 focus-visible:outline-accent"
+                className={cn(
+                  'flex min-h-12 items-center rounded-md text-base focus-visible:outline-2 focus-visible:outline-accent',
+                  current ? 'font-medium text-accent-strong' : 'text-fg',
+                )}
               >
                 {label}
               </a>

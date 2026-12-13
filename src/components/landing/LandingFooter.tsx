@@ -1,21 +1,33 @@
 import { LogoMark } from '@/components/app/Logo';
 import { cn } from '@/lib/cn';
-import { APP_PATH, SECTION_LINKS } from './links';
+import { BLOG_PATH } from '@/lib/blog/paths';
+import { APP_PATH, type PublicPage, SECTION_LINKS, sectionHref } from './links';
 import { COLUMN, Eyebrow } from './Section';
 
 /** Only links that lead somewhere. */
-const LINKS = [
-  { title: 'Product', links: SECTION_LINKS.filter(({ href }) => href !== '#faq') },
-  {
-    title: 'Get started',
-    links: [
-      { href: APP_PATH, label: 'Open the viewer' },
-      { href: '#faq', label: 'FAQ' },
-    ],
-  },
-];
+function footerLinks(page: PublicPage) {
+  return [
+    {
+      title: 'Product',
+      links: SECTION_LINKS.filter(({ href }) => href !== '#faq').map(({ href, label }) => ({
+        href: sectionHref(href, page),
+        label,
+      })),
+    },
+    {
+      title: 'Get started',
+      links: [
+        { href: APP_PATH, label: 'Open the viewer' },
+        { href: BLOG_PATH, label: 'Blog' },
+        { href: sectionHref('#faq', page), label: 'FAQ' },
+      ],
+    },
+  ];
+}
 
-export function LandingFooter() {
+/** The public pages' footer: the landing page's, and the blog's. */
+export function LandingFooter({ page = 'landing' }: { page?: PublicPage }) {
+  const groups = footerLinks(page);
   return (
     <footer className="border-t border-line bg-sunken">
       <div className={cn(COLUMN, 'pt-10 lg:pt-12')}>
@@ -33,7 +45,7 @@ export function LandingFooter() {
             </p>
           </div>
           <nav aria-label="Footer" className="grid grid-cols-[1fr_auto] gap-x-10 md:gap-x-16 lg:gap-x-24">
-            {LINKS.map(({ title, links }) => (
+            {groups.map(({ title, links }) => (
               <div key={title}>
                 <Eyebrow>{title}</Eyebrow>
                 <ul className="mt-2">

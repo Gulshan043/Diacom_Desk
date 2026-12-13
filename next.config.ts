@@ -35,8 +35,37 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * The blog's API (as in src/lib/blog/config.ts, which has the same default).
+ * Its feeds are passed on under /blog, and pictures uploaded to it may be
+ * fetched by the image optimizer, which serves them from this site's own
+ * address: the policy above lets pages load images from nowhere else.
+ */
+const BLOG_API_URL = (process.env.BLOG_API_URL?.trim() || 'https://api.mydiacom.online/api/public').replace(/\/+$/, '');
+const BLOG_API = new URL(BLOG_API_URL);
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+
+  images: {
+    remotePatterns: [
+      {
+        protocol: BLOG_API.protocol === 'http:' ? 'http' : 'https',
+        hostname: BLOG_API.hostname,
+        port: BLOG_API.port,
+        pathname: '/uploads/**',
+        search: '',
+      },
+    ],
+  },
+
+  // Checked before the blog's [slug] route, so these two are never taken for articles.
+  async rewrites() {
+    return [
+      { source: '/blog/sitemap.xml', destination: `${BLOG_API_URL}/sitemap.xml` },
+      { source: '/blog/rss.xml', destination: `${BLOG_API_URL}/rss.xml` },
+    ];
+  },
 
   async headers() {
     if (process.env.NODE_ENV !== 'production') return [];
