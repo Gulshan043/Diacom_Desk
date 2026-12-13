@@ -59,12 +59,10 @@ const nextConfig: NextConfig = {
     ],
   },
 
-  // Checked before the blog's [slug] route, so these two are never taken for articles.
+  // Checked before the blog's [slug] route, so the feed is never taken for an article. The sitemap is
+  // not passed on but kept (app/blog/sitemap.xml), for search engines that will not wait for the API.
   async rewrites() {
-    return [
-      { source: '/blog/sitemap.xml', destination: `${BLOG_API_URL}/sitemap.xml` },
-      { source: '/blog/rss.xml', destination: `${BLOG_API_URL}/rss.xml` },
-    ];
+    return [{ source: '/blog/rss.xml', destination: `${BLOG_API_URL}/rss.xml` }];
   },
 
   async headers() {
