@@ -27,9 +27,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" data-scroll-behavior="smooth" className={`${inter.variable} ${jetbrainsMono.variable}`}>
       {/*
        * The viewer fills the window and never scrolls; the landing page and the blog (data-landing) are documents that do.
-       * No e-dark-mode: the editors' theme (Syncfusion) is in its light variant, popups included.
+       * e-dark-mode: the editors' theme (Syncfusion) in its dark variant, popups included, in the app's navy (syncfusion-theme.css).
        */}
-      <body className="overflow-hidden has-[[data-landing]]:overflow-auto">{children}</body>
+      <body className="e-dark-mode overflow-hidden has-[[data-landing]]:overflow-auto">{children}</body>
     </html>
   );
 }

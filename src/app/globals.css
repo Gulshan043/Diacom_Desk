@@ -4,7 +4,7 @@
  * DICOM Desk design tokens. The interface is dark by design: radiology
  * workstations keep surroundings dark so images are judged against a
  * consistent low-luminance background. The report and template editors are
- * the exception (.theme-light, below): white, like the page being written.
+ * navy too; only the page being written in them is white.
  */
 @theme {
   /* Dark navy. The images themselves sit on pure black (bg-black), so only the interface around them is blue. */
@@ -37,8 +37,8 @@
 
 @layer base {
   /*
-   * The same tokens in light values, for everything inside: the editors and
-   * the report panel. Our blue is darkened to read on white (same hue).
+   * The same tokens in light values, for everything inside: the landing page's
+   * pictures of a report. Our blue is darkened to read on white (same hue).
    */
   .theme-light {
     color-scheme: light;

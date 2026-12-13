@@ -295,8 +295,7 @@ export function ReportPanel() {
       ref={panelRef}
       aria-label="Report"
       className={cn(
-        // White like its editor: the app's tokens in light values (globals.css).
-        'theme-light @container/report relative flex h-full shrink-0 flex-col border-l border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60 max-sm:border-l-0',
+        '@container/report relative flex h-full shrink-0 flex-col border-l border-line bg-panel max-lg:shadow-2xl max-lg:shadow-black/60 max-sm:border-l-0',
         REPORT_PANEL_WIDTH,
       )}
     >

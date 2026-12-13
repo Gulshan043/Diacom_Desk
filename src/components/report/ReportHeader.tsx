@@ -41,8 +41,9 @@ function useReportTemplates(study: DicomStudy | null): { all: TemplateSummary[];
   };
 }
 
+/** As the template's Select beside it: in the blue of the editor's chosen tab, a ring added while in use. */
 const fieldClass =
-  'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-line bg-panel px-2 focus-within:border-accent focus-within:ring-1 focus-within:ring-accent';
+  'flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-accent/60 bg-panel px-2 transition-colors hover:border-accent focus-within:border-accent focus-within:ring-1 focus-within:ring-accent';
 
 /**
  * The report panel's top row: the template the report starts from (choosing
@@ -92,7 +93,7 @@ export function ReportHeader({
         className="flex-1"
       />
       <label className={fieldClass} title="The report's name, used when it is printed or exported">
-        <FileText aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />
+        <FileText aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />
         <span aria-hidden className="-ml-1 self-start pt-0.5 text-[11px] leading-none text-danger">
           *
         </span>

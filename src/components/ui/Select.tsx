@@ -150,18 +150,19 @@ export function Select({
         className={cn(
           'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md border bg-panel px-2 text-left text-[13px] text-fg',
           'outline-none transition-colors disabled:cursor-default',
+          // In the blue of the editor's chosen tab, a ring added while in use.
           open
             ? 'border-accent ring-1 ring-accent'
-            : 'border-line enabled:hover:border-line-strong focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent',
+            : 'border-accent/60 enabled:hover:border-accent focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent',
         )}
       >
-        {Icon && <Icon aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />}
+        {Icon && <Icon aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />}
         <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-fg-muted')}>
           {selected?.label ?? placeholder}
         </span>
         <ChevronDown
           aria-hidden
-          className={cn('size-3.5 shrink-0 text-fg-faint transition-transform', open && 'rotate-180')}
+          className={cn('size-3.5 shrink-0 text-accent transition-transform', open && 'rotate-180')}
           strokeWidth={2}
         />
       </button>
@@ -194,11 +195,13 @@ export function Select({
                     onMouseMove={() => index !== activeIndex && setActive(index)}
                     className={cn(
                       'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px]',
-                      index === activeIndex && 'bg-hover',
-                      isSelected ? 'text-accent' : 'text-fg',
+                      // The chosen option tinted in blue and ticked; the others keep the tick's room, so the names line up.
+                      isSelected
+                        ? cn('font-medium text-accent-strong', index === activeIndex ? 'bg-accent/20' : 'bg-accent-soft')
+                        : cn('text-fg', index === activeIndex && 'bg-hover'),
                     )}
                   >
-                    <Check aria-hidden className={cn('size-3.5 shrink-0', !isSelected && 'invisible')} strokeWidth={2} />
+                    <Check aria-hidden className={cn('size-3.5 shrink-0 text-accent', !isSelected && 'invisible')} strokeWidth={2.25} />
                     <span className="min-w-0 truncate">{option.label}</span>
                   </div>
                 );

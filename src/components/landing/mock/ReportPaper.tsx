@@ -5,12 +5,15 @@ import { DEMO, DEMO_MEASUREMENTS } from './demo';
 import { LengthMark } from './marks';
 import { SyntheticScan } from './SyntheticScan';
 
-/* Pictures of the report editor: white, like the page being written (theme-light, globals.css). */
+/*
+ * Pictures of the report editor: navy like the app around it, the ribbon and
+ * the desk in Syncfusion's alt1 (raised, syncfusion-theme.css), and only the
+ * page being written white.
+ */
 
 /**
  * The report editor's panel: its top row, the ribbon's Insert tab, and the
- * page (children) on its grey desk. `markFile`: a Marker's number on the
- * File tab.
+ * page (children) on its desk. `markFile`: a Marker's number on the File tab.
  */
 export function MockReportPanel({
   className,
@@ -22,19 +25,19 @@ export function MockReportPanel({
   children: ReactNode;
 }) {
   return (
-    <div className={cn('theme-light @container flex min-w-0 flex-col bg-panel', className)}>
+    <div className={cn('@container flex min-w-0 flex-col bg-panel', className)}>
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line px-3 text-xs sm:text-[0.8125rem]">
-        <span className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-line px-2">
-          <LayoutTemplate aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />
+        <span className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-accent/60 px-2">
+          <LayoutTemplate aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />
           <span className="truncate">Standard report</span>
-          <ChevronDown aria-hidden className="ml-auto size-3.5 shrink-0 text-fg-faint" />
+          <ChevronDown aria-hidden className="ml-auto size-3.5 shrink-0 text-accent" />
         </span>
-        <span className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-line px-2 @max-[23rem]:hidden">
-          <FileText aria-hidden className="size-3.5 shrink-0 text-fg-faint" strokeWidth={1.75} />
+        <span className="flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-accent/60 px-2 @max-[23rem]:hidden">
+          <FileText aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />
           <span className="truncate">{DEMO.patient}</span>
         </span>
       </div>
-      <div className="flex h-9 shrink-0 items-stretch gap-3 px-3 text-[0.8125rem] whitespace-nowrap text-fg-muted @min-[20rem]:gap-4 @min-[20rem]:px-4">
+      <div className="flex h-9 shrink-0 items-stretch gap-3 bg-raised px-3 text-[0.8125rem] whitespace-nowrap text-fg-muted @min-[20rem]:gap-4 @min-[20rem]:px-4">
         {['File', 'Home Tools', 'Insert', 'View'].map((tab) => (
           <span
             key={tab}
@@ -63,7 +66,7 @@ export function MockReportPanel({
           Measurements
         </span>
       </div>
-      <div className="flex flex-1 bg-sunken px-3 pt-3 @min-[26rem]:px-4 @min-[26rem]:pt-4">{children}</div>
+      <div className="flex flex-1 bg-raised px-3 pt-3 @min-[26rem]:px-4 @min-[26rem]:pt-4">{children}</div>
     </div>
   );
 }

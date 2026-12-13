@@ -1,62 +1,93 @@
 /*
  * Syncfusion's Tailwind 3 theme (report and template editors) in DICOM
- * Desk's colours: its light variant, white like the page, with the app's blue
- * (darkened to read on white, as .theme-light in globals.css). Set on <body>,
- * where the editors' popups and dialogs live too.
+ * Desk's colours: its dark variant (e-dark-mode on <body>, layout.tsx, where
+ * the editors' popups and dialogs live too), in the app's navy and blue
+ * (globals.css). Only the page being written stays white: the editor draws it.
+ * `body.e-dark-mode` outranks the theme's own `.e-dark-mode`, whatever the order.
  * Literal colours: Tailwind only emits the theme variables its own classes use.
  * Imported by each editor after its theme.
  */
-body {
+body.e-dark-mode {
   --e-font-name: var(--font-inter), ui-sans-serif, system-ui;
 
-  --color-sf-content-bg-color: #ffffff; /* panel */
-  --color-sf-content-bg-color-alt1: #f6f8fa; /* raised */
-  --color-sf-content-bg-color-alt2: #eef1f4; /* hover */
-  --color-sf-content-bg-color-alt3: #e6eaee;
-  --color-sf-content-bg-color-hover: #f1f4f7;
-  --color-sf-content-bg-color-pressed: #e6eaee;
-  --color-sf-content-bg-color-focus: #f1f4f7;
-  --color-sf-content-bg-color-selected: rgb(27 117 176 / 0.1);
-  --color-sf-content-bg-color-disabled: #f6f8fa;
+  --color-sf-content-bg-color: #101a2d; /* panel */
+  --color-sf-content-bg-color-alt1: #16223a; /* raised: the ribbon, around the page */
+  --color-sf-content-bg-color-alt2: #1c2a46; /* hover */
+  --color-sf-content-bg-color-alt3: #22314f;
+  --color-sf-content-bg-color-alt4: #283858;
+  --color-sf-content-bg-color-alt5: #2e3f61;
+  --color-sf-content-bg-color-hover: #16223a;
+  --color-sf-content-bg-color-pressed: #1c2a46;
+  --color-sf-content-bg-color-focus: #16223a;
+  --color-sf-content-bg-color-selected: rgb(95 176 224 / 0.16);
+  --color-sf-content-bg-color-dragged: #1c2a46;
+  --color-sf-content-bg-color-disabled: #0b1322; /* canvas */
 
-  --color-sf-flyout-bg-color: #ffffff;
-  --color-sf-flyout-bg-color-hover: #f1f4f7;
-  --color-sf-flyout-bg-color-pressed: #e6eaee;
-  --color-sf-flyout-bg-color-focus: #f1f4f7;
-  --color-sf-flyout-bg-color-selected: rgb(27 117 176 / 0.1);
-  --color-sf-flyout-bg-color-disabled: #ffffff;
-  --color-sf-overlay-bg-color: rgb(11 19 34 / 0.45);
+  --color-sf-flyout-bg-color: #16223a;
+  --color-sf-flyout-bg-color-hover: #1c2a46;
+  --color-sf-flyout-bg-color-pressed: #22314f;
+  --color-sf-flyout-bg-color-focus: #1c2a46;
+  --color-sf-flyout-bg-color-selected: rgb(95 176 224 / 0.16);
+  --color-sf-flyout-bg-color-disabled: #16223a;
+  --color-sf-overlay-bg-color: rgb(7 13 25 / 0.6);
 
-  --color-sf-content-text-color: #1f2328; /* fg */
-  --color-sf-content-text-color-alt1: #1f2328;
-  --color-sf-content-text-color-alt2: #57606a; /* fg-muted */
-  --color-sf-content-text-color-alt3: #57606a;
-  --color-sf-content-text-color-alt4: #6e7781; /* fg-faint */
-  --color-sf-content-text-color-disabled: #9aa2aa;
-  --color-sf-placeholder-text-color: #6e7781;
-  --color-sf-icon-color: #57606a;
-  --color-sf-icon-color-hover: #1f2328;
-  --color-sf-icon-color-pressed: #1f2328;
+  --color-sf-content-text-color: #e3e8ef; /* fg */
+  --color-sf-content-text-color-alt1: #e3e8ef;
+  --color-sf-content-text-color-alt2: #c5cfdc;
+  --color-sf-content-text-color-alt3: #9ba8bb; /* fg-muted */
+  --color-sf-content-text-color-alt4: #6c7a90; /* fg-faint */
+  --color-sf-content-text-color-hover: #e3e8ef;
+  --color-sf-content-text-color-pressed: #e3e8ef;
+  --color-sf-content-text-color-focus: #e3e8ef;
+  --color-sf-content-text-color-selected: #e3e8ef;
+  --color-sf-content-text-color-dragged: #e3e8ef;
+  --color-sf-content-text-color-disabled: #56647c;
+  --color-sf-placeholder-text-color: #6c7a90;
+  --color-sf-flyout-text-color: #e3e8ef;
+  --color-sf-flyout-text-color-hover: #e3e8ef;
+  --color-sf-flyout-text-color-pressed: #e3e8ef;
+  --color-sf-flyout-text-color-focus: #e3e8ef;
+  --color-sf-flyout-text-color-selected: #e3e8ef;
+  --color-sf-flyout-text-color-disabled: #56647c;
+  --color-sf-icon-color: #c5cfdc;
+  --color-sf-icon-color-hover: #e3e8ef;
+  --color-sf-icon-color-pressed: #e3e8ef;
+  --color-sf-icon-color-disabled: #3f4d68;
 
-  --color-sf-border-light: #e3e7eb; /* line */
-  --color-sf-border: #cfd6dd; /* line-strong */
-  --color-sf-border-hover: #9aa2aa;
-  --color-sf-border-focus: #1b75b0;
-  --color-sf-border-selected: #1b75b0;
-  --color-sf-flyout-border: #cfd6dd;
-  --color-sf-dialog-border: #cfd6dd;
+  --color-sf-border-light: #1f2c45; /* line */
+  --color-sf-border: #2c3c5a; /* line-strong */
+  --color-sf-border-dark: #9ba8bb;
+  --color-sf-border-hover: #3a4b6b;
+  --color-sf-border-pressed: #4a5c7e;
+  --color-sf-border-focus: #5fb0e0;
+  --color-sf-border-selected: #5fb0e0;
+  --color-sf-border-dragged: #2c3c5a;
+  --color-sf-border-disabled: #1f2c45;
+  --color-sf-flyout-border: #2c3c5a;
+  --color-sf-dialog-border: #2c3c5a;
+  --color-sf-tab-border: #2c3c5a;
 
-  --color-sf-primary: #1b75b0; /* accent */
-  --color-sf-primary-text-color: #ffffff; /* accent-ink */
-  --color-sf-primary-light: rgb(27 117 176 / 0.3);
-  --color-sf-primary-lighter: rgb(27 117 176 / 0.1);
-  --color-sf-primary-dark: #155d8c;
-  --color-sf-primary-darker: #104a70;
-  --color-sf-primary-bg-color: #1b75b0;
-  --color-sf-primary-border-color: #1b75b0;
-  --color-sf-primary-text: #ffffff;
-  --color-sf-primary-bg-color-hover: #155d8c;
-  --color-sf-primary-border-color-hover: #155d8c;
-  --color-sf-primary-text-hover: #ffffff;
-  --color-sf-primary-bg-color-pressed: #104a70;
+  /* The app's blue, in place of the dark theme's indigo; dark text on it, as on the app's own buttons. */
+  --color-sf-primary: #5fb0e0; /* accent */
+  --color-sf-primary-outline: #5fb0e0;
+  --color-sf-primary-text-color: #06131b; /* accent-ink */
+  --color-sf-primary-light: rgb(95 176 224 / 0.3);
+  --color-sf-primary-lighter: rgb(95 176 224 / 0.12);
+  --color-sf-primary-dark: #7fc2ea; /* accent-strong */
+  --color-sf-primary-darker: #4a9fd1;
+  --color-sf-primary-bg-color: #5fb0e0;
+  --color-sf-primary-border-color: #5fb0e0;
+  --color-sf-primary-text: #06131b;
+  --color-sf-primary-bg-color-hover: #7fc2ea;
+  --color-sf-primary-border-color-hover: #7fc2ea;
+  --color-sf-primary-text-hover: #06131b;
+  --color-sf-primary-bg-color-focus: #7fc2ea;
+  --color-sf-primary-border-color-focus: #7fc2ea;
+  --color-sf-primary-text-focus: #06131b;
+  --color-sf-primary-bg-color-pressed: #4a9fd1;
+  --color-sf-primary-border-color-pressed: #4a9fd1;
+  --color-sf-primary-text-pressed: #06131b;
+  --color-sf-primary-bg-color-disabled: rgb(95 176 224 / 0.25);
+  --color-sf-primary-border-color-disabled: rgb(95 176 224 / 0.25);
+  --color-sf-primary-text-disabled: rgb(255 255 255 / 0.4);
 }
