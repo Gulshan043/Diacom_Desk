@@ -32,16 +32,16 @@ export function MobileNavigation({ links }: { links: { href: string; label: stri
         aria-controls={MENU_ID}
         aria-label={open ? 'Close menu' : 'Open menu'}
         onClick={() => setOpen(!open)}
-        className="-mr-2 flex size-11 items-center justify-center rounded-md text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+        className="flex size-11 items-center justify-center rounded-full text-fg-muted hover:text-fg focus-visible:outline-2 focus-visible:outline-accent"
       >
         <Icon aria-hidden className="size-5" strokeWidth={1.75} />
       </button>
-      {/* Below the header, which it is placed against (sticky). */}
+      {/* Below the header's pill, which it is placed against, as wide. */}
       <nav
         id={MENU_ID}
         aria-label="Main"
         hidden={!open}
-        className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto overscroll-contain border-y border-line bg-panel px-5 py-2 sm:px-8 [@media(max-height:30rem)]:max-h-none"
+        className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-panel p-2 shadow-[0_12px_32px_rgb(0_0_0/0.4)] [@media(max-height:30rem)]:max-h-none"
       >
         <ul>
           {links.map(({ href, label, current }) => (
@@ -51,7 +51,7 @@ export function MobileNavigation({ links }: { links: { href: string; label: stri
                 aria-current={current ? 'page' : undefined}
                 onClick={() => setOpen(false)}
                 className={cn(
-                  'flex min-h-12 items-center rounded-md text-base focus-visible:outline-2 focus-visible:outline-accent',
+                  'flex min-h-12 items-center rounded-xl px-3 text-base hover:bg-hover focus-visible:outline-2 focus-visible:outline-accent',
                   current ? 'font-medium text-accent-strong' : 'text-fg',
                 )}
               >

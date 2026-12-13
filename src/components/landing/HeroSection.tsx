@@ -11,7 +11,7 @@ const PROMISES = ['No installation', 'No account needed to view', 'Images never 
 /** The words on the left and the picture on the right; on phones and upright tablets, the picture below the words. */
 export function HeroSection() {
   return (
-    <section id="overview" aria-labelledby="overview-heading" className="scroll-mt-16 overflow-x-clip">
+    <section id="overview" aria-labelledby="overview-heading" className="scroll-mt-20 overflow-x-clip">
       <div
         className={cn(
           COLUMN,
