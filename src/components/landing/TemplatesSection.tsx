@@ -23,7 +23,7 @@ function TemplateSheet() {
       aria-label="One report page. Its header and footer come from the master template, shared with everyone. Everything between them comes from a report template for chest CT, private to one doctor, with placeholders such as PatientName."
       className="landing-rise md:max-lg:[zoom:0.9] [@media(min-width:64rem)_and_(max-height:40rem)]:[zoom:0.85]"
     >
-      <div className={cn(PAPER_TYPE, 'theme-light @container bg-white p-3 shadow-[0_24px_64px_rgb(0_0_0/0.45)] sm:p-4')}>
+      <div className={cn(PAPER_TYPE, 'theme-light @container bg-white p-3 shadow-[0_24px_64px_rgb(0_0_0/0.45)] sm:p-4 in-data-[theme=light]:shadow-[0_16px_48px_rgb(15_23_42/0.16)]')}>
         <LetterheadBand className="px-4 py-4 sm:px-6">
           <SheetTag className="text-[#155d8c]">
             <Users aria-hidden className="size-3.5 shrink-0" strokeWidth={2} />

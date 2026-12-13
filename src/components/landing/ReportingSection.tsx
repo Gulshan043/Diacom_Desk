@@ -15,14 +15,14 @@ const PARTS = [
 /**
  * The image, and the report it goes into lying over its right side. Drawn
  * smaller, so the section fits on one screen. Not on phones, where the hero's
- * picture has just shown it.
+ * picture has just shown it. Dark in either theme, as the app is.
  */
 function ReportingPreview() {
   return (
     <div
       role="img"
       aria-label="A synthetic chest CT slice with two measurements, and the white report in front of it. The report holds the patient's details (1), the image (2) and the list of measurements (3), and its editor has a File tab (4)."
-      className="landing-rise grid grid-cols-12 [zoom:0.72] max-md:hidden lg:[zoom:0.8] [@media(min-width:64rem)_and_(max-height:40rem)]:[zoom:0.62]"
+      className="theme-dark landing-rise grid grid-cols-12 [zoom:0.72] max-md:hidden lg:[zoom:0.8] [@media(min-width:64rem)_and_(max-height:40rem)]:[zoom:0.62]"
     >
       <div className="col-[1/10] row-start-1 mb-14 overflow-hidden rounded-xl border border-line-strong">
         {/* What the report covers is left out: the bottom corner's text, and the letter on the right. */}
@@ -33,7 +33,7 @@ function ReportingPreview() {
           </SyntheticScan>
         </MockPane>
       </div>
-      <div className="z-10 col-[7/-1] row-start-1 mt-14 overflow-hidden rounded-lg shadow-[0_24px_64px_rgb(0_0_0/0.65)]">
+      <div className="z-10 col-[7/-1] row-start-1 mt-14 overflow-hidden rounded-lg shadow-[0_24px_64px_rgb(0_0_0/0.65)] in-data-[theme=light]:shadow-[0_24px_64px_rgb(15_23_42/0.35)]">
         <MockReportPanel markFile={4}>
           <ReportPaper compact markers />
         </MockReportPanel>

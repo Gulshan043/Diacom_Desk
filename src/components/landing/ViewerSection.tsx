@@ -39,13 +39,13 @@ const MPR: {
   },
 ];
 
-/** The viewer in MPR: the section's picture. On phones, the axial plane above the other two. */
+/** The viewer in MPR: the section's picture, dark in either theme. On phones, the axial plane above the other two. */
 function MprPreview() {
   return (
     <div
       role="img"
       aria-label="The viewer showing a synthetic chest CT in three planes, axial, sagittal and coronal, with crosshairs marking the same point in each."
-      className="landing-rise mt-8 overflow-hidden rounded-xl border border-line-strong bg-panel"
+      className="theme-dark landing-rise mt-8 overflow-hidden rounded-xl border border-line-strong bg-panel"
     >
       <MockToolbar pressed={['MPR']} />
       <div className="grid grid-cols-2 gap-1 bg-sunken p-1 md:grid-cols-3">

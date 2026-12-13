@@ -3,6 +3,7 @@
 import { Menu, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/cn';
+import { ThemeToggle } from './ThemeToggle';
 
 const MENU_ID = 'landing-menu';
 
@@ -41,7 +42,7 @@ export function MobileNavigation({ links }: { links: { href: string; label: stri
         id={MENU_ID}
         aria-label="Main"
         hidden={!open}
-        className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-panel p-2 shadow-[0_12px_32px_rgb(0_0_0/0.4)] [@media(max-height:30rem)]:max-h-none"
+        className="absolute inset-x-0 top-full mt-2 max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-panel p-2 shadow-[0_12px_32px_rgb(0_0_0/0.4)] [@media(max-height:30rem)]:max-h-none in-data-[theme=light]:shadow-[0_12px_32px_rgb(15_23_42/0.12)]"
       >
         <ul>
           {links.map(({ href, label, current }) => (
@@ -60,6 +61,13 @@ export function MobileNavigation({ links }: { links: { href: string; label: stri
             </li>
           ))}
         </ul>
+        {/* The header's theme switch, on phones, where the header has no room for it. The whole row works it. */}
+        <div className="mt-1 border-t border-line pt-1 sm:hidden">
+          <label className="flex min-h-12 cursor-pointer items-center justify-between gap-4 rounded-xl px-3 text-base text-fg hover:bg-hover">
+            Light theme
+            <ThemeToggle />
+          </label>
+        </div>
       </nav>
     </div>
   );

@@ -4,6 +4,7 @@ import { navLinks, type PublicPage } from './links';
 import { MobileNavigation } from './MobileNavigation';
 import { OpenAppLink } from './OpenAppLink';
 import { COLUMN } from './Section';
+import { ThemeToggle } from './ThemeToggle';
 
 /**
  * The public pages' header: the landing page's, and the blog's. A frosted
@@ -42,7 +43,9 @@ export function LandingHeader({ page = 'landing' }: { page?: PublicPage }) {
               ))}
             </ul>
           </nav>
-          <OpenAppLink size="md" pill className="max-lg:ml-auto max-[22rem]:px-3 lg:ml-3" />
+          {/* On phones, in the menu instead, to leave the button room. */}
+          <ThemeToggle className="max-lg:ml-auto max-sm:hidden lg:ml-3" />
+          <OpenAppLink size="md" pill className="max-sm:ml-auto max-[22rem]:px-3" />
           <MobileNavigation links={links} />
         </div>
       </div>

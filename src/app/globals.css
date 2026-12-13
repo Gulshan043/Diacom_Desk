@@ -37,10 +37,13 @@
 
 @layer base {
   /*
-   * The same tokens in light values, for everything inside: the landing page's
-   * pictures of a report. Our blue is darkened to read on white (same hue).
+   * The same tokens in light values, for everything inside: the landing page
+   * and the blog when the visitor picks the light theme (ThemeToggle; the
+   * viewer and the editors stay dark), and the landing page's pictures of a
+   * report. Our blue is darkened to read on white (same hue).
    */
-  .theme-light {
+  .theme-light,
+  html[data-theme='light']:has([data-landing]) {
     color-scheme: light;
     --color-canvas: #eef1f4;
     --color-sunken: #e6eaee;
@@ -62,6 +65,36 @@
     --color-ok: #1f8a5b;
     --color-warn: #9a6700;
     --color-danger: #d1453b;
+
+    color: var(--color-fg);
+  }
+
+  /*
+   * The dark values again (as in @theme), for everything inside, whatever the
+   * page's theme: the landing page's pictures of the app, which is dark.
+   */
+  .theme-dark {
+    color-scheme: dark;
+    --color-canvas: #0b1322;
+    --color-sunken: #070d19;
+    --color-panel: #101a2d;
+    --color-raised: #16223a;
+    --color-hover: #1c2a46;
+    --color-line: #1f2c45;
+    --color-line-strong: #2c3c5a;
+
+    --color-fg: #e3e8ef;
+    --color-fg-muted: #9ba8bb;
+    --color-fg-faint: #6c7a90;
+
+    --color-accent: #5fb0e0;
+    --color-accent-strong: #7fc2ea;
+    --color-accent-ink: #06131b;
+    --color-accent-soft: rgb(95 176 224 / 0.12);
+
+    --color-ok: #58bf8b;
+    --color-warn: #ddb056;
+    --color-danger: #e5756c;
 
     color: var(--color-fg);
   }

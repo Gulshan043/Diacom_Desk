@@ -47,7 +47,7 @@
 .blog-prose a {
   color: var(--color-accent-strong);
   text-decoration: underline;
-  text-decoration-color: rgb(95 176 224 / 0.45);
+  text-decoration-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
   text-underline-offset: 0.2em;
   transition: text-decoration-color 150ms;
 }
@@ -186,7 +186,7 @@
 .blog-prose .blog-highlight {
   display: flex;
   gap: 0.875rem;
-  border: 1px solid rgb(95 176 224 / 0.25);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 25%, transparent);
   border-left: 3px solid var(--color-accent);
   border-radius: 0.5rem;
   background-color: var(--color-accent-soft);

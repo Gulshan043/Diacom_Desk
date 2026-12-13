@@ -17,11 +17,16 @@ html:has([data-landing]) {
   box-shadow: 0 8px 32px rgb(0 0 0 / 0.35);
 }
 
+html[data-theme='light'] .landing-header-bar {
+  box-shadow: 0 8px 32px rgb(15 23 42 / 0.1);
+}
+
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
   .landing-header-bar {
     /* Dark enough that the grey links keep 4.5:1 even over the report's white page. */
     background-color: color-mix(in srgb, var(--color-panel) 85%, transparent);
-    border-color: rgb(255 255 255 / 0.08);
+    /* A hairline of the text's colour: light on the dark theme, dark on the light one. */
+    border-color: color-mix(in srgb, var(--color-fg) 9%, transparent);
     -webkit-backdrop-filter: blur(16px) saturate(160%);
     backdrop-filter: blur(16px) saturate(160%);
   }
