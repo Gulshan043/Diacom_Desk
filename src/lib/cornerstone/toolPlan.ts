@@ -5,8 +5,9 @@
  * The left (primary) button belongs to the tool chosen in the toolbar, and
  * exactly one tool holds it. The other inputs follow the usual radiology
  * workstation conventions and do not change with the toolbar:
- * wheel scrolls slices, middle-drag pans, right-drag zooms. Stack Scroll can
- * also take the left button, so dragging up or down moves through the slices.
+ * wheel scrolls slices, middle-drag pans, right-drag zooms. Stack Scroll has
+ * the left button to begin with, so dragging up or down (or a finger) moves
+ * through the slices; Window/Level takes it when chosen.
  *
  * Touch screens: one finger is the left button (Cornerstone treats a
  * one-finger touch as the primary binding), so every tool works by touch.
@@ -121,7 +122,8 @@ export const MODE_TOOLS: Record<ToolMode, readonly ViewportToolName[]> = {
   stack: [...MANIPULATION_TOOLS, ...INSPECT_TOOLS, ...MEASUREMENT_TOOLS, ...EDIT_TOOLS],
   mpr: [...MANIPULATION_TOOLS, ...MPR_ONLY_TOOLS],
 };
-export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'WindowLevel';
+/** The tool on the left button to begin with, and when another is turned off. */
+export const DEFAULT_PRIMARY_TOOL: PrimaryTool = 'StackScroll';
 
 /** Inputs a tool keeps whichever tool has the left button; the others have none. */
 const FIXED_BINDINGS: Partial<Record<ViewportToolName, InputBinding[]>> = {
@@ -141,7 +143,7 @@ export function isMeasurementTool(value: string): value is MeasurementTool {
 /**
  * The tool that gets the left button when `requested` is chosen in the
  * toolbar or by its key. Choosing the active tool again turns it off and
- * hands the button back to Window/Level, which itself always stays on.
+ * hands the button back to Stack Scroll, which itself always stays on.
  */
 export function nextPrimaryTool(current: PrimaryTool, requested: PrimaryTool): PrimaryTool {
   return requested === current ? DEFAULT_PRIMARY_TOOL : requested;
@@ -152,14 +154,14 @@ export function isToolAvailable(tool: PrimaryTool, mode: ToolMode): boolean {
   return MODE_TOOLS[mode].includes(tool);
 }
 
-/** The tool that takes the left button in `mode` when `requested` is wanted: itself, or Window/Level. */
+/** The tool that takes the left button in `mode` when `requested` is wanted: itself, or Stack Scroll. */
 export function primaryToolFor(requested: PrimaryTool, mode: ToolMode): PrimaryTool {
   return isToolAvailable(requested, mode) ? requested : DEFAULT_PRIMARY_TOOL;
 }
 
 /**
  * The complete binding set for every tool of `mode` when `primary` owns the
- * left button. A tool the mode lacks hands the button to Window/Level.
+ * left button. A tool the mode lacks hands the button to Stack Scroll.
  */
 export function planToolBindings(
   primary: PrimaryTool,

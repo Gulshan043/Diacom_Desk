@@ -74,7 +74,13 @@ test.describe('phones and touch', () => {
     await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
     const centre = await viewportPoint(page);
 
-    // One finger: the selected tool (Window/Level by default).
+    // One finger: the selected tool. Stack Scroll to begin with: dragging down moves through the slices.
+    await expect(tool(page, /^Stack scroll/)).toHaveAttribute('aria-pressed', 'true');
+    await touchDrag(page, [centre], [{ x: centre.x, y: centre.y + 160 }], 12);
+    await expect(overlay(page)).not.toContainText('Im 1 / 48');
+
+    // Window/Level, once chosen.
+    await selectTool(page, /^Window\/Level/);
     await touchDrag(page, [centre], [{ x: centre.x + 60, y: centre.y + 40 }]);
     await expect.poll(() => windowLevel(page)).not.toBe('W 1500 L -600');
 
@@ -91,11 +97,6 @@ test.describe('phones and touch', () => {
     const fingers = [-40, 0, 40].map((dx) => ({ x: centre.x + dx, y: centre.y }));
     await touchDrag(page, fingers, fingers.map((p) => ({ x: p.x + 70, y: p.y + 90 })));
     await expect.poll(async () => (await viewport(page).screenshot()).equals(before)).toBe(false);
-
-    // Stack Scroll on one finger: dragging down moves through the slices.
-    await selectTool(page, /^Stack scroll/);
-    await touchDrag(page, [centre], [{ x: centre.x, y: centre.y + 160 }], 12);
-    await expect(overlay(page)).not.toContainText('Im 1 / 48');
 
     // The slice scrollbar follows a finger too.
     const track = (await page.getByRole('slider', { name: 'Image in series' }).boundingBox())!;
@@ -171,14 +172,14 @@ test.describe('phones and touch', () => {
     await expect(page.getByTestId('mpr-counter-sagittal')).not.toHaveText(sagittal);
   });
 
-  test('dragging the MPR crosshairs by touch does not change the window/level', async ({ page }) => {
+  test('dragging the MPR crosshairs by touch moves the planes, not the slice or the window/level', async ({ page }) => {
     await openApp(page);
     await chooseFiles(page, sampleFiles('phantom-ct'));
     await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
     await tool(page, /^MPR \(M\)/).tap();
     await expect(page.getByTestId('mpr-counter-coronal')).toHaveText(/\/ 256 slices/, { timeout: 30_000 });
-    // Window/Level holds the finger by default; the crosshairs lines are still draggable.
-    await expect(tool(page, /^Window\/Level/)).toHaveAttribute('aria-pressed', 'true');
+    // Stack Scroll holds the finger to begin with; the crosshairs lines are still draggable.
+    await expect(tool(page, /^Stack scroll/)).toHaveAttribute('aria-pressed', 'true');
 
     const levels = () =>
       page
@@ -187,13 +188,15 @@ test.describe('phones and touch', () => {
         .then((texts) => texts.map((t) => t.match(/W -?\d+ L -?\d+/)?.[0]));
     const before = await levels();
     const sagittal = await page.getByTestId('mpr-counter-sagittal').innerText();
+    const axialSlice = await page.getByTestId('mpr-counter-axial').innerText();
     const axial = (await page.getByTestId('mpr-viewport-axial').boundingBox())!;
     const centre = { x: axial.x + axial.width / 2, y: axial.y + axial.height / 2 };
     await touchDrag(page, [centre], [{ x: centre.x + 50, y: centre.y + 30 }]);
 
     // The planes moved with the finger...
     await expect(page.getByTestId('mpr-counter-sagittal')).not.toHaveText(sagittal);
-    // ...and the window/level stayed as it was.
+    // ...the plane dragged on kept its slice, and the window/level stayed as it was.
+    await expect(page.getByTestId('mpr-counter-axial')).toHaveText(axialSlice);
     expect(await levels()).toEqual(before);
   });
 

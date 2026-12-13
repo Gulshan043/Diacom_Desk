@@ -63,7 +63,8 @@ test('viewer with measurements', async ({ page }) => {
   await page.mouse.click(third.x, third.y);
   await page.keyboard.press('e');
   await dragOnViewport(page, { dx: -145, dy: -20 }, { dx: -100, dy: 25 });
-  await page.keyboard.press('w');
+  // Back to the tool the viewer starts with.
+  await page.keyboard.press('s');
   const away = await viewportPoint(page, 0, 300);
   await page.mouse.move(away.x, away.y);
   await settle(page);
@@ -77,6 +78,7 @@ test('window/level, zoom and the MR phantom', async ({ page }) => {
   await expectSeriesShown(page, 'T1 axial');
   for (let i = 0; i < 8; i++) await page.keyboard.press('ArrowDown');
   await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 60 }, 'right');
+  await page.keyboard.press('w');
   await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: -70, dy: 30 });
   await settle(page);
   await page.screenshot({ path: `${OUT}/viewer-mr.png` });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_PRIMARY_TOOL,
   MEASUREMENT_TOOLS,
   MODE_TOOLS,
   PRIMARY_TOOLS,
@@ -29,8 +30,8 @@ describe('planToolBindings', () => {
     expect(MODE_TOOLS.mpr).toEqual(['WindowLevel', 'Pan', 'StackScroll', 'Zoom', 'Crosshairs']);
     for (const tool of [...MEASUREMENT_TOOLS, 'Eraser' as const]) {
       expect(isToolAvailable(tool, 'mpr')).toBe(false);
-      // A measurement tool chosen before MPR hands the left button to Window/Level there.
-      expect(planToolBindings(tool, 'mpr').WindowLevel).toEqual(['Primary']);
+      // A measurement tool chosen before MPR hands the left button to Stack Scroll there.
+      expect(planToolBindings(tool, 'mpr').StackScroll).toEqual(['Primary', 'Wheel']);
       expect(planToolBindings(tool, 'mpr')[tool]).toBeUndefined();
     }
   });
@@ -45,13 +46,14 @@ describe('planToolBindings', () => {
       Crosshairs: ['Primary'],
     });
     // Not chosen, Crosshairs stays passive: its reference lines are still drawn.
-    expect(planToolBindings('WindowLevel', 'mpr').Crosshairs).toEqual([]);
-    expect(primaryToolFor('Crosshairs', 'stack')).toBe('WindowLevel');
+    expect(planToolBindings('StackScroll', 'mpr').Crosshairs).toEqual([]);
+    expect(primaryToolFor('Crosshairs', 'stack')).toBe('StackScroll');
   });
 
   it.each(PRIMARY_TOOLS)('keeps the fixed bindings when %s is selected', (primary) => {
     const plan = planToolBindings(primary);
-    expect(plan.StackScroll).toEqual(primary === 'StackScroll' ? ['Primary', 'Wheel'] : ['Wheel']);
+    // Stack Scroll keeps the wheel, with the left button too when it is chosen or another is unavailable.
+    expect(plan.StackScroll).toEqual(primaryToolFor(primary, 'stack') === 'StackScroll' ? ['Primary', 'Wheel'] : ['Wheel']);
     expect(plan.Zoom).toContain('Secondary');
     expect(plan.Pan).toContain('Auxiliary');
     // Touch: two fingers pinch to zoom, three drag to pan, whatever tool is chosen.
@@ -94,7 +96,7 @@ describe('planToolBindings', () => {
     expect(plan.Eraser).toEqual(['Primary']);
     expect(plan.WindowLevel).toEqual([]);
     expect(planToolBindings('Length').Eraser).toEqual([]);
-    expect(nextPrimaryTool('Eraser', 'Eraser')).toBe('WindowLevel');
+    expect(nextPrimaryTool('Eraser', 'Eraser')).toBe('StackScroll');
   });
 
   it('gives Magnify the left button only, on stack panes only', () => {
@@ -102,19 +104,27 @@ describe('planToolBindings', () => {
     expect(plan.Magnify).toEqual(['Primary']);
     expect(plan.WindowLevel).toEqual([]);
     expect(planToolBindings('WindowLevel').Magnify).toEqual([]);
-    expect(nextPrimaryTool('Magnify', 'Magnify')).toBe('WindowLevel');
+    expect(nextPrimaryTool('Magnify', 'Magnify')).toBe('StackScroll');
     // Cornerstone's lens cannot render reformatted planes.
     expect(isToolAvailable('Magnify', 'mpr')).toBe(false);
-    expect(planToolBindings('Magnify', 'mpr').WindowLevel).toEqual(['Primary']);
+    expect(planToolBindings('Magnify', 'mpr').StackScroll).toEqual(['Primary', 'Wheel']);
     expect(planToolBindings('Magnify', 'mpr').Magnify).toBeUndefined();
   });
 
-  it('toggles a tool off on a second click, back to Window/Level', () => {
-    expect(nextPrimaryTool('WindowLevel', 'Zoom')).toBe('Zoom');
-    expect(nextPrimaryTool('Zoom', 'Zoom')).toBe('WindowLevel');
+  it('starts with Stack Scroll on the left button, the wheel too', () => {
+    expect(DEFAULT_PRIMARY_TOOL).toBe('StackScroll');
+    expect(planToolBindings(DEFAULT_PRIMARY_TOOL).StackScroll).toEqual(['Primary', 'Wheel']);
+    expect(planToolBindings(DEFAULT_PRIMARY_TOOL).WindowLevel).toEqual([]);
+  });
+
+  it('toggles a tool off on a second click, back to Stack Scroll', () => {
+    expect(nextPrimaryTool('StackScroll', 'Zoom')).toBe('Zoom');
+    expect(nextPrimaryTool('Zoom', 'Zoom')).toBe('StackScroll');
     expect(nextPrimaryTool('Zoom', 'Length')).toBe('Length');
-    expect(nextPrimaryTool('Probe', 'Probe')).toBe('WindowLevel');
-    expect(nextPrimaryTool('WindowLevel', 'WindowLevel')).toBe('WindowLevel');
+    expect(nextPrimaryTool('Probe', 'Probe')).toBe('StackScroll');
+    expect(nextPrimaryTool('WindowLevel', 'WindowLevel')).toBe('StackScroll');
+    // Stack Scroll itself stays on.
+    expect(nextPrimaryTool('StackScroll', 'StackScroll')).toBe('StackScroll');
   });
 
   it('recognises primary and measurement tools', () => {

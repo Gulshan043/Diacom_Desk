@@ -291,11 +291,10 @@ test.describe('DICOM Desk main workflow', () => {
     await page.mouse.up();
     await expect(counter(page)).toHaveText(/2[3-6] \/ 48/);
 
-    // Stack Scroll on the left button: dragging down moves forward through the stack.
+    // Stack Scroll has the left button to begin with: dragging down moves forward through the stack.
     await page.keyboard.press('Home');
     await expect(counter(page)).toHaveText(/1 \/ 48/);
     const tools = page.getByRole('toolbar', { name: 'Image tools' });
-    await tools.getByRole('button', { name: 'Stack scroll (S)' }).click();
     await expect(tools.getByRole('button', { name: 'Stack scroll (S)' })).toHaveAttribute('aria-pressed', 'true');
     await dragOnViewport(page, { dx: 0, dy: -100 }, { dx: 0, dy: 150 });
     await expect.poll(async () => Number((await counter(page).innerText()).split(' ')[0])).toBeGreaterThan(1);
@@ -318,7 +317,11 @@ test.describe('DICOM Desk main workflow', () => {
         .toBeLessThanOrEqual(0);
     }
     await page.setViewportSize({ width: 1440, height: 900 });
+    // Stack Scroll has the left button until Window/Level is chosen.
+    await expect(tools.getByRole('button', { name: 'Stack scroll (S)' })).toHaveAttribute('aria-pressed', 'true');
+    await tools.getByRole('button', { name: 'Window/Level (W)' }).click();
     await expect(tools.getByRole('button', { name: 'Window/Level (W)' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tools.getByRole('button', { name: 'Stack scroll (S)' })).toHaveAttribute('aria-pressed', 'false');
     await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 80, dy: 40 });
     await expect.poll(() => windowLevel(page)).not.toBe('W 1500 L -600');
 
@@ -328,10 +331,10 @@ test.describe('DICOM Desk main workflow', () => {
     await dragOnViewport(page, { dx: 0, dy: 0 }, { dx: 0, dy: 100 });
     await expect(overlay(page)).not.toContainText('Zoom 100%');
 
-    // A second click turns the tool off and hands the left button back to Window/Level.
+    // A second click turns the tool off and hands the left button back to Stack Scroll.
     await tools.getByRole('button', { name: 'Zoom (Z)' }).click();
     await expect(tools.getByRole('button', { name: 'Zoom (Z)' })).toHaveAttribute('aria-pressed', 'false');
-    await expect(tools.getByRole('button', { name: 'Window/Level (W)' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(tools.getByRole('button', { name: 'Stack scroll (S)' })).toHaveAttribute('aria-pressed', 'true');
 
     await page.keyboard.press('i');
     await expect(overlay(page)).toContainText('INV');
