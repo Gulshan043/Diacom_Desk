@@ -150,7 +150,7 @@ Every tool works by touch, and the layout adapts to small screens.
     - **Back** returns to the image and keeps the draft, without asking.
     - The patient and exam stay in sight at the top, with the template under them.
     - **Add image**, **Key images** and **Measurements** are labelled buttons, with the study's counts.
-    - The text reflows to the screen's width at 100%.
+    - The text reflows to the screen's width at 100%, and images shrink to fit it. They keep their own size for printing, Page view and the Word file.
     - A formatting bar at the bottom offers undo, redo, bold, italic, underline and lists, and keeps the keyboard open. On Chrome for Android it stays above the keyboard. **All tools** shows the full ribbon.
     - A sheet holds the report's name, **Page view** (the printed page, fitted to the width), **Print or save as PDF**, **Export Word file** and **Discard report**.
 - **Disabled buttons:** a tap on one that is unavailable for a reason (for example MPR on a single image) shows the reason, since touch screens have no hover tooltips.

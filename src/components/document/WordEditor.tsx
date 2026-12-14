@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from 'react-dom';
 import { PAGE_MARGINS, withPageMargins } from '@/lib/report/sfdt';
 import { setUpSyncfusion } from '@/lib/syncfusion/setup';
+import { fitImagesInWebLayout } from './fitImages';
 import { NO_FORMAT, type FormatCommand, type FormatState } from './format';
 import { openHomeTab, shapeRibbon } from './ribbon';
 
@@ -24,6 +25,8 @@ import { openHomeTab, shapeRibbon } from './ribbon';
  */
 setUpSyncfusion();
 DocumentEditorContainerComponent.Inject(Ribbon);
+// Reflowed text (phones) shows images no wider than the screen; they print at their own size.
+fitImagesInWebLayout();
 
 /** The ribbon's round bullet: a character of the Symbol font. */
 const BULLET = String.fromCharCode(61623);

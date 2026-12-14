@@ -72,6 +72,46 @@ const editorView = (report: Locator) =>
     return { layout: editor?.layoutType, zoom: editor?.zoomFactor ?? 0 };
   });
 
+/**
+ * The report's images: the width each is shown at and the width the document
+ * keeps (CSS pixels), with the view's width.
+ */
+const reportImages = (report: Locator) =>
+  report.locator('.e-documenteditorcontainer').evaluate((element) => {
+    interface Box {
+      childWidgets?: Box[];
+      children?: { imageString?: string; width: number }[];
+    }
+    const host = element as unknown as {
+      ej2_instances?: {
+        documentEditor: {
+          serialize(): string;
+          documentHelper: { pages: { bodyWidgets: Box[] }[]; viewerContainer: HTMLElement };
+        };
+      }[];
+    };
+    const editor = host.ej2_instances![0]!.documentEditor;
+    const shown: number[] = [];
+    const walk = (box: Box) => {
+      for (const child of box.childWidgets ?? []) {
+        for (const item of child.children ?? []) if (item.imageString !== undefined) shown.push(item.width);
+        walk(child);
+      }
+    };
+    for (const page of editor.documentHelper.pages) for (const body of page.bodyWidgets) walk(body);
+    const kept: number[] = [];
+    JSON.parse(editor.serialize(), (_key, value: unknown) => {
+      if (value && typeof value === 'object' && !Array.isArray(value)) {
+        const item = value as Record<string, unknown>;
+        const width = item.width ?? item.w;
+        // Points in the document; pixels on screen.
+        if (typeof width === 'number' && Object.keys(item).some((key) => /img|image/i.test(key))) kept.push((width * 4) / 3);
+      }
+      return value;
+    });
+    return { view: editor.documentHelper.viewerContainer.clientWidth, shown, kept };
+  });
+
 test.describe('phones and touch', () => {
   test('lists studies as cards that fit the screen, and opens one with a tap', async ({ page }) => {
     await openApp(page);
@@ -325,6 +365,13 @@ test.describe('phones and touch', () => {
     // The image on screen, with a tap; a message over the report says it is in.
     await report.getByRole('button', { name: 'Add the image on screen' }).tap();
     await expect(report.getByTestId('toast')).toHaveText('Image added to the report.');
+    // Once: the image area's message is not shown over the report as well.
+    await expect(page.getByTestId('toast')).toHaveCount(1);
+    // As wide as the screen at most; the document keeps the image's own (print) size, wider.
+    const fitted = await reportImages(report);
+    expect(fitted.shown).toHaveLength(1);
+    expect(fitted.shown[0]).toBeLessThan(fitted.view);
+    expect(fitted.kept[0]).toBeGreaterThan(fitted.shown[0]! + 50);
     await expect(report.getByRole('button', { name: /^Key images/ })).toHaveAccessibleName('Key images (1)');
     expect(await reportText(report)).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
 
@@ -346,6 +393,10 @@ test.describe('phones and touch', () => {
     await expect(sheet).toBeHidden();
     await expect.poll(() => editorView(report)).toMatchObject({ layout: 'Pages' });
     await expect.poll(async () => (await editorView(report)).zoom).toBeLessThan(0.6);
+    // On the printed page, the image at its own size.
+    const printed = await reportImages(report);
+    expect(printed.shown[0]).toBeCloseTo(printed.kept[0]!, 0);
+    expect(printed.kept).toEqual(fitted.kept);
 
     // Back to the image keeps the draft without asking.
     await report.getByRole('button', { name: 'Back to the image' }).tap();

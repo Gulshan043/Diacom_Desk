@@ -2,6 +2,7 @@
 
 import { Info } from 'lucide-react';
 import { useEffect } from 'react';
+import { PHONE_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useViewerStore } from '@/store/viewerStore';
 
 /** How long a toast stays up. */
@@ -14,6 +15,10 @@ const TOAST_MS = 3500;
 export function Toast({ inViewer = false, inReport = false }: { inViewer?: boolean; inReport?: boolean }) {
   const message = useViewerStore((s) => s.toast);
   const showToast = useViewerStore((s) => s.showToast);
+  // On a phone the report covers the image: its messages show over the report instead (inReport).
+  const isReportOpen = useViewerStore((s) => s.isReportPanelOpen);
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const reportCovers = isReportOpen && isPhone;
 
   useEffect(() => {
     if (!message) return;
@@ -21,7 +26,7 @@ export function Toast({ inViewer = false, inReport = false }: { inViewer?: boole
     return () => window.clearTimeout(timer);
   }, [message, showToast]);
 
-  if (!message) return null;
+  if (!message || (inViewer && reportCovers)) return null;
   return (
     <div
       className={
