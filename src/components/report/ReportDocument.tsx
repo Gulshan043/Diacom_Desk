@@ -3,6 +3,7 @@
 import { Check, PencilLine } from 'lucide-react';
 import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { EditorStatus } from '@/components/document/EditorStatus';
+import { NO_FORMAT } from '@/components/document/format';
 import { WordEditor, type WordEditorApi } from '@/components/document/WordEditor';
 import { cn } from '@/lib/cn';
 import { useViewerStore } from '@/store/viewerStore';
@@ -44,7 +45,7 @@ function ReportStatus({ templateEdited }: { templateEdited: boolean | null }) {
 }
 
 /** What the report panel can do to the report. */
-export interface ReportDocumentApi {
+export interface ReportDocumentApi extends Pick<WordEditorApi, 'format' | 'formatState' | 'print' | 'exportDocx'> {
   /**
    * Adds a snippet (key image, measurements) after the caret's paragraph, and
    * saves. The editor takes the focus unless `focus` is false.
@@ -74,6 +75,10 @@ export function ReportDocument({
   templateEdited,
   onEdited,
   onLoad,
+  compact = false,
+  showRibbon = false,
+  pageView = false,
+  onFormatChange,
 }: {
   studyInstanceUID: string;
   fields?: Readonly<Record<string, string>>;
@@ -94,6 +99,11 @@ export function ReportDocument({
   onEdited: () => void;
   /** The report has opened in the editor, its letterhead and fields in. */
   onLoad?: () => void;
+  /** Phones: see WordEditor's compact, showRibbon, pageView and onFormatChange. */
+  compact?: boolean;
+  showRibbon?: boolean;
+  pageView?: boolean;
+  onFormatChange?: () => void;
 }) {
   const editorApi = useRef<WordEditorApi | null>(null);
   // The editor owns the document once open; this is only where it starts.
@@ -138,6 +148,11 @@ export function ReportDocument({
         discarded.current = true;
         window.clearTimeout(timer.current);
       },
+      // Changes the commands make reach onChange, which saves them.
+      format: (command) => editorApi.current?.format(command),
+      formatState: () => editorApi.current?.formatState() ?? NO_FORMAT,
+      print: () => editorApi.current?.print(),
+      exportDocx: () => editorApi.current?.exportDocx(),
     };
     scheduleSave.current = () => {
       changed.current = true;
@@ -161,6 +176,10 @@ export function ReportDocument({
       apiRef={editorApi}
       onChange={() => scheduleSave.current()}
       onLoad={onLoad}
+      compact={compact}
+      showRibbon={showRibbon}
+      pageView={pageView}
+      onFormatChange={onFormatChange}
       status={<ReportStatus templateEdited={templateEdited} />}
       insertTools={{
         header: 'Report',

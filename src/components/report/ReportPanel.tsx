@@ -1,9 +1,12 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { Toast } from '@/components/app/Toast';
 import { EditorLoading } from '@/components/document/EditorLoading';
+import { NO_FORMAT, sameFormat, type FormatState } from '@/components/document/format';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { PHONE_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/cn';
 import { formatDicomDateShort, formatPersonName } from '@/lib/dicom/format';
 import { fieldSearches } from '@/lib/report/fields';
@@ -18,6 +21,7 @@ import { keyImageForReport, measurementsForReport, receiveKeyImages, startReport
 import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { ReportDocumentApi } from './ReportDocument';
 import { ReportHeader, STANDARD_REPORT } from './ReportHeader';
+import { ReportActionsSheet, ReportFormatBar, ReportInsertBar } from './ReportPhoneControls';
 
 // The editor is a large library: it loads the first time a report is started or opened, in the browser only.
 const ReportDocument = dynamic(() => import('./ReportDocument').then((m) => m.ReportDocument), {
@@ -138,6 +142,14 @@ function ResizeHandle({ panelRef }: { panelRef: RefObject<HTMLElement | null> })
  * Editor. A new report starts from the standard report or one of the user's
  * report templates, with the patient and exam filled in; it can take the
  * image on screen (key image) and the study's measurements.
+ *
+ * On a phone the report covers the image, and is laid out for a finger: Back
+ * to the image (the draft is kept), the patient always in sight, the
+ * template, then the image, key images and measurements to add as labelled
+ * buttons; the text reflowed to the screen at 100% (the printed pages on
+ * request); the formatting at the bottom, above the keyboard, the full ribbon
+ * behind All tools; the report's name, printing, export and discarding in a
+ * sheet. Messages show over the report.
  */
 export function ReportPanel() {
   const open = useViewerStore((s) => s.isReportPanelOpen);
@@ -147,6 +159,24 @@ export function ReportPanel() {
   const hasDraft = useViewerStore((s) => (studyUID ? studyUID in s.reports : false));
   const showToast = useViewerStore((s) => s.showToast);
   const setKeyImagesOpen = useViewerStore((s) => s.setKeyImagesOpen);
+  const keyImageCount = useViewerStore((s) => (studyUID ? (s.keyImages[studyUID]?.length ?? 0) : 0));
+  const measurementCount = useViewerStore((s) =>
+    studyUID
+      ? s.measurements.filter((m) => m.instanceId && s.instances[m.instanceId]?.metadata.studyInstanceUID === studyUID).length
+      : 0,
+  );
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  /** Phones: the editor's full ribbon shown, for what the formatting bar leaves out. */
+  const [allTools, setAllTools] = useState(false);
+  /** Phones: the report as printed pages rather than text reflowed to the screen. */
+  const [pageView, setPageView] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
+  // The sheet is a phone's: turned to a wider screen, it goes.
+  if (actionsOpen && !isPhone) setActionsOpen(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** Phones: the formatting at the caret, for the formatting bar. */
+  const [format, setFormat] = useState<FormatState>(NO_FORMAT);
+  const formatFrame = useRef(0);
   const documentApi = useRef<ReportDocumentApi | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   /** A key image is being captured: another click waits for it. */
@@ -240,17 +270,21 @@ export function ReportPanel() {
     else setOpen(false);
   };
 
+  /** Phones: Back to the image. The draft is kept without asking; Discard is in the report's actions. */
+  const back = () => {
+    setOpen(false);
+    if (isEdited) showToast('Report draft kept. Tap Report to carry on.');
+  };
+
   const keepAndClose = () => {
     setConfirmClose(false);
     setOpen(false);
     showToast('Report closed. Its draft is kept: open the report to carry on.');
   };
 
-  const discardAndClose = () => {
-    setConfirmClose(false);
-    setOpen(false);
+  /** The open report closes without saving, the draft goes, and a blank report takes its place. */
+  const discard = () => {
     if (!studyUID) return;
-    // The open report closes without saving, the draft goes, and a blank report takes its place.
     documentApi.current?.discard();
     useViewerStore.getState().discardReport(studyUID);
     setStarts((current) => ({ ...current, [studyUID]: { run: (current[studyUID]?.run ?? 0) + 1 } }));
@@ -258,12 +292,25 @@ export function ReportPanel() {
     showToast('Report discarded.');
   };
 
-  const insertKeyImage = async () => {
+  const discardAndClose = () => {
+    setConfirmClose(false);
+    setOpen(false);
+    discard();
+  };
+
+  /**
+   * Adds the image on screen. The editor takes the focus, unless `focus` is
+   * false (a phone, where it would bring up the keyboard): a message then says
+   * it is in.
+   */
+  const insertKeyImage = async (focus = true) => {
     if (addingImage.current) return;
     addingImage.current = true;
     try {
       const sfdt = await keyImageForReport();
-      if (sfdt) documentApi.current?.insertSnippet(sfdt);
+      if (!sfdt) return;
+      documentApi.current?.insertSnippet(sfdt, focus);
+      if (!focus) showToast('Image added to the report.');
     } finally {
       addingImage.current = false;
     }
@@ -280,10 +327,26 @@ export function ReportPanel() {
     [],
   );
 
-  const insertMeasurements = () => {
+  /** Adds the study's measurements; `focus` as for insertKeyImage. */
+  const insertMeasurements = (focus = true) => {
     const sfdt = studyUID && measurementsForReport(studyUID);
-    if (sfdt) documentApi.current?.insertSnippet(sfdt);
+    if (!sfdt) return;
+    documentApi.current?.insertSnippet(sfdt, focus);
+    if (!focus) showToast('Measurements added to the report.');
   };
+
+  /** Reads the formatting at the caret once a frame at most: the editor reports every move of the caret. */
+  const readFormat = useCallback(() => {
+    cancelAnimationFrame(formatFrame.current);
+    formatFrame.current = requestAnimationFrame(() => {
+      const next = documentApi.current?.formatState() ?? NO_FORMAT;
+      setFormat((current) => (sameFormat(current, next) ? current : next));
+    });
+  }, []);
+  useEffect(() => () => cancelAnimationFrame(formatFrame.current), []);
+
+  /** On a phone: whether the editor can take a command (loaded, and no new report starting). */
+  const editorReady = Boolean(study && editorLoaded && !isStarting);
 
   const patient = study ? (formatPersonName(study.patientName) ?? study.patientID) : null;
   /** The report's name until the user gives another: the patient's. */
@@ -310,8 +373,21 @@ export function ReportPanel() {
         name={reportName}
         defaultName={defaultName}
         onName={(name) => studyUID && setNames((current) => ({ ...current, [studyUID]: name }))}
-        onClose={close}
+        onClose={isPhone ? back : close}
+        compact={isPhone}
+        onMore={() => setActionsOpen(true)}
       />
+
+      {isPhone && study && (
+        <ReportInsertBar
+          keyImages={keyImageCount}
+          measurements={measurementCount}
+          disabled={!editorReady}
+          onKeyImage={() => void insertKeyImage(false)}
+          onKeyImages={() => setKeyImagesOpen(true)}
+          onMeasurements={() => insertMeasurements(false)}
+        />
+      )}
 
       <div className="relative min-h-0 flex-1">
         {!study ? (
@@ -334,12 +410,17 @@ export function ReportPanel() {
                 apiRef={documentApi}
                 onKeyImage={() => void insertKeyImage()}
                 onKeyImages={() => setKeyImagesOpen(true)}
-                onMeasurements={insertMeasurements}
+                onMeasurements={() => insertMeasurements()}
+                compact={isPhone}
+                showRibbon={allTools}
+                pageView={pageView}
+                onFormatChange={isPhone ? readFormat : undefined}
                 templateEdited={fromTemplate ? isEdited : null}
                 onEdited={() => {
                   if (!edited[study.studyInstanceUID]) setEdited((current) => ({ ...current, [study.studyInstanceUID]: true }));
                 }}
                 onLoad={() => {
+                  if (isPhone) readFormat();
                   const run = starts[study.studyInstanceUID]?.run ?? 0;
                   // The report started is in (not one opened while its template was being fetched).
                   setStarting((current) =>
@@ -351,7 +432,35 @@ export function ReportPanel() {
           )
         )}
         {isStarting && <EditorLoading label="Loading the template…" />}
+        {/* On a phone the report covers the image, where messages normally show. */}
+        {isPhone && open && <Toast inReport />}
       </div>
+
+      {isPhone && study && (
+        <ReportFormatBar
+          state={format}
+          disabled={!editorReady}
+          allTools={allTools}
+          onFormat={(command) => documentApi.current?.format(command)}
+          onAllTools={() => setAllTools((shown) => !shown)}
+        />
+      )}
+
+      {isPhone && (
+        <ReportActionsSheet
+          open={actionsOpen && Boolean(study)}
+          onClose={() => setActionsOpen(false)}
+          name={reportName}
+          defaultName={defaultName}
+          onName={(name) => studyUID && setNames((current) => ({ ...current, [studyUID]: name }))}
+          templateEdited={fromTemplate ? isEdited : null}
+          pageView={pageView}
+          onPageView={setPageView}
+          onPrint={() => documentApi.current?.print()}
+          onExport={() => documentApi.current?.exportDocx()}
+          onDiscard={() => setConfirmDiscard(true)}
+        />
+      )}
 
       <ConfirmDialog
         open={pendingTemplate !== null}
@@ -374,6 +483,20 @@ export function ReportPanel() {
       >
         Keep the draft to carry on later (it stays while this study is open in this tab), or discard it and start from a
         blank report next time.
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard this report?"
+        confirmLabel="Discard report"
+        tone="danger"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          discard();
+        }}
+      >
+        Everything written in it goes, and a blank report takes its place. This cannot be undone.
       </ConfirmDialog>
     </aside>
   );

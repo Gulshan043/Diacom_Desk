@@ -146,6 +146,13 @@ Every tool works by touch, and the layout adapts to small screens.
   - Both side panels open as overlays, the metadata panel full width.
   - The toolbar sits below the image: the tools used most in its top row, the rest in a row that slides sideways, starting with Series and Report.
   - MPR stacks its three planes vertically when the screen is in portrait.
+  - The report covers the image and is laid out for a finger:
+    - **Back** returns to the image and keeps the draft, without asking.
+    - The patient and exam stay in sight at the top, with the template under them.
+    - **Add image**, **Key images** and **Measurements** are labelled buttons, with the study's counts.
+    - The text reflows to the screen's width at 100%.
+    - A formatting bar at the bottom offers undo, redo, bold, italic, underline and lists, and keeps the keyboard open. On Chrome for Android it stays above the keyboard. **All tools** shows the full ribbon.
+    - A sheet holds the report's name, **Page view** (the printed page, fitted to the width), **Print or save as PDF**, **Export Word file** and **Discard report**.
 - **Disabled buttons:** a tap on one that is unavailable for a reason (for example MPR on a single image) shows the reason, since touch screens have no hover tooltips.
 - **Under the hood:** after a touch, browsers also send imitation mouse events. The image areas cancel them, because Cornerstone replays a held mouse-down later and a Pointer HU tap would leave a second point. The Angle tool's third point, which Cornerstone places only by mouse, gets a move and a click at the tapped spot instead.
 
@@ -246,7 +253,7 @@ Only the app's server calls it (`POST /api/documents/import`); browsers never do
 - Viewport layouts: presets, the custom grid and dropping a series on a pane.
 - MPR of the 48-slice CT phantom: the button disabled for a single image, with its reason; 48, 256 and 256 slices in the three planes, each showing real anatomy; orientation labels; measurement tools disabled; keys on the active plane; a Crosshairs click moving the other planes; window/level shared by all three; and closing back to the panes.
 - Removing one study, and close all.
-- Phones and touch, on an emulated 390 × 844 touch screen with real touch events (one to three fingers, through the Chrome DevTools Protocol): study cards that fit the screen, opened with a tap; Window/Level, pinch zoom, three-finger pan, Stack Scroll and the scrollbar; Length, Angle, Ellipse, Pointer HU and Erase by touch, with no stray points; MPR planes stacked, a Crosshairs tap, and the reason shown when tapping a disabled button; copying the image to the clipboard.
+- Phones and touch, on an emulated 390 × 844 touch screen with real touch events (one to three fingers, through the Chrome DevTools Protocol): study cards that fit the screen, opened with a tap; Window/Level, pinch zoom, three-finger pan, Stack Scroll and the scrollbar; Length, Angle, Ellipse, Pointer HU and Erase by touch, with no stray points; MPR planes stacked, a Crosshairs tap, and the reason shown when tapping a disabled button; copying the image to the clipboard; writing a report by touch (formatting bar, adding the image on screen, the actions sheet, Page view, and Back keeping the draft).
 - The saved library, through File System Access handles backed by the origin private file system (Playwright cannot operate the native pickers, so the tests stand in pickers that return real handles): a folder and a ZIP archive read again after a reload; Reconnect after the permission is withdrawn; Relink after the folder is moved, remembered across another reload; studies from a file input listed after a reload and relinked by choosing them again; Remove study and turning Remember off.
 
 Every browser test also asserts that the Content Security Policy blocked nothing.

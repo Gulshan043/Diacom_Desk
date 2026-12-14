@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from 'react-dom';
 import { PAGE_MARGINS, withPageMargins } from '@/lib/report/sfdt';
 import { setUpSyncfusion } from '@/lib/syncfusion/setup';
+import { NO_FORMAT, type FormatCommand, type FormatState } from './format';
 import { openHomeTab, shapeRibbon } from './ribbon';
 
 /*
@@ -24,10 +25,20 @@ import { openHomeTab, shapeRibbon } from './ribbon';
 setUpSyncfusion();
 DocumentEditorContainerComponent.Inject(Ribbon);
 
+/** The ribbon's round bullet: a character of the Symbol font. */
+const BULLET = String.fromCharCode(61623);
+
 /** What a page can do with the document. */
 export interface WordEditorApi {
   /** The document as SFDT, to save. */
   serialize: () => string;
+  /** Applies a FormatCommand to the selection (or the text typed next), without moving the focus. */
+  format: (command: FormatCommand) => void;
+  formatState: () => FormatState;
+  /** Prints the document (or saves it as a PDF, from the print dialog). */
+  print: () => void;
+  /** Downloads the document as a Word file, named as `documentName`. */
+  exportDocx: () => void;
   /**
    * Adds an SFDT snippet (a key image, a list) as paragraphs of its own after
    * the caret's paragraph, or at the end when the caret was never placed.
@@ -100,6 +111,39 @@ interface WordEditorProps {
    * `onClick` may change.
    */
   insertTools?: { header: string; tools: readonly InsertTool[] };
+  /**
+   * Phones: the text reflowed to the screen's width at 100% (web layout), so
+   * it can be read and written; no ribbon (the page has its own toolbar,
+   * using `format`) unless `showRibbon`, and no status bar.
+   */
+  compact?: boolean;
+  /** With `compact`: the full ribbon, for the formatting the page's toolbar leaves out. */
+  showRibbon?: boolean;
+  /** With `compact`: the document as printed pages, fitted to the width, instead of reflowed text. */
+  pageView?: boolean;
+  /** The selection or the document changed: what FormatState reports may have too. */
+  onFormatChange?: () => void;
+}
+
+type Editor = DocumentEditorContainerComponent['documentEditor'];
+
+/** The formatting at the caret, read from the editor. */
+function readFormat(editor: Editor): FormatState {
+  const character = editor.selection?.characterFormat;
+  const paragraph = editor.selection?.paragraphFormat;
+  const listId = paragraph?.listId;
+  const inList = typeof listId === 'number' && listId >= 0;
+  // A numbered list's text is its number ("1."); a bulleted one's, the bullet.
+  const numbered = inList && /[0-9a-z]/i.test(paragraph?.listText ?? '');
+  return {
+    bold: character?.bold === true,
+    italic: character?.italic === true,
+    underline: Boolean(character?.underline && character.underline !== 'None'),
+    bullets: inList && !numbered,
+    numbering: numbered,
+    canUndo: editor.editorHistory?.canUndo() ?? false,
+    canRedo: editor.editorHistory?.canRedo() ?? false,
+  };
 }
 
 type Container = DocumentEditorContainerComponent;
@@ -109,9 +153,26 @@ const PAGE_GAP = 12;
 
 /** The parts of the editor's page layout used to fit the page to the width (not in its typings). */
 interface EditorLayout {
-  documentHelper: { pages: { boundingRectangle: { width: number } }[]; viewerContainer: HTMLElement };
+  documentHelper: {
+    pages: { boundingRectangle: { width: number } }[];
+    viewerContainer: HTMLElement;
+    /** Set while the whole document is laid out again. */
+    layout?: { isLayoutWhole?: boolean };
+  };
   viewer: { pageLeft: number };
 }
+
+/** Where the editor's undo history stands: every change of the user's (an undo too) moves it. */
+const historyMark = (editor: Container['documentEditor']): string =>
+  `${editor.editorHistory?.undoStack?.length ?? 0}:${editor.editorHistory?.redoStack?.length ?? 0}`;
+
+/**
+ * Whether a content change is the editor laying the whole document out
+ * again, the user changing nothing: in web layout it does so as the view's
+ * width changes (the text reflows), and reports it as a content change.
+ */
+const isRelayout = (editor: Container['documentEditor'], mark: string | null): boolean =>
+  (editor as unknown as EditorLayout).documentHelper.layout?.isLayoutWhole === true && historyMark(editor) === mark;
 
 /**
  * The zoom at which the first page fills the view's width less PAGE_GAP each
@@ -207,7 +268,13 @@ export function WordEditor({
   ribbonStart,
   ribbonEnd,
   insertTools,
+  compact = false,
+  showRibbon = false,
+  pageView = false,
+  onFormatChange,
 }: WordEditorProps) {
+  /** Text reflowed to the width (Syncfusion's web layout, "Continuous") rather than pages. */
+  const webLayout = compact && !pageView;
   const containerRef = useRef<Container>(null);
   /** Where `status` goes: an element of ours at the end of the container's status bar. */
   const [statusSlot, setStatusSlot] = useState<HTMLElement | null>(null);
@@ -222,12 +289,25 @@ export function WordEditor({
   const onChangeRef = useRef(onChange);
   const onLoadRef = useRef(onLoad);
   const insertToolsRef = useRef(insertTools);
-  const fitWidthRef = useRef(fitWidth);
+  const onFormatChangeRef = useRef(onFormatChange);
+  // Reflowed text is never fitted: it is as wide as the view already.
+  const fitWidthRef = useRef(fitWidth && !webLayout);
+  const webLayoutRef = useRef(webLayout);
   /** The zoom last set here; another one is the user's own, which then stays. */
   const zoomSet = useRef<number | null>(null);
+  /** The undo history as it stood at the last content change (or load): see isRelayout. */
+  const lastHistory = useRef<string | null>(null);
   useLayoutEffect(() => {
-    fitWidthRef.current = fitWidth;
+    fitWidthRef.current = fitWidth && !webLayout;
+    webLayoutRef.current = webLayout;
+    onFormatChangeRef.current = onFormatChange;
   });
+
+  /** The zoom a document opens at: 100% for reflowed text, else `zoom`. */
+  const openingZoom = (editor: Container['documentEditor']) => {
+    if (webLayoutRef.current) editor.zoomFactor = 1;
+    else if (zoom !== undefined) editor.zoomFactor = zoom;
+  };
 
   /** With fitWidth: fits the page to the width, unless the user has picked a zoom since the last fit. */
   const fitPage = (container: Container) => {
@@ -250,6 +330,31 @@ export function WordEditor({
   useLayoutEffect(() => {
     apiRef.current = {
       serialize: () => containerRef.current?.documentEditor.serialize() ?? '',
+      format: (command) => {
+        const editor = containerRef.current?.documentEditor;
+        if (!editor || editor.isReadOnly) return;
+        const state = readFormat(editor);
+        if (command === 'bold') editor.editor.toggleBold();
+        else if (command === 'italic') editor.editor.toggleItalic();
+        else if (command === 'underline') editor.editor.toggleUnderline('Single');
+        // A list again takes the paragraphs out of it, as the ribbon's buttons do.
+        else if ((command === 'bullets' && state.bullets) || (command === 'numbering' && state.numbering)) {
+          editor.editor.clearList();
+        } else if (command === 'bullets') editor.editor.applyBullet(BULLET, 'Symbol');
+        else if (command === 'numbering') editor.editor.applyNumbering('%1.', 'Arabic');
+        else if (command === 'undo') editor.editorHistory.undo();
+        else editor.editorHistory.redo();
+        onFormatChangeRef.current?.();
+      },
+      formatState: () => {
+        const editor = containerRef.current?.documentEditor;
+        return editor ? readFormat(editor) : NO_FORMAT;
+      },
+      print: () => containerRef.current?.documentEditor.print(),
+      exportDocx: () => {
+        const editor = containerRef.current?.documentEditor;
+        editor?.save(editor.documentName || 'Document', 'Docx');
+      },
       insertSnippet: (sfdt, focus = true) => {
         const editor = containerRef.current?.documentEditor;
         if (!editor || editor.isReadOnly) return;
@@ -276,6 +381,7 @@ export function WordEditor({
         } finally {
           loading.current = false;
         }
+        lastHistory.current = historyMark(editor);
         caretPlaced.current = false;
         onChangeRef.current();
         editor.focusIn();
@@ -293,7 +399,7 @@ export function WordEditor({
     loading.current = true;
     try {
       load(container, doc, () => {
-        if (zoom !== undefined) container.documentEditor.zoomFactor = zoom;
+        openingZoom(container.documentEditor);
         // A new document fits the width again, whatever zoom the last one had.
         zoomSet.current = container.documentEditor.zoomFactor;
         fitPage(container);
@@ -302,6 +408,7 @@ export function WordEditor({
       // Content events of the load itself arrive synchronously; later ones are the user's.
       loading.current = false;
     }
+    lastHistory.current = historyMark(container.documentEditor);
     caretPlaced.current = false;
     // A document opens on Home Tools, whatever tab the last one, or visiting its header and footer, left open.
     openHomeTab(container);
@@ -315,6 +422,45 @@ export function WordEditor({
   useEffect(() => {
     nameDocument(containerRef.current, documentName);
   }, [documentName]);
+
+  // Reflowed text or pages (the layout itself is the container's layoutType): each at its own zoom.
+  const firstLayout = useRef(true);
+  useEffect(() => {
+    if (firstLayout.current) {
+      firstLayout.current = false;
+      return;
+    }
+    const container = containerRef.current;
+    if (!container) return;
+    const wanted = webLayout ? 'Continuous' : 'Pages';
+    const pageWidth = () => (container.documentEditor as unknown as EditorLayout).documentHelper.pages[0]?.boundingRectangle.width;
+    const before = pageWidth();
+    let frame = 0;
+    let frames = 0;
+    // The editor lays the document out again a little after its layout changes: the page is measured once it has.
+    const settle = () => {
+      const editor = container.documentEditor;
+      if ((editor.layoutType !== wanted || pageWidth() === before) && ++frames < 60) {
+        frame = requestAnimationFrame(settle);
+        return;
+      }
+      openingZoom(editor);
+      zoomSet.current = editor.zoomFactor;
+      fitPage(container);
+    };
+    frame = requestAnimationFrame(settle);
+    return () => cancelAnimationFrame(frame);
+    // openingZoom and fitPage read refs only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [webLayout]);
+
+  // The ribbon shown or hidden on a phone: the page takes or gives back its room, which the editor measures.
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container || !compact) return;
+    const frame = requestAnimationFrame(() => container.resize());
+    return () => cancelAnimationFrame(frame);
+  }, [compact, showRibbon]);
 
   // File and the ribbon's tabs move right by the width of what is at the start of their line (word-editor.css).
   useEffect(() => {
@@ -369,6 +515,9 @@ export function WordEditor({
       ref={boxRef}
       // In the app's navy, as Syncfusion's theme around it (syncfusion-theme.css); the page itself stays white.
       className="word-editor @container/editor size-full"
+      // Phones: the ribbon and status bar hidden (word-editor.css), the ribbon unless asked for.
+      data-compact={compact || undefined}
+      data-ribbon={(compact && showRibbon) || undefined}
       // A click or key in the page places the caret: snippets go there from now on.
       onPointerDown={() => (caretPlaced.current = true)}
       onKeyDown={() => (caretPlaced.current = true)}
@@ -378,6 +527,7 @@ export function WordEditor({
         height="100%"
         toolbarMode="Ribbon"
         ribbonLayout="Simplified"
+        layoutType={webLayout ? 'Continuous' : 'Pages'}
         fileMenuItems={['New', 'Export', 'Print']}
         restrictEditing={readOnly}
         showPropertiesPane={false}
@@ -432,8 +582,13 @@ export function WordEditor({
           }
         }}
         contentChange={() => {
-          if (!loading.current) onChangeRef.current();
+          const editor = containerRef.current?.documentEditor;
+          const relayout = editor ? isRelayout(editor, lastHistory.current) : false;
+          if (editor) lastHistory.current = historyMark(editor);
+          if (!loading.current && !relayout) onChangeRef.current();
+          onFormatChangeRef.current?.();
         }}
+        selectionChange={() => onFormatChangeRef.current?.()}
       />
       {statusSlot && status ? createPortal(status, statusSlot) : null}
       {ribbonSlot && ribbonEnd ? createPortal(ribbonEnd, ribbonSlot) : null}

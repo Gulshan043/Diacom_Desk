@@ -34,6 +34,7 @@ export function Select({
   value,
   options,
   disabled = false,
+  touch = false,
   onChange,
   className,
 }: {
@@ -46,6 +47,8 @@ export function Select({
   value: string | null;
   options: readonly SelectOption[];
   disabled?: boolean;
+  /** Sized for a finger (phones): a taller field and options, larger text. */
+  touch?: boolean;
   /** Called with a different option's value only. */
   onChange: (value: string) => void;
   className?: string;
@@ -148,7 +151,8 @@ export function Select({
         onClick={() => (open ? close() : show(Math.max(selectedIndex, 0)))}
         onKeyDown={onKeyDown}
         className={cn(
-          'flex h-7 w-full min-w-0 items-center gap-1.5 rounded-md border bg-panel px-2 text-left text-[13px] text-fg',
+          'flex w-full min-w-0 items-center border bg-panel text-left text-fg',
+          touch ? 'h-11 gap-2 rounded-lg px-3 text-[15px]' : 'h-7 gap-1.5 rounded-md px-2 text-[13px]',
           'outline-none transition-colors disabled:cursor-default',
           // In the blue of the editor's chosen tab, a ring added while in use.
           open
@@ -156,13 +160,13 @@ export function Select({
             : 'border-accent/60 enabled:hover:border-accent focus-visible:border-accent focus-visible:ring-1 focus-visible:ring-accent',
         )}
       >
-        {Icon && <Icon aria-hidden className="size-3.5 shrink-0 text-accent" strokeWidth={1.75} />}
+        {Icon && <Icon aria-hidden className={cn('shrink-0 text-accent', touch ? 'size-4' : 'size-3.5')} strokeWidth={1.75} />}
         <span className={cn('min-w-0 flex-1 truncate', !selected && 'text-fg-muted')}>
           {selected?.label ?? placeholder}
         </span>
         <ChevronDown
           aria-hidden
-          className={cn('size-3.5 shrink-0 text-accent transition-transform', open && 'rotate-180')}
+          className={cn('shrink-0 text-accent transition-transform', touch ? 'size-4' : 'size-3.5', open && 'rotate-180')}
           strokeWidth={2}
         />
       </button>
@@ -177,7 +181,8 @@ export function Select({
               // A click on the list keeps the focus on the field.
               onMouseDown={(event) => event.preventDefault()}
               className={cn(
-                'fixed z-50 max-h-72 max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-line-strong bg-panel p-1',
+                'fixed z-50 max-w-[min(28rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-line-strong bg-panel p-1',
+                touch ? 'max-h-[60dvh]' : 'max-h-72',
                 field.light ? 'shadow-xl shadow-black/15' : 'shadow-2xl shadow-black/60',
               )}
               style={{ ...position, minWidth: field.width }}
@@ -194,14 +199,19 @@ export function Select({
                     onClick={() => choose(index)}
                     onMouseMove={() => index !== activeIndex && setActive(index)}
                     className={cn(
-                      'flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-[13px]',
+                      'flex cursor-pointer items-center gap-2 rounded-md',
+                      touch ? 'min-h-11 px-3 py-2.5 text-[15px]' : 'px-2 py-1.5 text-[13px]',
                       // The chosen option tinted in blue and ticked; the others keep the tick's room, so the names line up.
                       isSelected
                         ? cn('font-medium text-accent-strong', index === activeIndex ? 'bg-accent/20' : 'bg-accent-soft')
                         : cn('text-fg', index === activeIndex && 'bg-hover'),
                     )}
                   >
-                    <Check aria-hidden className={cn('size-3.5 shrink-0 text-accent', !isSelected && 'invisible')} strokeWidth={2.25} />
+                    <Check
+                      aria-hidden
+                      className={cn('shrink-0 text-accent', touch ? 'size-4' : 'size-3.5', !isSelected && 'invisible')}
+                      strokeWidth={2.25}
+                    />
                     <span className="min-w-0 truncate">{option.label}</span>
                   </div>
                 );

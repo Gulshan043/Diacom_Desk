@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
   SAMPLE_DATA,
   chooseFiles,
@@ -49,6 +49,28 @@ async function measurementCount(page: Page): Promise<number> {
   await tool(page, /^Hide metadata panel/).tap();
   return count;
 }
+
+/** The report's text, read through the editor (it draws its pages on a canvas). */
+async function reportText(report: Locator): Promise<string> {
+  const sfdt = await report.locator('.e-documenteditorcontainer').evaluate((element) => {
+    const host = element as unknown as { ej2_instances?: { documentEditor: { serialize(): string } }[] };
+    return host.ej2_instances?.[0]?.documentEditor.serialize() ?? '';
+  });
+  const runs: string[] = [];
+  JSON.parse(sfdt || '{}', (key, value: unknown) => {
+    if ((key === 'text' || key === 'tlp') && typeof value === 'string') runs.push(value);
+    return value;
+  });
+  return runs.join('\n');
+}
+
+/** The editor's layout (pages, or text reflowed to the width) and zoom. */
+const editorView = (report: Locator) =>
+  report.locator('.e-documenteditorcontainer').evaluate((element) => {
+    const host = element as unknown as { ej2_instances?: { documentEditor: { layoutType: string; zoomFactor: number } }[] };
+    const editor = host.ej2_instances?.[0]?.documentEditor;
+    return { layout: editor?.layoutType, zoom: editor?.zoomFactor ?? 0 };
+  });
 
 test.describe('phones and touch', () => {
   test('lists studies as cards that fit the screen, and opens one with a tap', async ({ page }) => {
@@ -250,6 +272,88 @@ test.describe('phones and touch', () => {
     await row.evaluate((el) => el.scrollTo({ left: el.scrollWidth }));
     await expect(after).toHaveCSS('opacity', '0');
     await expect(tool(page, /^Upload/)).toBeInViewport();
+  });
+
+  test('writes a report by touch: the patient in sight, a formatting bar, the image on screen, the rest in a sheet', async ({
+    page,
+  }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+    await tools(page).getByRole('button', { name: 'Write report' }).tap();
+    const report = page.getByRole('complementary', { name: 'Report' });
+    await expect(report.locator('.e-documenteditor').first()).toBeVisible({ timeout: 60_000 });
+
+    // Whose report it is stays in sight; the editor's ribbon and status bar give way to controls for a finger,
+    // and its text is reflowed to the screen at 100%, to be read and written.
+    await expect(report.getByTestId('report-patient')).toContainText('PHANTOM, ALPHA');
+    await expect(report.locator('.e-de-ctnr-ribbon')).toBeHidden();
+    await expect(report.locator('.e-de-status-bar')).toBeHidden();
+    expect(await editorView(report)).toEqual({ layout: 'Continuous', zoom: 1 });
+
+    // A blank report is not a changed one: the template goes in without asking.
+    await report.getByRole('combobox', { name: 'Report template' }).tap();
+    await page.getByRole('option', { name: 'Standard report' }).tap();
+    await expect(page.getByRole('dialog', { name: /Start the report over/ })).toHaveCount(0);
+    await expect.poll(() => reportText(report), { timeout: 30_000 }).toContain('PHANTOM, ALPHA');
+
+    // The formatting bar follows the caret, and leaves the focus (and a phone's keyboard) in the report.
+    const bar = report.getByRole('toolbar', { name: 'Formatting' });
+    const bold = bar.getByRole('button', { name: 'Bold' });
+    await report.locator('.e-documenteditor').first().tap({ position: { x: 150, y: 40 } });
+    await page.keyboard.press('Control+Home');
+    await page.keyboard.press('End');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('Liver ');
+    const wasBold = await report.locator('.e-documenteditorcontainer').evaluate((element) => {
+      const host = element as unknown as { ej2_instances?: { documentEditor: { selection: { characterFormat: { bold: boolean } } } }[] };
+      return host.ej2_instances?.[0]?.documentEditor.selection.characterFormat.bold === true;
+    });
+    await expect(bold).toHaveAttribute('aria-pressed', String(wasBold));
+    // Bold applies to what is typed next.
+    await bold.tap();
+    expect(await page.evaluate(() => document.activeElement?.closest('.e-documenteditor') != null)).toBe(true);
+    await page.keyboard.type('normal.');
+    await expect(bold).toHaveAttribute('aria-pressed', String(!wasBold));
+    await expect(bar.getByRole('button', { name: 'Undo' })).toBeEnabled();
+    await bar.getByRole('button', { name: 'Bulleted list' }).tap();
+    await expect(bar.getByRole('button', { name: 'Bulleted list' })).toHaveAttribute('aria-pressed', 'true');
+    await bar.getByRole('button', { name: 'Bulleted list' }).tap();
+    await expect(bar.getByRole('button', { name: 'Bulleted list' })).toHaveAttribute('aria-pressed', 'false');
+    await expect.poll(() => reportText(report)).toMatch(/Liver\W*normal\./);
+
+    // The image on screen, with a tap; a message over the report says it is in.
+    await report.getByRole('button', { name: 'Add the image on screen' }).tap();
+    await expect(report.getByTestId('toast')).toHaveText('Image added to the report.');
+    await expect(report.getByRole('button', { name: /^Key images/ })).toHaveAccessibleName('Key images (1)');
+    expect(await reportText(report)).toMatch(/Key image: Axial 2\.5 mm, image \d+ of \d+/);
+
+    // The full ribbon on request.
+    await bar.getByRole('button', { name: 'All tools' }).tap();
+    await expect(report.locator('.e-de-ctnr-ribbon')).toBeVisible();
+    await bar.getByRole('button', { name: 'All tools' }).tap();
+    await expect(report.locator('.e-de-ctnr-ribbon')).toBeHidden();
+
+    // The rest in a sheet: the name, page view, printing, export and discarding.
+    await report.getByRole('button', { name: 'Report actions' }).tap();
+    const sheet = page.getByRole('dialog', { name: 'Report' });
+    await expect(sheet.getByRole('textbox', { name: /Report name/ })).toHaveValue('PHANTOM, ALPHA');
+    for (const name of [/^Print or save as PDF/, /^Export Word file/, /^Discard report/]) {
+      await expect(sheet.getByRole('button', { name })).toBeVisible();
+    }
+    // Page view: the printed page, fitted to the screen's width.
+    await sheet.getByRole('switch', { name: /^Page view/ }).tap();
+    await expect(sheet).toBeHidden();
+    await expect.poll(() => editorView(report)).toMatchObject({ layout: 'Pages' });
+    await expect.poll(async () => (await editorView(report)).zoom).toBeLessThan(0.6);
+
+    // Back to the image keeps the draft without asking.
+    await report.getByRole('button', { name: 'Back to the image' }).tap();
+    await expect(report).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Close the report?' })).toHaveCount(0);
+    await expect(page.getByTestId('toast')).toHaveText('Report draft kept. Tap Report to carry on.');
+    await tools(page).getByRole('button', { name: 'Write report' }).tap();
+    await expect.poll(() => reportText(report)).toMatch(/Liver\W*normal\./);
   });
 
   test('shows a key image’s details whole, its actions below them', async ({ page }) => {

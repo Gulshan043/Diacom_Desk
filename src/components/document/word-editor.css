@@ -10,6 +10,32 @@
   min-height: 0;
 }
 
+/*
+ * Phones (WordEditor's compact): the page has its own toolbar, so no ribbon
+ * unless asked for (data-ribbon), and no status bar; the text gets the room.
+ * The theme sizes the page area to leave both (79px and 34px).
+ */
+.word-editor[data-compact] .e-de-status-bar {
+  display: none;
+}
+
+/* The container sets a 320px minimum inline: with the keyboard up it would run over the page's toolbar. */
+.word-editor[data-compact] .e-documenteditorcontainer {
+  min-height: 0 !important;
+}
+
+.word-editor[data-compact]:not([data-ribbon]) .e-de-ctnr-ribbon {
+  display: none;
+}
+
+.word-editor[data-compact] .e-de-ribbon-simplified-ctnr-properties-pane {
+  height: calc(100% - 79px);
+}
+
+.word-editor[data-compact]:not([data-ribbon]) .e-de-ribbon-simplified-ctnr-properties-pane {
+  height: 100%;
+}
+
 /* Tools left out of the ribbon (ribbon.ts). */
 .word-editor .e-ribbon .word-editor-hidden,
 .word-editor .e-ribbon .e-ribbon-group:not(:has(.e-ribbon-item:not(.word-editor-hidden))) {
