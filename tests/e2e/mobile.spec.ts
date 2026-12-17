@@ -9,6 +9,7 @@ import {
   seriesButton,
   studyRow,
   touchDrag,
+  touchFingers,
   touchTap,
   viewport,
   viewportPoint,
@@ -189,9 +190,9 @@ test.describe('phones and touch', () => {
     await touchDrag(page, [await at(-90, 0)], [await at(-60, 30)]);
     expect(await measurementCount(page)).toBe(3);
 
-    // Pointer HU: a tap reads a pixel; the loupe shows what is under the finger.
+    // Pointer HU: a tap reads a pixel. The loupe above the finger shows it; there is no corner loupe on a phone.
     await selectTool(page, /^Pointer HU/);
-    await expect(page.getByTestId('probe-loupe')).toBeVisible();
+    await expect(page.getByTestId('probe-loupe')).toHaveCount(0);
     await touchTap(page, await at(0, 100));
     expect(await measurementCount(page)).toBe(4);
 
@@ -199,6 +200,68 @@ test.describe('phones and touch', () => {
     await selectTool(page, /^Erase measurement/);
     await touchTap(page, await at(0, -120));
     expect(await measurementCount(page)).toBe(3);
+  });
+
+  test('magnifies what is under the finger in a loupe above it, with every tool but Magnify', async ({ page }) => {
+    await openApp(page);
+    await chooseFiles(page, sampleFiles('phantom-ct'));
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+    const loupe = page.getByTestId('touch-loupe');
+    const at = (dx: number, dy: number) => viewportPoint(page, dx, dy);
+    await expect(loupe).toBeHidden();
+
+    // Length: while the finger draws, the loupe is centred above it, clear of the fingertip...
+    await selectTool(page, /^Length measurement/);
+    const start = await at(-40, 60);
+    const end = await at(20, 60);
+    const fingers = await touchFingers(page);
+    await fingers.down(start);
+    for (const t of [0.25, 0.5, 0.75, 1]) {
+      await fingers.move({ x: start.x + (end.x - start.x) * t, y: start.y });
+      await page.waitForTimeout(16);
+    }
+    await expect(loupe).toBeVisible();
+    await expect
+      .poll(async () => {
+        const box = (await loupe.boundingBox())!;
+        return [Math.round(box.x + box.width / 2 - end.x), box.y + box.height <= end.y - 40];
+      })
+      .toEqual([0, true]);
+    // ...magnifies the image (not just black) and the line being drawn.
+    const lit = () =>
+      loupe.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+        return data.some((value, i) => i % 4 !== 3 && value > 40);
+      });
+    await expect.poll(lit).toBe(true);
+    await expect(page.getByTestId('touch-loupe-marks').locator('line, path, polyline').first()).toBeAttached();
+    // It goes when the finger lifts, and the line is drawn as without it.
+    await fingers.lift();
+    await expect(loupe).toBeHidden();
+    expect(await measurementCount(page)).toBe(1);
+
+    // Stack Scroll: near the top there is no room above, so it sits beside the finger, away from the edge.
+    await selectTool(page, /^Stack scroll/);
+    const pane = (await viewport(page).boundingBox())!;
+    const high = { x: pane.x + pane.width * 0.75, y: pane.y + 50 };
+    const scroll = await touchFingers(page);
+    await scroll.down(high);
+    await scroll.move({ x: high.x, y: high.y + 4 });
+    await expect(loupe).toBeVisible();
+    const beside = (await loupe.boundingBox())!;
+    expect(beside.x + beside.width).toBeLessThanOrEqual(high.x - 40 + 1);
+    expect(beside.y).toBeGreaterThanOrEqual(pane.y);
+    // A second finger (pinch, pan) puts it away until the fingers lift.
+    await scroll.down({ x: high.x, y: high.y + 4 }, await at(-80, 80));
+    await expect(loupe).toBeHidden();
+    await scroll.move({ x: high.x, y: high.y + 30 }, await at(-80, 120));
+    await expect(loupe).toBeHidden();
+    await scroll.lift();
+    await expect(loupe).toBeHidden();
+
+    // Magnify has its own lens under the finger: no loupe then.
+    await selectTool(page, /^Magnify/);
+    await expect(loupe).toHaveCount(0);
   });
 
   test('stacks the MPR planes and moves them with a crosshairs tap', async ({ page }) => {
@@ -260,6 +323,16 @@ test.describe('phones and touch', () => {
     // ...the plane dragged on kept its slice, and the window/level stayed as it was.
     await expect(page.getByTestId('mpr-counter-axial')).toHaveText(axialSlice);
     expect(await levels()).toEqual(before);
+
+    // A plane shows the loupe above the finger too.
+    const loupe = page.getByTestId('mpr-pane').filter({ has: page.getByTestId('mpr-viewport-axial') }).getByTestId('touch-loupe');
+    const point = { x: axial.x + axial.width * 0.3, y: axial.y + axial.height * 0.8 };
+    const finger = await touchFingers(page);
+    await finger.down(point);
+    await finger.move({ x: point.x, y: point.y - 4 });
+    await expect(loupe).toBeVisible();
+    await finger.lift();
+    await expect(loupe).toBeHidden();
   });
 
   test('copies the displayed image to the clipboard', async ({ page, context }) => {

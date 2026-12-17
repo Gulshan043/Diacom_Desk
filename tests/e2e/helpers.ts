@@ -190,3 +190,23 @@ export async function touchDrag(page: Page, from: readonly Point[], to: readonly
 export async function touchTap(page: Page, point: Point): Promise<void> {
   await touchDrag(page, [point], [point], 1);
 }
+
+/**
+ * Fingers held on the screen, for checking what shows mid-gesture. `down` and
+ * `move` take every finger touching at that moment (a second point in `down`
+ * adds a finger); `lift` raises them all.
+ */
+export async function touchFingers(page: Page) {
+  const cdp = await page.context().newCDPSession(page);
+  const send = (type: 'touchStart' | 'touchMove', points: readonly Point[]) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map((point, id) => ({ ...point, id })) });
+  return {
+    down: (...points: Point[]) => send('touchStart', points),
+    move: (...points: Point[]) => send('touchMove', points),
+    lift: async () => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await cdp.detach();
+      await page.waitForTimeout(250);
+    },
+  };
+}

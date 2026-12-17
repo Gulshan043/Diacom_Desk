@@ -1,24 +1,21 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { getCornerstone } from '@/lib/cornerstone/initCornerstone';
 
-/** Loupe edge in CSS pixels: smaller on phones, where it must not cover the image. */
+/** Loupe edge in CSS pixels. */
 const SIZE = 176;
-const PHONE_SIZE = 120;
 const ZOOM = 3;
 
 /**
  * A magnified view of the image around the mouse or finger, shown in the
  * corner while the Pointer HU tool is active so the exact pixel being probed
- * is visible (under a finger, the only way to see it).
+ * is visible. Not on phones, where the touch loupe above the finger does this.
  * It copies from Cornerstone's on-screen canvas, so it shows the image as
  * displayed (window/level, invert) without the annotation layer.
  */
 export function ProbeLoupe({ element }: { element: HTMLDivElement }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  // Rendered only in the browser (the viewer is client-only), so matchMedia is safe here.
-  const [size] = useState(() => (window.matchMedia('(max-width: 639px)').matches ? PHONE_SIZE : SIZE));
 
   useEffect(() => {
     const target = canvasRef.current;
@@ -26,8 +23,8 @@ export function ProbeLoupe({ element }: { element: HTMLDivElement }) {
     if (!target || !context) return;
 
     const dpr = window.devicePixelRatio || 1;
-    target.width = Math.round(size * dpr);
-    target.height = Math.round(size * dpr);
+    target.width = Math.round(SIZE * dpr);
+    target.height = Math.round(SIZE * dpr);
 
     // Start on the centre of the image until the pointer moves.
     let point = { x: element.clientWidth / 2, y: element.clientHeight / 2 };
@@ -41,7 +38,7 @@ export function ProbeLoupe({ element }: { element: HTMLDivElement }) {
       context.fillRect(0, 0, width, height);
       if (source && source.clientWidth > 0) {
         const scale = source.width / source.clientWidth;
-        const side = (size / ZOOM) * scale;
+        const side = (SIZE / ZOOM) * scale;
         context.imageSmoothingEnabled = true;
         context.drawImage(source, point.x * scale - side / 2, point.y * scale - side / 2, side, side, 0, 0, width, height);
       }
@@ -77,14 +74,14 @@ export function ProbeLoupe({ element }: { element: HTMLDivElement }) {
       element.removeEventListener('pointerdown', onMove);
       if (renderedEvent) element.removeEventListener(renderedEvent, schedule);
     };
-  }, [element, size]);
+  }, [element]);
 
   return (
     <div
       aria-hidden
       data-testid="probe-loupe"
-      className="pointer-events-none absolute right-3 bottom-20 overflow-hidden rounded-sm border border-accent/70 bg-black shadow-lg max-sm:right-2 max-sm:bottom-24"
-      style={{ width: size, height: size }}
+      className="pointer-events-none absolute right-3 bottom-20 overflow-hidden rounded-sm border border-accent/70 bg-black shadow-lg"
+      style={{ width: SIZE, height: SIZE }}
     >
       <canvas ref={canvasRef} className="size-full" />
       <span className="absolute top-1 left-1.5 text-[10px] font-medium text-accent/90">×{ZOOM}</span>

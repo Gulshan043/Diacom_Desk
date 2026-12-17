@@ -16,6 +16,7 @@ import { KeyImageMenu, KeyImagePicker, type KeyImageMode, type KeyImagePick } fr
 import { Toast } from '@/components/app/Toast';
 import { ProbeLoupe } from './ProbeLoupe';
 import { SliceScrollbar } from './SliceScrollbar';
+import { TouchLoupe } from './TouchLoupe';
 import { ViewportOverlay } from './ViewportOverlay';
 import { ViewportStatus } from './ViewportStatus';
 
@@ -44,6 +45,8 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
   const imageIndex = useViewerStore((s) => s.panes[index]?.imageIndex ?? 0);
   const isReady = useViewerStore((s) => s.panes[index]?.viewport.status === 'ready');
   const erasing = useViewerStore((s) => s.activeTool === 'Eraser');
+  /** Magnify shows its own lens under the finger; the touch loupe gives way to it. */
+  const magnifying = useViewerStore((s) => s.activeTool === 'Magnify');
   /** A part of the image is being chosen for a key image (Selection or Freeform), to add or to update this image's. */
   const [picking, setPicking] = useState<{ mode: KeyImagePick; replace: boolean } | null>(null);
   /** How many key images were taken from the image on screen: its star is highlighted then. */
@@ -177,6 +180,7 @@ function PaneViewport({ index, viewer, tools, showLoupe }: PaneProps) {
         />
         <ViewportOverlay pane={index} />
         {showLoupe && isReady && element && <ProbeLoupe element={element} />}
+        {isReady && !magnifying && <TouchLoupe />}
         <ViewportStatus pane={index} />
         {isReady && !picking && (
           <KeyImageMenu captured={keyImageCount} onChoose={chooseKeyImage} onRemove={() => removePaneKeyImages(index)} />

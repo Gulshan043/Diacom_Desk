@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useState } from 'react';
+import { PHONE_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { ViewerEngine } from '@/lib/cornerstone/stackViewport';
 import { ViewportTools } from '@/lib/cornerstone/viewportTools';
 import { attachTools } from '@/services/viewerService';
@@ -23,6 +24,8 @@ export default function ViewerGrid() {
   const count = useViewerStore((s) => s.panes.length);
   const activePane = useViewerStore((s) => s.activePane);
   const probing = useViewerStore((s) => s.activeTool === 'Probe');
+  // On a phone the touch loupe above the finger does this job; a corner loupe as well would cover the image.
+  const isPhone = useMediaQuery(PHONE_QUERY);
   // The magnifier follows the mouse into a pane; otherwise it stays on the active one.
   const [hoveredPane, setHoveredPane] = useState<number | null>(null);
   const loupePane = hoveredPane ?? activePane;
@@ -59,7 +62,7 @@ export default function ViewerGrid() {
             count={count}
             viewer={setup.viewer}
             tools={setup.tools}
-            showLoupe={probing && loupePane === index}
+            showLoupe={probing && !isPhone && loupePane === index}
             onHover={setHoveredPane}
           />
         ))}

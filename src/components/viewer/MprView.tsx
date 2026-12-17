@@ -15,6 +15,7 @@ import { attachMprSession } from '@/services/mprService';
 import { attachTools } from '@/services/viewerService';
 import { findSeries, useViewerStore } from '@/store/viewerStore';
 import { MprScrollbar } from './SliceScrollbar';
+import { TouchLoupe } from './TouchLoupe';
 
 /* Same look as the stack overlay: white sans with a dark halo, scaled to the pane. */
 const text =
@@ -231,6 +232,7 @@ export default function MprView() {
                 }}
               />
               <MprOverlay plane={index} />
+              <TouchLoupe />
             </div>
             <MprScrollbar plane={index} />
           </div>

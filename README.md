@@ -140,7 +140,7 @@ Every tool works by touch, and the layout adapts to small screens.
 | Drag the slice scrollbar | Move through the slices |
 
 - **Angle by touch:** drag along the first arm, then tap where the second arm ends.
-- **Pointer HU:** the magnifier shows what is under the finger.
+- **Loupe:** while one finger works a tool, a round 2× magnifier above it shows the image and measurements under the fingertip, with crosshairs on the touch point, in stack panes and MPR planes alike. Near the top it moves beside the finger. A second finger (pinch, pan) puts it away until the fingers lift. Not with Magnify, which has its own lens. On a phone it stands in for Pointer HU's corner loupe.
 - **Phones:**
   - The study list shows one card per study, with a Sort control.
   - Both side panels open as overlays, the metadata panel full width.
