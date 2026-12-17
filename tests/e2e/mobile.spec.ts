@@ -403,7 +403,23 @@ test.describe('phones and touch', () => {
     await expect(report).toHaveCount(0);
     await expect(page.getByRole('dialog', { name: 'Close the report?' })).toHaveCount(0);
     await expect(page.getByTestId('toast')).toHaveText('Report draft kept. Tap Report to carry on.');
-    await tools(page).getByRole('button', { name: 'Write report' }).tap();
+    // The Report button marks the draft, a dot on its icon's corner.
+    const reportButton = tools(page).getByRole('button', { name: 'Write report (draft kept)' });
+    const dot = (await reportButton.getByTestId('report-draft-dot').boundingBox())!;
+    const icon = (await reportButton.locator('svg').boundingBox())!;
+    expect(dot.x + dot.width / 2).toBeGreaterThan(icon.x + icon.width / 2);
+    expect(dot.x + dot.width / 2).toBeLessThan(icon.x + icon.width + dot.width);
+    expect(dot.y + dot.height / 2).toBeLessThan(icon.y + icon.height / 2);
+    expect(dot.y + dot.height / 2).toBeGreaterThan(icon.y - dot.height);
+    // So does the study's card, its name giving way to it.
+    await tool(page, /^Back to the study list/).tap();
+    const card = studyRow(page, 'PHANTOM, ALPHA');
+    await expect(card.getByTestId('report-draft-badge')).toBeVisible();
+    const badge = (await card.getByTestId('report-draft-badge').boundingBox())!;
+    const cardBox = (await card.boundingBox())!;
+    expect(badge.x + badge.width).toBeLessThanOrEqual(cardBox.x + cardBox.width);
+    await openSeries(page, 'PHANTOM, ALPHA', 'Axial 2.5 mm');
+    await tools(page).getByRole('button', { name: 'Write report (draft kept)' }).tap();
     await expect.poll(() => reportText(report)).toMatch(/Liver\W*normal\./);
   });
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowDown, ArrowUp, ChevronRight, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronRight, FileText, Trash2 } from 'lucide-react';
 import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cn } from '@/lib/cn';
@@ -82,6 +82,8 @@ function Cell({ children, numeric }: { children: ReactNode; numeric?: boolean })
 
 interface StudyTableProps {
   rows: StudyRow[];
+  /** The keys of the rows whose study has a report draft kept. */
+  drafts: ReadonlySet<string>;
   sort: StudySort;
   onSort: (key: StudySortKey) => void;
   onOpen: (row: StudyRow) => void;
@@ -94,6 +96,26 @@ interface StudyTableProps {
 
 const describe = (row: StudyRow) =>
   `${row.patientName ?? 'unknown patient'}, ${row.studyDescription ?? 'no description'}`;
+
+const openLabel = (row: StudyRow, hasDraft: boolean) =>
+  `Open study: ${describe(row)}${hasDraft ? ' (report draft kept)' : ''}`;
+
+/**
+ * The study's report has a draft: started and kept in this tab, to carry on
+ * with from the viewer's Report button. Like the Report button, a page icon.
+ */
+function DraftBadge() {
+  return (
+    <span
+      title="Report draft kept in this tab. Open the study, then Report, to carry on."
+      data-testid="report-draft-badge"
+      className="inline-flex shrink-0 items-center gap-1 rounded bg-accent-soft px-1.5 py-px text-[11px] font-semibold text-accent"
+    >
+      <FileText aria-hidden className="size-3" strokeWidth={2} />
+      Draft
+    </span>
+  );
+}
 
 /** Asks before removing: the files must be loaded again to bring the study back. */
 function RemoveConfirm({ row, onConfirm, onCancel }: { row: StudyRow; onConfirm: () => void; onCancel: () => void }) {
@@ -132,6 +154,7 @@ function RemoveConfirm({ row, onConfirm, onCancel }: { row: StudyRow; onConfirm:
  */
 function StudyCards({
   rows,
+  drafts,
   sort,
   onSort,
   onOpen,
@@ -180,12 +203,16 @@ function StudyCards({
             <li key={row.key} className="flex items-stretch border-b border-line/60 last:border-b-0">
               <button
                 type="button"
-                aria-label={`Open study: ${describe(row)}`}
+                aria-label={openLabel(row, drafts.has(row.key))}
                 onClick={() => onOpen(row)}
                 className="min-w-0 flex-1 px-4 py-3 text-left text-[13px] text-fg-muted active:bg-raised focus-visible:bg-raised focus-visible:outline-none"
               >
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="truncate font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
+                <span className="flex items-center justify-between gap-3">
+                  {/* A long name gives way, never the badge. */}
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
+                    {drafts.has(row.key) && <DraftBadge />}
+                  </span>
                   <span className="shrink-0 text-[11px] font-semibold text-accent">{row.modalities.join('/') || '—'}</span>
                 </span>
                 <span className="mt-0.5 block truncate text-xs tabular-nums">
@@ -227,7 +254,7 @@ function StudyCards({
 }
 
 export function StudyTable(props: StudyTableProps) {
-  const { rows, sort, onSort, onOpen, onRemove, removeDisabled, emptyMessage } = props;
+  const { rows, drafts, sort, onSort, onOpen, onRemove, removeDisabled, emptyMessage } = props;
   const [confirmKey, setConfirmKey] = useState<string | null>(null);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTableRowElement>, row: StudyRow) => {
@@ -268,13 +295,16 @@ export function StudyTable(props: StudyTableProps) {
                 <tr
                   key={row.key}
                   tabIndex={0}
-                  aria-label={`Open study: ${describe(row)}`}
+                  aria-label={openLabel(row, drafts.has(row.key))}
                   onClick={() => onOpen(row)}
                   onKeyDown={(event) => onKeyDown(event, row)}
                   className="group cursor-pointer border-b border-line/60 text-fg-muted outline-none last:border-b-0 hover:bg-raised focus-visible:bg-raised focus-visible:shadow-[inset_2px_0_0_var(--color-accent)]"
                 >
                   <Cell>
-                    <span className="font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-fg">{row.patientName ?? 'Unknown patient'}</span>
+                      {drafts.has(row.key) && <DraftBadge />}
+                    </span>
                   </Cell>
                   <Cell>{row.patientID ?? <Missing />}</Cell>
                   <Cell>

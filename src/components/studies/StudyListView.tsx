@@ -106,6 +106,9 @@ export function StudyListView() {
   const isImporting = useViewerStore((s) => s.intake.status === 'running');
   const setImportReportOpen = useViewerStore((s) => s.setImportReportOpen);
   const isRestoring = useViewerStore((s) => s.isRestoringLibrary);
+  // The studies with a report draft, as a string so saving a draft as it is typed does not redraw the list.
+  const draftKeys = useViewerStore((s) => Object.keys(s.reports).join('\n'));
+  const drafts = useMemo(() => new Set(draftKeys ? draftKeys.split('\n') : []), [draftKeys]);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<StudySort>(DEFAULT_STUDY_SORT);
 
@@ -162,6 +165,7 @@ export function StudyListView() {
 
         <StudyTable
           rows={rows}
+          drafts={drafts}
           sort={sort}
           onSort={onSort}
           onOpen={(row) => openStudy(row.studyInstanceUID)}

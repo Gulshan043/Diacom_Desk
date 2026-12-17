@@ -32,7 +32,13 @@ import { isToolAvailable, type PrimaryTool } from '@/lib/cornerstone/toolPlan';
 import { SHORTCUT_LABELS } from '@/lib/shortcuts';
 import { toggleMpr } from '@/services/mprService';
 import { resetView, toggleCineBar, toggleInvert, toggleTool } from '@/services/viewerService';
-import { selectCanCine, selectMprUnavailableReason, useViewerStore } from '@/store/viewerStore';
+import {
+  selectCanCine,
+  selectHasReportDraft,
+  selectMprUnavailableReason,
+  selectOpenStudy,
+  useViewerStore,
+} from '@/store/viewerStore';
 import { LayoutPicker } from './LayoutPicker';
 import { MeasurementMenu } from './MeasurementMenu';
 import { EllipseRoiIcon } from './measurementIcons';
@@ -130,18 +136,33 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
 
 const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
-/** Opens and closes the report editor beside the image. */
+/**
+ * Opens and closes the report editor beside the image. While it is closed, a
+ * dot on it says the open study's report has a draft to carry on with.
+ */
 function ReportButton() {
   const isOpen = useViewerStore((s) => s.isReportPanelOpen);
   const toggleReportPanel = useViewerStore((s) => s.toggleReportPanel);
+  const hasDraft = useViewerStore((s) => selectHasReportDraft(s, selectOpenStudy(s)?.studyInstanceUID));
+  const showDraft = hasDraft && !isOpen;
 
   return (
     <ToolbarButton
       icon={FileText}
-      label={isOpen ? 'Hide report' : 'Write report'}
+      label={isOpen ? 'Hide report' : showDraft ? 'Write report (draft kept)' : 'Write report'}
       text="Report"
       pressed={isOpen}
       onClick={toggleReportPanel}
+      badge={
+        showDraft && (
+          <span
+            aria-hidden
+            data-testid="report-draft-dot"
+            // On the icon's top right corner: the icon, gap and label (30px) are centred in the button.
+            className="pointer-events-none absolute top-[calc(50%-17px)] left-[calc(50%+4px)] size-2 rounded-full bg-accent ring-2 ring-panel"
+          />
+        )
+      }
     />
   );
 }

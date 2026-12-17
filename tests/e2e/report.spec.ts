@@ -9,6 +9,7 @@ import {
   sampleFiles,
   seriesButton,
   signUp,
+  studyRow,
   viewport,
 } from './helpers';
 
@@ -113,7 +114,9 @@ test.describe('Report editor', () => {
     // Closed by default; it opens on a blank report. The dropdown lists the templates for the study's
     // modality only (CT), the one for its body part (chest) first.
     await expect(reportPanel(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Write report' }).click();
+    // No report started yet: no draft marked on the Report button.
+    await expect(page.getByTestId('report-draft-dot')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Write report', exact: true }).click();
     await waitForEditor(page);
     const templateSelect = reportPanel(page).getByRole('combobox', { name: 'Report template' });
     await expect(templateSelect).toHaveText('Select Template');
@@ -186,17 +189,22 @@ test.describe('Report editor', () => {
     // Hidden and shown again, then replaced by the metadata panel and back: the draft is still there.
     await page.getByRole('button', { name: 'Hide report' }).first().click();
     await expect(reportPanel(page)).toHaveCount(0);
-    await page.getByRole('button', { name: 'Write report' }).click();
+    // Hidden, the Report button says there is a draft to carry on with; open, it does not.
+    await expect(page.getByTestId('report-draft-dot')).toBeVisible();
+    await page.getByRole('button', { name: 'Write report (draft kept)' }).click();
     await waitForEditor(page);
+    await expect(page.getByTestId('report-draft-dot')).toHaveCount(0);
     await expect.poll(async () => (await reportDocument(page)).text).toContain('Lungs are clear.');
     await page.getByRole('button', { name: 'Show metadata panel' }).click();
     await expect(page.getByRole('complementary', { name: 'DICOM metadata' })).toBeVisible();
     await expect(reportPanel(page)).toHaveCount(0);
 
-    // Back to the study list and into the study again: the draft is kept for the session.
+    // Back to the study list and into the study again: the draft is kept for the session, and the list says so.
     await page.getByRole('button', { name: 'Back to the study list' }).first().click();
+    await expect(studyRow(page, 'PHANTOM, ALPHA')).toHaveAccessibleName(/ \(report draft kept\)$/);
+    await expect(studyRow(page, 'PHANTOM, ALPHA').getByTestId('report-draft-badge')).toHaveText('Draft');
     await openStudyRow(page, 'PHANTOM, ALPHA');
-    await page.getByRole('button', { name: 'Write report' }).click();
+    await page.getByRole('button', { name: 'Write report (draft kept)' }).click();
     await waitForEditor(page);
     await expect.poll(async () => (await reportDocument(page)).sfdt).toContain('data:image/jpeg;base64,');
 
@@ -239,6 +247,25 @@ test.describe('Report editor', () => {
     // The ribbon offers Home Tools, Insert and View; the status bar says where the draft is kept.
     await expect(reportPanel(page).getByRole('tab')).toHaveText(['Home Tools', 'Insert', 'View']);
     await expect(reportPanel(page).locator('.word-editor-status').getByRole('status')).toHaveText('Draft kept in this tab');
+
+    // Closed unchanged, the standard report is still a draft: the Report button marks it.
+    await reportPanel(page).getByRole('button', { name: 'Close report' }).click();
+    await expect(reportPanel(page)).toHaveCount(0);
+    await expect(page.getByTestId('report-draft-dot')).toBeVisible();
+    // Written in, closed and discarded: no draft, so no mark, here or in the study list.
+    await page.getByRole('button', { name: 'Write report (draft kept)' }).click();
+    await waitForEditor(page);
+    await reportPanel(page).locator('.e-documenteditor').first().click({ position: { x: 200, y: 140 } });
+    await page.keyboard.type('No acute findings.');
+    await expect.poll(async () => (await reportDocument(page)).text).toContain('No acute findings.');
+    await reportPanel(page).getByRole('button', { name: 'Close report' }).click();
+    await page.getByRole('dialog', { name: 'Close the report?' }).getByRole('button', { name: 'Discard', exact: true }).click();
+    await expect(reportPanel(page)).toHaveCount(0);
+    await expect(page.getByTestId('report-draft-dot')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Write report', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to the study list' }).first().click();
+    await expect(studyRow(page, 'PHANTOM, ALPHA')).not.toHaveAccessibleName(/report draft kept/);
+    await expect(page.getByTestId('report-draft-badge')).toHaveCount(0);
   });
 
   test('is resized by dragging its edge or with the keyboard, and keeps its width', async ({ page }) => {

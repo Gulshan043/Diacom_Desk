@@ -18,7 +18,7 @@ import {
   saveReportPanelWidth,
 } from '@/lib/report/panelWidth';
 import { keyImageForReport, measurementsForReport, receiveKeyImages, startReport } from '@/services/reportService';
-import { selectOpenStudy, useViewerStore } from '@/store/viewerStore';
+import { selectHasReportDraft, selectOpenStudy, useViewerStore } from '@/store/viewerStore';
 import type { ReportDocumentApi } from './ReportDocument';
 import { ReportHeader, STANDARD_REPORT } from './ReportHeader';
 import { ReportActionsSheet, ReportFormatBar, ReportInsertBar } from './ReportPhoneControls';
@@ -156,7 +156,7 @@ export function ReportPanel() {
   const setOpen = useViewerStore((s) => s.setReportPanelOpen);
   const study = useViewerStore(selectOpenStudy);
   const studyUID = study?.studyInstanceUID ?? null;
-  const hasDraft = useViewerStore((s) => (studyUID ? studyUID in s.reports : false));
+  const hasDraft = useViewerStore((s) => selectHasReportDraft(s, studyUID));
   const showToast = useViewerStore((s) => s.showToast);
   const setKeyImagesOpen = useViewerStore((s) => s.setKeyImagesOpen);
   const keyImageCount = useViewerStore((s) => (studyUID ? (s.keyImages[studyUID]?.length ?? 0) : 0));

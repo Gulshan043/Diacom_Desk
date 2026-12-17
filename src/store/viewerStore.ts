@@ -389,6 +389,10 @@ export function selectPaneKeyImageCount(s: ViewerState, pane: number): number {
   return s.keyImages[series.studyInstanceUID]?.filter((k) => k.instanceId === instanceId).length ?? 0;
 }
 
+/** Whether a study's report has a draft kept: one started (from a template or blank) and not discarded. */
+export const selectHasReportDraft = (s: ViewerState, studyInstanceUID: string | null | undefined): boolean =>
+  studyInstanceUID != null && studyInstanceUID in s.reports;
+
 /** The study shown in the active pane, or else in any pane. */
 export function selectOpenStudy(s: ViewerState): DicomStudy | undefined {
   const uids = [s.selectedSeriesUID, ...s.panes.map((p) => p.seriesUID)];
